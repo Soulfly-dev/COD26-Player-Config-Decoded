@@ -56,15 +56,18 @@ The default Windows app data folder is `%LOCALAPPDATA%\COD26-Editor`. An explici
 |---|---|
 | `sessions/<session>/trial-*/` | Generated players tree, plan, staged ZIP, readback and change report |
 | `archive/<entry>/players/` | Named backup or the full tree from before a swap |
+| `archive/<entry>/provenance.json` | Local restore eligibility record. Keep it with the backup. Do not share it. |
 | `state.json` | State used to recognize previous snapshots and swaps |
 
 If the install fails after moving the original, the editor attempts restoration. If restoration fails, follow the reported archive path. To undo a successful swap, close the game and editor, move the current `players` folder aside, and copy the chosen archive's **players** folder back to its original location. Check its contents before launching. Keep the archive until you confirm recovery.
 
 ## Import and sharing
 
-**Import** previews differences from a compatible backup, folder or ZIP. Check which PC and player it recognized. The [local rules](specifics.tsv) keep device, player and game-specific information separate. Vendor-specific settings also depend on the destination GPU. The preview identifies skipped settings. A supported aim-assist import can carry the associated change flag. Check the full review before generating.
+**Import** offers **Import settings** and **Restore backup**. Import settings previews differences from a compatible backup, folder or ZIP. Check which PC and player it recognized. The [local rules](specifics.tsv) keep device, player and game-specific information separate. Vendor-specific settings also depend on the destination GPU. The preview identifies skipped settings. A supported aim-assist import can carry the associated change flag. After a waiting donor is promoted onto a partial write list, Import can still restore an archived token outside that list as the exact record. Manual edits stay on the proven list. Check the full review before generating.
 
-**Share settings** creates a filtered twelve-store ZIP under a placeholder account number. It can include pending changes. The filter removes known identifiers and selected device and account data. Unknown fields can still contain personal information. Review the result privately. Never post backups, full downloads, plans, change logs or session folders in issues.
+**Restore backup** stages a whole local archive only after this PC, Windows user, player account, game format, local provenance and integrity are verified. Preview and staging leave the live folder unchanged. Installation still requires a separate Swap confirmation and the existing rollback path. External ZIPs, shared files, folders you pick yourself, older backups without provenance, and mismatched identity stay on Import settings. Provenance metadata stays in the local archive and is not part of a shared configuration.
+
+**Share settings** creates a filtered twelve-store ZIP under a placeholder account number. It can include pending changes. The filter removes known identifiers and selected device and account data. Opaque keybind bytes, unknown records and other unidentified fields can still contain personal information. Review the result privately. Never post backups, full downloads, plans, change logs or session folders in issues.
 
 ## Other workflows
 

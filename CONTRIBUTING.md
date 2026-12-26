@@ -36,6 +36,7 @@ cd ../reencode
 python -B -m unittest discover
 node test_menu_ui.cjs
 node test_standard_ui.cjs
+node test_restore_backup_ui.cjs
 ```
 
 Tests marked for a private fixture skip in a public checkout. The ordinary suite uses generated temporary files. Leave `COD26_PACK` unset unless you have the exact multi-snapshot research fixture. The optional `COD26_INPUT_ZIP` integration test accepts a copied twelve-store ZIP.

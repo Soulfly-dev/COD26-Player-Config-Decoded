@@ -1,6 +1,6 @@
 # Matched profile names
 
-900 records across 840 IDs. [Coverage](README.md) · [Evidence](../decoder/names.tsv) · [Contributing](../CONTRIBUTING.md)
+901 records across 841 IDs. [Coverage](README.md) · [Evidence](../decoder/names.tsv) · [Contributing](../CONTRIBUTING.md)
 
 | Name | ID | Scope | Kind | A | B | Archive line |
 |---|---|---|---|---:|---:|---|
@@ -616,6 +616,7 @@
 | MountPullAwayDelayTypeKBM | `043A605E` | @2 | string | 43344 | 20945 | [g.cod26.1.0.b L2687](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2687) |
 | MountPullAwayDelayTypeTouch | `65DC6951` | @1 | string | 26709 | 8284 | [g.cod26.1.0.b L2690](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2690) |
 | MountPullAwayDelayTypeTouch | `65DC6951` | @2 | string | 43344 | 5221 | [g.cod26.1.0.b L2693](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2693) |
+| MountPullAwayDelayViewTypeGamepad | `3704E632` | @0 | string | 10209 | 5221 | [g.cod26.1.0.b L2696](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2696) |
 | MountPullAwayEnabledGamepad | `3703FE0F` | @0 | bool | 57752 | 20945 | [g.cod26.1.0.b L2699](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2699) |
 | MountPullAwayEnabledKBM | `649D6630` | @0 | i32 | 53673 | 11445 | [g.cod26.1.0.b L2702](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2702) |
 | MountPullAwayEnabledTouch | `A39A782B` | @0 | bool | 57752 | 20945 | [g.cod26.1.0.b L2705](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2705) |

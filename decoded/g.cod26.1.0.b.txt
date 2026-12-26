@@ -2689,8 +2689,8 @@ MountPullAwayDelayTypeTouch@1;26709;8284 = <string>
 // 65DC6951 [hash matched] string
 MountPullAwayDelayTypeTouch@2;43344;5221 = <string>
 
-// 3704E632 [unresolved] string
-3704E632@0;10209;5221 = <string>
+// 3704E632 [hash matched] string
+MountPullAwayDelayViewTypeGamepad@0;10209;5221 = <string>
 
 // 3703FE0F [hash matched] bool
 MountPullAwayEnabledGamepad@0;57752;20945 = <bool>

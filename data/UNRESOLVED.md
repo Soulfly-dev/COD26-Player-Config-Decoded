@@ -1,6 +1,6 @@
 # Unresolved profile records
 
-53 records across 52 IDs. [Coverage](README.md) · [Evidence](../decoder/names.tsv) · [Contributing](../CONTRIBUTING.md)
+52 records across 51 IDs. [Coverage](README.md) · [Evidence](../decoder/names.tsv) · [Contributing](../CONTRIBUTING.md)
 
 | Name | ID | Scope | Kind | A | B | Archive line |
 |---|---|---|---|---:|---:|---|
@@ -16,7 +16,6 @@
 | — | `34DBA5EE` | @0 | bool | 57752 | 20945 | [g.cod26.1.0.b L1874](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L1874) |
 | — | `35926028` | @0 | i32 | 6165 | 7764 | [g.cod26.1.0.b L1313](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L1313) |
 | — | `36080FC5` | @0 | bool | 57752 | 20945 | [g.cod26.1.0.b L446](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L446) |
-| — | `3704E632` | @0 | string | 10209 | 5221 | [g.cod26.1.0.b L2696](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2696) |
 | — | `3A3AB7D0` | @0 | bool | 57752 | 20945 | [g.cod26.1.0.b L1913](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L1913) |
 | — | `3B0C337E` | @0 | bool | 57752 | 48403 | [g.cod26.1.0.b L2222](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L2222) |
 | — | `4B1600BE` | @0 | bool | 57752 | 20945 | [g.cod26.1.0.b L1508](../archive/player.26/ACCOUNT/g.cod26.1.0.b#L1508) |

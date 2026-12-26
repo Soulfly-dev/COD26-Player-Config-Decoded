@@ -1,3 +1,20 @@
+# December 26, 2026 · Menu mappings, keybind files and restore backup
+
+[Current coverage](../data/README.md) · [Editor guide](../reencode/README.md) · [Previous public tree](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/tree/4b728fd6347106d761b5225e0ad721af1e06c043)
+
+This update adds proven December 26 menu mappings, preserves keybind files longer than nine bytes, and adds a verified Restore backup path for locally created archives. Selective Import remains available when full restore is not eligible.
+
+| Measure | Previous public version | This update |
+|---|---:|---:|
+| COD26 records with matching names | 900 | 901 |
+| Unresolved COD26 records | 53 | 52 |
+| Distinct unresolved IDs | 52 | 51 |
+| Directly editable assignments | 507 | 533 |
+| Copy-only assignments | 139 | 119 |
+| Read-only assignments under standard rules | 545 | 539 |
+
+`3704E632` now matches `MountPullAwayDelayViewTypeGamepad`. Weapon Mount Exit uses the split movement and view records. Daily Download Limit accepts only the stored values `1024` and `65536`. Dedicated melee stays read-only, and `hold_melee` stays protected. New backups write local provenance. Full restore requires that record, a matching machine and Windows user, the current account, a compatible format and an integrity check. Share still filters known identifiers. Opaque keybind bytes and unknown records remain in a shared ZIP.
+
 # December 23, 2026 · Editor and reference update
 
 [Current coverage](../data/README.md) · [Editor guide](../reencode/README.md) · [Previous public tree](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/tree/ce8f0f54d477b4d50b88572ae78a406514ecbbba)

@@ -10758,8 +10758,8 @@
     "suffix": 0,
     "descriptor_a": 10209,
     "descriptor_b": 5221,
-    "name": "",
-    "name_status": "unresolved",
+    "name": "MountPullAwayDelayViewTypeGamepad",
+    "name_status": "hash_matched",
     "earlier_binary_key_and_descriptors_match": true,
     "earlier_binary_type": "string"
   },

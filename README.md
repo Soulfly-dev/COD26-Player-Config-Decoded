@@ -20,9 +20,9 @@ Download the [repository ZIP](https://github.com/beachboy13-2009/COD26-Player-Co
 
 ## What has been decoded?
 
-**900 of 953 binary profile records have a matching name (94.44%).** There are 53 open records across 52 IDs. A matching spelling helps identify a field. It cannot establish what the game does with that field.
+**901 of 953 binary profile records have a matching name (94.54%).** There are 52 open records across 51 IDs. A matching spelling helps identify a field. It cannot establish what the game does with that field.
 
-The editor also reads 238 native text assignments. On the reference layout, **507** of the combined 1,191 assignments support direct editing, **139** support copying from a compatible donor and **545** are read-only under standard rules. The [44 experimental controls](reencode/EXPERIMENTAL.md) overlap the last two groups. Counts vary by build and file signatures.
+The editor also reads 238 native text assignments. On the reference layout, **533** of the combined 1,191 assignments support direct editing, **119** support copying from a compatible donor and **539** are read-only under standard rules. The [44 experimental controls](reencode/EXPERIMENTAL.md) overlap the last two groups. Counts vary by build and file signatures.
 
 See the [generated breakdown](data/README.md) for counts by file, menu links and COD25 coverage. The [release notes](docs/CHANGES.md) explain corrections and moved paths.
 

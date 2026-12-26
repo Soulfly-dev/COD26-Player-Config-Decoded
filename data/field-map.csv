@@ -895,7 +895,7 @@ g.cod26.1.0.b,2684,043A605E,1,26709,20945,MountPullAwayDelayTypeKBM,hash_matched
 g.cod26.1.0.b,2687,043A605E,2,43344,20945,MountPullAwayDelayTypeKBM,hash_matched,True,string
 g.cod26.1.0.b,2690,65DC6951,1,26709,8284,MountPullAwayDelayTypeTouch,hash_matched,True,string
 g.cod26.1.0.b,2693,65DC6951,2,43344,5221,MountPullAwayDelayTypeTouch,hash_matched,True,string
-g.cod26.1.0.b,2696,3704E632,0,10209,5221,,unresolved,True,string
+g.cod26.1.0.b,2696,3704E632,0,10209,5221,MountPullAwayDelayViewTypeGamepad,hash_matched,True,string
 g.cod26.1.0.b,2699,3703FE0F,0,57752,20945,MountPullAwayEnabledGamepad,hash_matched,True,bool
 g.cod26.1.0.b,2702,649D6630,0,53673,11445,MountPullAwayEnabledKBM,hash_matched,True,i32
 g.cod26.1.0.b,2705,A39A782B,0,57752,20945,MountPullAwayEnabledTouch,hash_matched,True,bool
