@@ -209,6 +209,8 @@ const incoming = {value:"choice",record:{choice:"example"}};
 const imported = {[y]:{access:"COPY ONLY",donor:null,incoming}};
 assert.deepEqual(request(imported,new Map([[y,"choice"]])),{edits:{},copies:[],choices:{[y]:incoming.record}});
 assert.throws(() => request(imported,new Map([[y,"another"]])));
+const restored = {[x]:{access:"EDIT",incoming}};
+assert.deepEqual(request(restored,new Map([[x,"choice"]])),{edits:{},copies:[],choices:{[x]:incoming.record}});
 console.log("Passed copy-only preset request checks");
 
 const flag = "g.cod26.1.0.b/1/E2482BDC@0/bool";

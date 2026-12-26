@@ -26,6 +26,7 @@ g.cod26.1.0.b	1	0F5BE31F@1	bool	17649	48403	AutoDoorPeekKBM	registry_bool	boolea
 g.cod26.1.0.b	1	9AF06424@1	string	18044	7764	AutoForwardInputSequence	donor	same signature only	2C480F46E7D758DA
 g.cod26.1.0.b	1	585F99A5@1	string	40705	7764	AutoGroundMantleGamepad	observed	one of none, all	42076BCD8A4DD559
 g.cod26.1.0.b	1	EC24CAE7@1	string	40705	7764	AutoGroundMantleKeyboard	observed	one of none, all	2EA7C6225F56C231
+g.cod26.1.0.b	1	8B30C52A@1	string	24537	11445	GroundMantleBehaviorGamepad	observed	one of jump, none	3B1C10EC1EC5B387
 g.cod26.1.0.b	1	0B98CD7D@0	bool	57752	20945	AutoHangShouldMantleGamepad	registry_bool	boolean	61981D09B8054F56
 g.cod26.1.0.b	1	8AC4532F@0	bool	57752	20945	AutoHangShouldMantleKeyboard	registry_bool	boolean	3B662C567663C5B8
 g.cod26.1.0.b	1	45DCBC72@1	string	34999	43096	AutoMantleAirborneGamepad	observed	one of auto, manual	457F24874921DC37
@@ -259,6 +260,7 @@ g.cod26.1.0.b	1	0464184A@1	bool	17649	20945	VehicleControlOptionIndexGamepad	reg
 g.cod26.1.0.b	1	47B472A5@1	bool	17649	20945	VehicleControlOptionIndexKBM	registry_bool	boolean	0152E75341B0C162
 g.cod26.1.0.b	1	6967B7E9@0	bool	57752	48403	VehicleControlOptionIndexKillstreaksGamepad	registry_bool	boolean	7C681EF55CC089B1
 g.cod26.1.0.b	1	D1B655EE@0	bool	57752	48403	VehicleControlOptionIndexKillstreaksKBM	registry_bool	boolean	34989AE6B66559A6
+g.cod26.1.0.b	1	1ECE0A6C@1	string	37173	11445	VehicleFOVScale	observed	one of wide, narrow	6447F9DEB6DB7B02
 g.cod26.1.0.b	1	10BD1EB6@1	string	16431	7764	VehicleFreeLookActivationKBM	donor	same signature only	25FD5994F09827F2
 g.cod26.1.0.b	1	0DADAC9F@0	i32	6165	7764	VehicleHudPromptsVisibility	donor	same signature only	7055823BF5E6572D
 g.cod26.1.0.b	1	94BD2C93@1	bool	17649	20945	VehicleInitialFreeLookGamepad	registry_bool	boolean	5101765C198C2BFD
@@ -326,6 +328,8 @@ g.cod26.1.0.b	1	D73701F9@1	string	26709	8284	MountPullAwayDelayTypeGamepad	donor
 g.cod26.1.0.b	1	D73701F9@2	string	43344	5221	MountPullAwayDelayTypeGamepad	donor	same signature only	3A270389F058565B
 g.cod26.1.0.b	1	043A605E@1	string	26709	20945	MountPullAwayDelayTypeKBM	donor	same signature only	6C525E44B6B751D7
 g.cod26.1.0.b	1	043A605E@2	string	43344	20945	MountPullAwayDelayTypeKBM	donor	same signature only	6C525E44B6B751D7
+g.cod26.1.0.b	1	28B0BF82@0	string	10209	20945	MountPullAwayDelayMovementTypeGamepad	observed	one of off, instant, medium	
+g.cod26.1.0.b	1	3704E632@0	string	10209	5221	MountPullAwayDelayViewTypeGamepad	observed	one of off, instant, medium	
 g.cod26.1.0.b	1	99234598@0	bool	57752	48403	MountReturnEnabledGamepad	registry_bool	boolean	2F66A9A7981E8939
 g.cod26.1.0.b	1	05EA0C7F@0	bool	57752	48403	MountReturnEnabledKBM	registry_bool	boolean	4374EF2872CB7985
 g.cod26.1.0.b	1	708AC333@1	bool	57752	48403	Rumble_Handheld	registry_bool	boolean	04130A8F0C11780F
@@ -345,6 +349,7 @@ g.cod26.1.0.b	1	4E472D1E@0	bool	57752	20945	ShowPlatformFirstPartyName	registry_
 g.cod26.1.0.b	1	849DEB18@1	string	15319	11445	ParachuteAutoDeployBehaviorGpad	observed	one of disabled, safe_jump	6536E7F2F7EA6F28
 g.cod26.1.0.b	1	11AA03C6@1	string	17298	43096	VehicleCameraAutoRecenterGamepad	observed	one of disabled, short_delay	5C766AAED84D1B9D
 g.cod26.1.0.b	1	30B3622F@0	string	12966	11445	ArmorPlateApplyGamepad	observed	one of tap_all, tap_single	3174B9CA63D53D88
+g.cod26.1.0.b	1	3C6BFC3A@1	string	37804	39783	GpadButtonsConfig	observed	one of buttons_default, buttons_nomad_lefty_alt	756D26179E032620
 g.cod26.1.0.b	1	DC6C20E0@1	string	10827	42334	GpadSticksConfig	observed	one of thumbstick_default, thumbstick_southpaw, thumbstick_legacy, thumbstick_legacysouthpaw, thumbstick_southpaw_ns, thumbstick_legacysouthpaw_ns	6B751354EB2F5062
 g.cod26.1.0.b	1	CCEFA249@1	string	16029	7764	MinimapStyle	observed	one of none, rotation_disabled	0F1D3CDBEBC799DF,42F31FE7E0F82036
 g.cod26.1.0.b	1	178AB5B5@1	bool	17649	48403	ToggleHoldBreathEnabledGpad	observed	boolean	1C55AAB35C97A9EE
@@ -375,6 +380,7 @@ g.cod26.pm.1.0.b	1	AAE113FD@0	string	50384	11445	DirectionalCompassType	donor	sa
 g.cod26.1.0.l.txt	0	EnableGamepadHandheld@0	bool	57752	20945	EnableGamepadHandheld	native	boolean	
 g.cod26.1.0.l.txt	0	EnableGamepad@0	bool	57752	48403	EnableGamepad	native	boolean	
 g.cod26.1.0.l.txt	0	HTTPStreamUsageLimit@0	bool	57752	48403	HTTPStreamUsageLimit	native	boolean	
+g.cod26.1.0.l.txt	0	HTTPStreamLimitMBytes@0	word32	29045	7764	HTTPStreamLimitMBytes	observed	one of 1024, 65536	
 g.cod26.1.0.l.txt	0	VoiceChat@0	bool	57752	20945	VoiceChat	native	boolean	
 g.cod26.1.0.l.txt	0	VoiceInputDevice@0	enum	15420	7764	VoiceInputDevice	native	one of Default Communication Device, Default System Device	
 g.cod26.1.0.l.txt	0	AudioMixPreset@0	text	5555	35888	AudioMixPreset	observed	one of , headphones_rex	

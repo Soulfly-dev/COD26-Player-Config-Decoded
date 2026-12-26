@@ -32,9 +32,12 @@ def generated(alternate):
 class Expansion(unittest.TestCase):
     def test_partitions(self):
         self.assertEqual(Counter(r["basis"] for r in stage.RULES.values()),
-                         {"native": 199, "type": 23, "peer": 38, "trial": 13, "registry_bool": 194, "observed": 40})
-        self.assertEqual(Counter(k[3] for k in stage.DONOR_RULES), {"string": 58, "i32": 48, "f32": 33})
+                         {"native": 199, "type": 23, "peer": 39, "trial": 13, "registry_bool": 194, "observed": 65})
+        self.assertEqual(Counter(k[3] for k in stage.DONOR_RULES), {"string": 40, "i32": 46, "f32": 33})
         self.assertFalse(stage.RULES.keys() & stage.DONOR_RULES.keys())
+        self.assertEqual(stage.RESTORE_RULES.keys(), set(stage.PROVEN_DONOR))
+        self.assertFalse(stage.RESTORE_RULES.keys() & stage.DONOR_RULES.keys())
+        self.assertTrue(stage.RESTORE_RULES.keys() <= stage.RULES.keys())
         for key in list(stage.RULES) + list(stage.DONOR_RULES):
             self.assertNotIn(key[2].split("@")[0], {"ConfigCloudStorageEnabled", "9222ED32", "62DA0D11",
                                                      "20945217", "96645C63", "FDEB806F", "F01DD007"})
@@ -82,7 +85,7 @@ class Expansion(unittest.TestCase):
     def test_all_donor_signatures(self):
         a, b = generated(0), generated(1)
         picks = list(differences(a, b))
-        self.assertEqual(len(picks), 139)
+        self.assertEqual(len(picks), 119)
         out, audit = transfer(a, b, picks)
         self.assertEqual(out, b)
         self.assertEqual(audit["selections"], sorted(picks))

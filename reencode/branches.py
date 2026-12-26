@@ -143,7 +143,7 @@ MW4 = {
 # Additional rows that MW4 guides list on the standard pages. Shown without the Hidden settings switch.
 STANDARD = frozenset(
     "O031 O032 O037 O039 O041 O051 O059 O071 O074 O076 O077 O078 O079 O080 O081 O082 O083 O084 "
-    "O090 O259 O263 O264 O267 O268".split() + ["O%03d" % n for n in range(7, 30)])
+    "O073 O090 O259 O263 O264 O267 O268".split() + ["O%03d" % n for n in range(7, 30)])
 
 
 def title(name):

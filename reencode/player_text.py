@@ -85,6 +85,9 @@ def typed(kind, value):
     if kind == "i32":
         check(re.fullmatch(r"-?[0-9]+", value), "expected integer")
         return int(value)
+    if kind == "word32":
+        check(re.fullmatch(r"[0-9]+", value), "expected unsigned integer")
+        return int(value)
     if kind == "f32":
         check(re.fullmatch(r"-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value),
               "expected decimal number")

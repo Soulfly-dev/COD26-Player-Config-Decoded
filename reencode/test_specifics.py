@@ -435,6 +435,20 @@ class Sharing(unittest.TestCase):
         self.assertEqual(after[companion]["value"], True)
         self.assertEqual(stores[stage.EXTRA[-1]], mine[stage.EXTRA[-1]])
 
+    def test_share_keeps_opaque_keybinds_and_unknown_records(self):
+        marker = b"SHARMRK!"
+        mine = config(1, unknown=marker)
+        keybinds = b"codk" + struct.pack("<IB", 1, 2) + marker + bytes(8)
+        mine["keybinds.cod26.kb"] = keybinds
+        raw = live.shared_zip(mine)
+        files = unzip(raw)
+        blob = b"".join(files.values())
+        self.assertEqual(files["players/0/keybinds.cod26.kb"], keybinds)
+        self.assertIn(marker, files["players/0/" + MAIN])
+        self.assertNotIn(b"provenance", blob.lower())
+        self.assertNotIn(b"machineguid", blob.lower())
+        self.assertEqual(set(files), {"players/" + SYSTEM} | {"players/0/" + n for n in live.ACCOUNT_FILES})
+
     def test_placeholders_keep_types(self):
         stripped = specifics.strip({**MINE, SYSTEM: MINE[SYSTEM] + b"DetectedFrequencyGHz@0;21498;7764 = 3.125000"
                                     b" // -1.000000 to 1.000000\r\nGPUName@0;2059;35888 = Example GPU\r\n"})

@@ -57,6 +57,10 @@ class Rules(unittest.TestCase):
         self.assertFalse([d for d in observed.values() if "_cer" in d])
         self.assertEqual(observed["811E5D7A@0"], "one of double_tap, hold")
         self.assertEqual(observed["63AD4E8C@1"], "0 to 1")
+        self.assertEqual(observed["HTTPStreamLimitMBytes@0"], "one of 1024, 65536")
+        self.assertEqual(observed["28B0BF82@0"], "one of off, instant, medium")
+        self.assertEqual(observed["8B30C52A@1"], "one of jump, none")
+        self.assertEqual(observed["1ECE0A6C@1"], "one of wide, narrow")
 
     def test_catalog_rejects_unproven_lists(self):
         roll, grenade, dot = ((MAIN, 1, "811E5D7A@0", "string"), (MAIN, 1, "63AD4E8C@1", "i32"),
@@ -73,6 +77,11 @@ class Rules(unittest.TestCase):
         for domain in ("one of , Headphones", "one of only", "default only", "one of , headphones_rex, "):
             with self.subTest(domain=domain), self.assertRaises(ValueError):
                 catalog.validate_text(audio, dict(stage.RULES[audio], domain=domain))
+        limit = (LOCAL, 0, "HTTPStreamLimitMBytes@0", "word32")
+        catalog.validate_word32(limit, stage.RULES[limit])
+        for domain in ("one of 1024", "one of 1024, 2048, 65536", "0 to 65536"):
+            with self.subTest(domain=domain), self.assertRaises(ValueError):
+                catalog.validate_word32(limit, dict(stage.RULES[limit], domain=domain))
 
     def test_extension_keeps_protected_controls_out(self):
         head = (Path(catalog.HERE) / "expanded.tsv").read_text(encoding="utf-8").splitlines()[0]
@@ -142,9 +151,11 @@ class Import(unittest.TestCase):
     def test_relinks_only_add_slots(self):
         with mock.patch.object(presets, "PAGES", PAGES):
             decoded = presets.catalog()
-        self.assertEqual({k: v for k, v in presets.SLOTS.items() if k in decoded}, decoded)
+        wired = presets.catalog()
+        self.assertEqual(wired, presets.SLOTS)
         added = {k[2] for k in presets.SLOTS.keys() - decoded.keys()}
         self.assertLessEqual({"Brightness@0", "HDRGamma@0", "DxrDenoiser@0", "CCEFA249@1"}, added)
+        self.assertLessEqual({"28B0BF82@0", "3704E632@0"}, {k[2] for k in presets.SLOTS})
         with mock.patch.object(branches, "STANDARD", frozenset()):
             pages = presets.catalog()
         self.assertEqual({k: v for k, v in presets.SLOTS.items() if k in pages}, pages)

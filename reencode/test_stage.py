@@ -46,7 +46,7 @@ def find(sheet,n,k):
 def alternate(r):
     if r["kind"]=="bool":
         return r["current"]=="false"
-    if r["kind"] in ("string","enum","text"):
+    if r["kind"] in ("string","enum","text") or (r["kind"]=="word32" and str(r.get("domain","")).startswith("one of ")):
         return next(c for c in r["domain"][7:].split(", ") if c!=r["current"])
     lo,hi=map(float,r["domain"].split(" to "))
     x=lo if float(r["current"])!=lo else hi

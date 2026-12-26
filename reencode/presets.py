@@ -48,9 +48,9 @@ def portable(row, direct, copy=False):
     info = SLOTS.get(signature(row))
     if not info or specifics.scope(row) == "game":
         return None
-    if copy and stage.identity(row) in stage.DONOR_RULES:
+    if copy and stage.copy_rule(stage.identity(row)):
         return info
-    if direct and (direct["kind"] in {"bool", "i32", "f32", "enum", "string"}
+    if direct and (direct["kind"] in {"bool", "i32", "f32", "enum", "string", "word32"}
                    or direct["kind"] == "text" and direct["domain"].startswith("one of ")):
         return info
 
@@ -90,7 +90,7 @@ def encoded(row, raw):
 def donor_record(row):
     """One reviewed menu record. Never embed a whole store, path or arbitrary text."""
     ident = stage.identity(row)
-    check(signature(row) in SLOTS and ident in stage.DONOR_RULES and ident[1] == 1,
+    check(signature(row) in SLOTS and stage.copy_rule(ident) and ident[1] == 1,
           "Unsupported saved choice.")
     check(row["kind"] != "string" or re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}",row["value"]),
           "Unsupported menu token.")
@@ -125,15 +125,33 @@ def apply_choices(data, rows, entries):
     return transfer(data, donor, sorted(entries))
 
 
+def in_write_domain(domain, raw):
+    if not isinstance(domain, str) or not domain:
+        return False
+    if domain.startswith("one of "):
+        return str(raw) in domain[7:].split(", ")
+    if domain == "boolean":
+        return str(raw) in ("true", "false")
+    if " to " in domain:
+        try:
+            lo, hi = map(float, domain.split(" to "))
+            return lo <= float(raw) <= hi
+        except (TypeError, ValueError):
+            return False
+    return False
+
+
 def recorded(model, rows):
     """Every menu value in another config, keyed by slot. Copy-only settings carry their exact record."""
     values = {}
     for slot, (sid, c) in slots(model).items():
-        if c["access"] == "COPY ONLY":
+        row = rows[sid]
+        restore = c["access"] == "EDIT" and stage.identity(row) in stage.RESTORE_RULES
+        if c["access"] == "COPY ONLY" or (restore and not in_write_domain(c.get("domain"), c["current"])):
             try:
-                values[slot] = donor_record(rows[sid])
+                values[slot] = donor_record(row)
             except ValueError:
-                values[slot] = None
+                values[slot] = None if c["access"] == "COPY ONLY" else c["current"]
         else:
             values[slot] = c["current"]
     return values
@@ -167,7 +185,9 @@ def preview(model, rows, values, *, private=False, found=None, theirs=None):
         sid, c = available[slot]
         row = rows[sid]
         try:
-            if c["access"] == "COPY ONLY":
+            restore = (c["access"] == "EDIT" and isinstance(raw, dict)
+                       and stage.identity(row) in stage.RESTORE_RULES)
+            if c["access"] == "COPY ONLY" or restore:
                 record = donor_value(row,raw)
                 if record["raw_le"] != row["raw_le"]:
                     choices[sid] = raw

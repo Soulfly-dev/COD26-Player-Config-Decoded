@@ -184,6 +184,10 @@ def verify_output(folder, out, report):
           "menu reference mismatch")
 
 
+def restore_plan(request):
+    return isinstance(request, dict) and set(request) == {"restore"} and isinstance(request.get("restore"), str)
+
+
 def verification(data, donor, folder):
     """Ordered (label, check) pairs. Each check raises ValueError. Together they equal verify_output."""
     bundle = folder / "staged.zip"
@@ -193,6 +197,23 @@ def verification(data, donor, folder):
         sheet = stage.load_sheet(folder / "plan.json")
         check(isinstance(sheet, dict) and sheet.get("format") == VERSION
               and sheet.get("source") == stage.inspect(data)["source"] and "request" in sheet, "wrong source or plan")
+        if restore_plan(sheet["request"]):
+            info = sheet.get("restore")
+            check(isinstance(info, dict) and info.get("archive") == sheet["request"]["restore"]
+                  and isinstance(info.get("players"), str) and isinstance(info.get("account"), str),
+                  "wrong restore plan")
+            players = Path(info["players"])
+            check(players.is_dir(), "the archived backup is missing")
+            import live
+            out = live.parse_players(players, info["account"])
+            check({n: stage.fingerprint(out[n]) for n in stage.FILES} == info.get("output"),
+                  "archived stores changed after the restoration trial was staged")
+            report = dict(format=VERSION, source=sheet["source"], output=info["output"],
+                          changes=live.restore_changes(data, out), reverse_verified=True,
+                          game_acceptance="untested",
+                          steps=dict(restore=info["archive"], copied="archived players folder"))
+            replay["out"], replay["report"] = out, report
+            return
         replay["out"], replay["report"] = assemble(data, donor, sheet["request"])
 
     def replayed():
@@ -230,9 +251,11 @@ def verify(data, donor, folder):
         step()
 
 
-POSTS = ("share", "archives", "backup", "restore", "download", "reveal", "build", "verify", "open", "swap",
+POSTS = ("share", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
+         "restore_backup", "download", "reveal", "build", "verify", "open", "swap",
          "reload", "shutdown", "account", "switch")
-EXCHANGES = ("share", "archives", "backup", "restore", "download")
+EXCHANGES = ("share", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
+             "restore_backup", "download")
 FOLDER_ERRORS = (ValueError, KeyError, TypeError, OSError, OverflowError, RuntimeError, struct.error, EOFError,
                  zipfile.BadZipFile, zipfile.LargeZipFile, zlib.error)
 
@@ -275,6 +298,12 @@ def server(data=None, donor=None, root=None, app=None):
             result["other"] += sum(files[n] != session.data[n] for n in stage.EXTRA)
             result["match"] = dict(pc=found["same_pc"], player=found["same_player"], vendor=found["vendor"])
             return result
+        if part in ("restore-preview", "preview_backup"):
+            check(isinstance(body, dict) and set(body) == {"archive"}, "Invalid restore preview request.")
+            return app.restore_preview(body["archive"])
+        if part in ("restore-backup", "restore_backup"):
+            check(isinstance(body, dict) and set(body) == {"archive"}, "Invalid restore backup request.")
+            return app.restore_backup(body["archive"])
         if part == "archives":
             check(body == {}, "Invalid request.")
             return dict(archives=app.archives())
@@ -291,6 +320,8 @@ def server(data=None, donor=None, root=None, app=None):
         session, folder = app._trial(body["trial"])
         verify(session.data, session.donor, folder)
         staged = stage.read_snapshot(folder / "staged.zip")[1]
+        if session.live and restore_plan(stage.load_sheet(folder / "plan.json")["request"]):
+            return live.players_zip(session, staged, folder / "players")
         return live.players_zip(session, staged) if session.live else presets.backup(staged)
 
     def act(part, body):

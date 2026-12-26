@@ -8,7 +8,9 @@ const MenuState = (() => {
     const edits = {}, copies = [], experimental = {}, choices = {}, companions = {};
     for (const [id, value] of changes) {
       const c = controls[id];
-      if (c?.access === "EDIT") {
+      if (c?.access === "EDIT" && c.incoming && c.incoming.record && value === c.incoming.value) {
+        choices[id] = c.incoming.record;
+      } else if (c?.access === "EDIT") {
         edits[id] = value;
         // An imported companion flag travels only while the setting keeps the imported value.
         if (c.companion && value === c.companion.value) Object.assign(companions, c.companion.flags);

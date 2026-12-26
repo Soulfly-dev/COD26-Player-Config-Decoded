@@ -77,7 +77,7 @@ class MenuTests(unittest.TestCase):
     def test_donor_only_is_not_free_form(self):
         base, donor = generated(0), generated(1)
         picks = list(differences(base, donor))
-        self.assertEqual(len(picks), 139)
+        self.assertEqual(len(picks), 119)
         with self.assertRaises(ValueError):
             editor.assemble(base, donor, request(picks[0], "other"))
         for source, selection in [(None, picks), (base, picks), (donor, picks * 2)]:

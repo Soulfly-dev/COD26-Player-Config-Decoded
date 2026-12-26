@@ -403,6 +403,27 @@ class Building(Base):
 
 
 class Verifying(Base):
+    def test_extended_keybinds_survive_startup_backup_build_and_verify(self):
+        name = "keybinds.cod26.kb"
+        raw = b"codk\x01\x00\x00\x00\x02" + bytes(range(256)) + b"\0"
+        current = self.live / ACCOUNT / name
+        current.write_bytes(raw)
+        app = self.ready()
+        self.assertEqual(app.session.data[name], raw)
+        self.assertEqual(self.ready().session.snapshot, app.session.snapshot)
+        backup = app.backup("With keybinds")
+        self.assertEqual(app.archived(backup["id"])[name], raw)
+        result = app.build(REQUEST)
+        trial = app.session.root / result["trial"]
+        self.assertEqual((trial / "players" / ACCOUNT / name).read_bytes(), raw)
+        with zipfile.ZipFile(trial / "staged.zip") as z:
+            self.assertEqual(z.read(name), raw)
+        text = (trial / "readback" / "COD26-Reference.txt").read_text(encoding="utf-8")
+        self.assertIn("bytes.9 = " + raw[9:].hex(), text)
+        self.assertNotIn("Header only", text)
+        self.assertTrue(self.run_verify(app, result["trial"])["result"]["ok"])
+        self.assertEqual(current.read_bytes(), raw)
+
     def run_verify(self, app, trial):
         view = self.wait(app, app.verify(trial))
         self.assertEqual(view["status"], "done", view["error"])

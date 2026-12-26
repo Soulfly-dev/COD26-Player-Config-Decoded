@@ -17,7 +17,7 @@ sys.path.insert(0,str(HERE.parent/"decoder"))
 from decode import check, read, cohort
 from read_player import FILES, PROFILES, TEXTS, EXTRA, val
 from reference import parse_text
-from catalog import load_extra
+from catalog import load_extra, validate_binary
 
 LEGACY="cod26-staging-v1"
 VERSION="cod26-staging-v2"
@@ -82,6 +82,73 @@ def load_rules():
 ORIGINAL=load_rules()
 EXTRA_RULES,DONOR_RULES=load_extra(ORIGINAL)
 RULES={**ORIGINAL,**EXTRA_RULES}
+# Restore-only identities for signatures promoted onto a partial RULES list.
+# Import choices and donor copy may use these. Manual edits stay on RULES.
+RESTORE_RULES={}
+
+# Live 2026-12-26 mappings. Promote a waiting donor row only with two or more
+# proven tokens, or a proven range/two-state domain the writer already accepts.
+# Partial lists stay shorter than the registry labels. hold_melee stays protected.
+PROVEN_DONOR={
+    ("g.cod26.1.0.b",1,"802B84C4@1","string"):("observed","one of none, instance"),
+    ("g.cod26.1.0.b",1,"8F3AF2B0@1","string"):("observed","one of standard, dynamic"),
+    ("g.cod26.1.0.b",1,"9AF06424@1","string"):("observed","one of none, single_tap"),
+    ("g.cod26.1.0.b",1,"22AD4813@1","string"):("observed","one of toggle, goto"),
+    ("g.cod26.1.0.b",1,"4DC2F760@0","string"):("observed","one of double_tap, single_tap"),
+    ("g.cod26.1.0.b",1,"4FC49A3D@0","string"):("observed","one of extra_tight, loose"),
+    ("g.cod26.1.0.b",1,"47568AFC@0","string"):("observed","one of full, abbreviated"),
+    ("g.cod26.1.0.b",1,"1E790B0B@0","string"):("observed","one of medium, long"),
+    ("g.cod26.1.0.b",1,"70A09DA3@0","string"):("observed","one of medium, short"),
+    ("g.cod26.1.0.b",1,"E10F75D9@1","string"):("observed","one of slide_tap, hold_sprint_to_dive"),
+    ("g.cod26.1.0.b",1,"71618A92@1","string"):("observed","one of single_tap_sprint, double_tap"),
+    ("g.cod26.1.0.b",1,"FE942404@1","string"):("observed","one of single_tap_sprint, single_tap_run"),
+    ("g.cod26.1.0.b",1,"F2F42EAD@0","string"):("observed","one of off, infill_only"),
+    ("g.cod26.1.0.b",1,"10BD1EB6@1","string"):("observed","one of always, hold"),
+    ("g.cod26.1.0.b",1,"974CFD02@0","string"):("observed","one of small, large"),
+    ("g.cod26.1.0.b",1,"6C92030C@1","string"):("observed","one of ads_melee, ads"),
+    ("g.cod26.1.0.b",1,"D7061878@1","string"):("observed","one of ads_melee, mount_binding"),
+    ("g.cod26.1.0.b",1,"A7138DEC@1","string"):("observed","one of ads_melee, disabled"),
+    ("g.cod26.1.0.b",1,"0DADAC9F@0","i32"):("observed","0 to 1"),
+    ("g.cod26.1.0.b",1,"4AB2B98A@1","i32"):("peer","0 to 500"),
+}
+PROVEN_WIDEN={
+    ("g.cod26.1.0.b",1,"D32022A0@1","string"):"one of ads_melee, ads_dpad_down, double_ads",
+}
+
+
+def apply_proven(rules, donors):
+    for key,(basis,domain) in PROVEN_DONOR.items():
+        check(key in donors and key not in rules,"proven row is not a waiting donor")
+        RESTORE_RULES[key]=dict(donors[key])
+        rule=dict(donors.pop(key),basis=basis,domain=domain)
+        check("hold_melee" not in domain,"protected control")
+        if basis=="observed":
+            validate_binary(key,rule)
+        else:
+            lo,hi=map(float,domain.split(" to "))
+            check(key[3]=="i32" and lo==0 and hi==500 and rule["label"]=="MouseWheelDelay",
+                  "unreviewed proven range")
+        rules[key]=rule
+    for key,domain in PROVEN_WIDEN.items():
+        check(key in rules and rules[key]["basis"]=="observed","proven widen needs an observed rule")
+        rule=dict(rules[key],domain=domain)
+        check("hold_melee" not in domain,"protected control")
+        validate_binary(key,rule)
+        rules[key]=rule
+    check(not (rules.keys() & donors.keys()),"writable and copy-only overlap")
+    check(RESTORE_RULES.keys()<=rules.keys(),"restore identity needs a write rule")
+    check(not (RESTORE_RULES.keys() & donors.keys()),"restore and copy-only overlap")
+    check(all("hold_melee" not in r.get("domain","") for r in RESTORE_RULES.values()),
+          "protected control")
+
+
+apply_proven(RULES,DONOR_RULES)
+
+
+def copy_rule(ident):
+    """Exact-signature copy rule. Waiting donors and restore-only identities only."""
+    return DONOR_RULES.get(ident) or RESTORE_RULES.get(ident)
+
 
 
 def display(r):
@@ -138,6 +205,9 @@ def replacement(r,v):
               v in spec["domain"][7:].split(", "),"unlisted choice for "+r["key"])
     elif k=="bool":
         check(type(v) is bool,"expected a JSON boolean")
+    elif k=="word32":
+        check(type(v) is int and spec["domain"].startswith("one of ") and
+              str(v) in spec["domain"][7:].split(", "),"unlisted choice for "+r["key"])
     else:
         check(k in ("f32","i32") and type(v) in (float,int) and math.isfinite(v),"invalid scalar")
         check(k!="i32" or type(v) is int,"expected integer")

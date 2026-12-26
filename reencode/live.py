@@ -15,6 +15,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import traceback
 import zipfile
@@ -43,6 +44,13 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _\-().,'&+]{0,59}")
 FOLDER_LIMIT = 32 << 20
 FOLDER_MEMBERS = 5000
 WHOLE = "Choose the whole players folder, the one that holds " + SYSTEM + "."
+PROVENANCE = "cod26-backup-provenance-v1"
+PROVENANCE_FILE = "provenance.json"
+LEGACY_PROOF = "provenance"
+PLAYERS_FORMAT = "cod26-players-v1"
+RESTORE_NOTE = ("Restoring a backup also restores historical device settings, "
+                "game-managed values and other archived state.")
+IMPORT_FALLBACK = "Use Import settings. Full backup restoration is unavailable."
 
 
 class Busy(Exception):
@@ -57,6 +65,87 @@ def message(error):
 
 def now():
     return datetime.datetime.now()
+
+
+def machine_identity():
+    """Stable machine identity. Host names, GPU models and paths are not used."""
+    try:
+        if os.name == "nt":
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography") as key:
+                value, _ = winreg.QueryValueEx(key, "MachineGuid")
+            value = str(value).strip()
+            return dict(kind="windows-machine-guid", id=value) if value else None
+        for path in (Path("/etc/machine-id"), Path("/var/lib/dbus/machine-id")):
+            if path.is_file():
+                value = path.read_text(encoding="utf-8").strip()
+                if value:
+                    return dict(kind="machine-id", id=value)
+    except OSError:
+        return None
+    return None
+
+
+def user_identity():
+    """Windows user SID, or the POSIX uid. Usernames alone are not used."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+            advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+            advapi32.OpenProcessToken.restype = wintypes.BOOL
+            advapi32.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                                     wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+            advapi32.GetTokenInformation.restype = wintypes.BOOL
+            advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+            advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+            token = wintypes.HANDLE()
+            if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+                return None
+            try:
+                needed = wintypes.DWORD()
+                advapi32.GetTokenInformation(token, 1, None, 0, ctypes.byref(needed))
+                if not needed.value:
+                    return None
+                buf = ctypes.create_string_buffer(needed.value)
+                if not advapi32.GetTokenInformation(token, 1, buf, needed, ctypes.byref(needed)):
+                    return None
+                sid = ctypes.c_void_p.from_buffer_copy(buf.raw[:ctypes.sizeof(ctypes.c_void_p)]).value
+                text = wintypes.LPWSTR()
+                if not sid or not advapi32.ConvertSidToStringSidW(sid, ctypes.byref(text)):
+                    return None
+                try:
+                    value = text.value
+                finally:
+                    kernel32.LocalFree(text)
+                return dict(kind="windows-sid", id=value) if value else None
+            finally:
+                kernel32.CloseHandle(token)
+        if hasattr(os, "getuid"):
+            return dict(kind="posix-uid", id=str(os.getuid()))
+    except (AttributeError, OSError, ValueError):
+        return None
+    return None
+
+
+def current_identity():
+    return dict(machine=machine_identity(), user=user_identity())
+
+
+def identity_complete(identity):
+    machine, user = (identity or {}).get("machine"), (identity or {}).get("user")
+    return bool(isinstance(machine, dict) and machine.get("kind") and machine.get("id")
+                and isinstance(user, dict) and user.get("kind") and user.get("id"))
+
+
+def same_identity(recorded, current):
+    return (identity_complete(recorded) and identity_complete(current)
+            and recorded["machine"] == current["machine"] and recorded["user"] == current["user"])
 
 
 # Files
@@ -481,6 +570,238 @@ def archive_entries(data_root):
     return found
 
 
+def integrity_of(players):
+    dirs, files = listing(players)
+    found = inventory(players, files)
+    return dict(dirs=dirs, files={rel: dict(size=found[rel]["size"], sha256=found[rel]["sha256"]) for rel in files})
+
+
+def schema_of(data):
+    """Record identities and descriptors. Used only to judge format compatibility."""
+    found = {}
+    for name in stage.PROFILES + stage.TEXTS:
+        rows, _ = stage.parse_store(name, data[name])
+        for row in rows:
+            found[stage.identity(row)] = (row.get("A"), row.get("B"), row.get("tag"), row.get("scope"))
+    return found
+
+
+def parse_players(players, account):
+    stores = read_stores(players, account)
+    for name in stage.FILES:
+        stage.parse_store(name, stores[name])
+    return stores
+
+
+def provenance_record(players, account, kind, live, identity=None):
+    identity = current_identity() if identity is None else identity
+    held = accounts(players)
+    return dict(format=PROVENANCE, kind=kind, created=now().isoformat(timespec="seconds"),
+                account=account, accounts=held, live=str(live) if live else None,
+                game=dict(title="cod26", format=PLAYERS_FORMAT, stores=list(stage.FILES)),
+                machine=identity.get("machine"), user=identity.get("user"),
+                complete=identity_complete(identity) and account in held,
+                integrity=integrity_of(players), source="cod26-editor")
+
+
+def write_provenance(archive, players, account, kind, live):
+    write_json(Path(archive) / PROVENANCE_FILE, provenance_record(players, account, kind, live))
+
+
+def read_provenance_file(path):
+    try:
+        if not path.is_file() or is_link(path):
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def legacy_provenance(data_root, archive_id):
+    """Hook for a later proven identity of a legacy archive.
+
+    Reads only an explicit local proof file written after investigation.
+    Never infers machine, user or provenance from folder names, GPU models,
+    filenames, archive locations, snapshot hashes or CHANGES.txt.
+    """
+    if not isinstance(archive_id, str) or not archive_id or "/" in archive_id or "\\" in archive_id:
+        return None
+    return read_provenance_file(Path(data_root) / LEGACY_PROOF / (archive_id + ".json"))
+
+
+def archive_provenance(data_root, archive_id):
+    """Sidecar written with a new backup, else the legacy proof hook."""
+    folder = Path(data_root) / "archive" / archive_id
+    recorded = read_provenance_file(folder / PROVENANCE_FILE)
+    if recorded is not None:
+        return recorded, "sidecar"
+    recorded = legacy_provenance(data_root, archive_id)
+    if recorded is not None:
+        return recorded, "legacy-proof"
+    return None, None
+
+
+def restore_request(request):
+    return isinstance(request, dict) and set(request) == {"restore"} and isinstance(request.get("restore"), str)
+
+
+def restore_eligibility(session, data_root, name):
+    """Full restoration requires machine, user, account, format, provenance and integrity."""
+    checks = dict(machine=False, user=False, account=False, format=False, provenance=False, integrity=False)
+    reasons, warnings = [], [RESTORE_NOTE]
+    other, live_only = [], []
+    fallback = "import"
+    current = current_identity()
+    archive = Path(data_root) / "archive" / name
+    players = archive / "players"
+    try:
+        check(isinstance(name, str) and name in {e["id"] for e in archive_entries(data_root)},
+              "That backup is no longer in the archive.")
+        check(players.is_dir() and not is_link(archive) and not is_link(players),
+              "That backup folder is incomplete.")
+        held = accounts(players)
+        live_held = accounts(session.live) if session.live else []
+        other = [a for a in held if a != session.account]
+        live_only = [a for a in live_held if a not in held]
+        if other:
+            warnings.append("This backup also holds other account folders: " + ", ".join(other) + ".")
+        if live_only:
+            reasons.append("Restoring this backup would remove other account folders now on this PC: "
+                           + ", ".join(live_only) + ".")
+        recorded, origin = archive_provenance(data_root, name)
+        if recorded is None:
+            reasons.append("This backup has no trusted local provenance. " + IMPORT_FALLBACK)
+        elif recorded.get("format") != PROVENANCE or recorded.get("source") != "cod26-editor":
+            reasons.append("This backup's provenance record is not a trusted local editor backup. " + IMPORT_FALLBACK)
+        elif recorded.get("kind") not in ("named-backup", "before-swap", "legacy-proof"):
+            reasons.append("This backup's provenance kind is not a local editor backup. " + IMPORT_FALLBACK)
+        elif not recorded.get("complete") or not identity_complete(recorded):
+            reasons.append("This backup does not record a complete machine and user identity. " + IMPORT_FALLBACK)
+        else:
+            checks["provenance"] = origin in ("sidecar", "legacy-proof")
+            if identity_complete(current) and recorded.get("machine") == current.get("machine"):
+                checks["machine"] = True
+            else:
+                reasons.append("This backup was not created on this machine. " + IMPORT_FALLBACK)
+            if identity_complete(current) and recorded.get("user") == current.get("user"):
+                checks["user"] = True
+            else:
+                reasons.append("This backup was not created by this Windows user. " + IMPORT_FALLBACK)
+            if (recorded.get("account") == session.account and session.account in held
+                    and session.account in (recorded.get("accounts") or [])):
+                checks["account"] = True
+            else:
+                reasons.append("This backup is not for the current player account. " + IMPORT_FALLBACK)
+            game = recorded.get("game") if isinstance(recorded.get("game"), dict) else {}
+            try:
+                stores = parse_players(players, session.account)
+                compatible = (game.get("title") == "cod26" and game.get("format") == PLAYERS_FORMAT
+                              and list(game.get("stores") or []) == list(stage.FILES)
+                              and schema_of(stores) == schema_of(session.data))
+            except ERRORS:
+                compatible = False
+                stores = None
+            if compatible:
+                checks["format"] = True
+            else:
+                reasons.append("This backup is not compatible with the current game and configuration format. "
+                               + IMPORT_FALLBACK)
+            try:
+                checks["integrity"] = recorded.get("integrity") == integrity_of(players)
+            except ERRORS:
+                checks["integrity"] = False
+            if not checks["integrity"]:
+                reasons.append("This backup failed its integrity check. " + IMPORT_FALLBACK)
+        if not identity_complete(current):
+            reasons.append("This PC cannot establish the current machine or Windows user identity. "
+                           + IMPORT_FALLBACK)
+            checks["machine"] = checks["user"] = False
+    except ERRORS as e:
+        reasons.append(message(e))
+    eligible = all(checks.values()) and not live_only
+    if eligible:
+        fallback = None
+        reasons = []
+    elif not reasons:
+        reasons.append(IMPORT_FALLBACK)
+    return dict(archive=name, account=session.account, eligible=eligible, restorable=eligible,
+                fallback=fallback, source="local_archive", checks=checks, reasons=reasons,
+                reason=None if eligible else (reasons[0] if reasons else IMPORT_FALLBACK),
+                warnings=warnings, other_accounts=other, live_only_accounts=live_only,
+                import_available=True)
+
+
+def restore_changes(before, after):
+    changed = []
+    try:
+        old, new = editor.records(before), editor.records(after)
+    except ERRORS:
+        return changed
+    if old.keys() != new.keys():
+        return changed
+    for sid, row in old.items():
+        nxt = new[sid]
+        if row["raw_le"] != nxt["raw_le"]:
+            changed.append(dict(id=sid, before=stage.display(row), stored=stage.display(nxt)))
+    return changed
+
+
+def restore_changes_text(session, trial, archive_id, changes, files):
+    lines = ["COD26 backup restoration", "",
+             "Created:          " + now().strftime("%Y-%m-%d %H:%M:%S"),
+             "Computer:         " + (platform.node() or "unknown"),
+             "Account:          " + ("%s (folder %s)" % (session.name, session.account) if session.name
+                                     else session.account or ""),
+             "Live players:     " + str(session.live),
+             "Source snapshot:  " + session.source,
+             "Archive:          " + archive_id,
+             "Trial:            " + trial, "",
+             RESTORE_NOTE, "",
+             "Archived files restored (%d)" % len(files)]
+    for rel, status in files:
+        lines.append("  %s  %s" % (status, rel))
+    lines += ["", "Record differences (%d)" % len(changes)]
+    for c in changes:
+        info = session.model["controls"].get(c["id"], {})
+        lines += ["", "  " + info.get("name", c["id"]),
+                  "    %s -> %s" % (c["before"], c["stored"])]
+    return "\n".join(lines) + "\n"
+
+
+def other_account_dirs(players, account):
+    return [name for name in accounts(players) if name != account]
+
+
+def compose_restore(snapshot, archive, dest, account):
+    """Copy the archived players folder, then put back every other account from the snapshot."""
+    dirs, files = listing(archive)
+    copy_tree(archive, dest, dirs, files)
+    keep = set(other_account_dirs(snapshot, account))
+    present = set(other_account_dirs(dest, account))
+    for name in sorted(present - keep):
+        shutil.rmtree(dest / name)
+    for name in sorted(keep):
+        target = dest / name
+        if target.exists():
+            shutil.rmtree(target)
+        src = snapshot / name
+        od, of = listing(src)
+        copy_tree(src, target, od, of)
+    return listing(dest)
+
+
+def folder_zip(players):
+    dirs, files = listing(players)
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in dirs:
+            z.writestr("players/" + rel + "/", b"")
+        for rel in files:
+            z.writestr("players/" + rel, (players / rel).read_bytes())
+    return stream.getvalue()
+
+
 def pick(held, prefer):
     if prefer in held:
         return prefer
@@ -522,8 +843,10 @@ def read_players_zip(raw, prefer=None):
     return account, stores
 
 
-def players_zip(session, stores):
+def players_zip(session, stores, folder=None):
     """The retrieved players folder as a ZIP, with its COD26 stores replaced by stores."""
+    if folder is not None:
+        return folder_zip(folder)
     source, paths = session.snapshot / "players", store_paths(session.account)
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as z:
@@ -662,9 +985,11 @@ def capture(job, data_root, live, account, accounts=(), selected=None):
                 for rel, name in stores.items():
                     z.write(path / "players" / rel, name)
             check_zip(path / "input.zip", path / "players", account, current, job.tick)
+            identity = current_identity()
             write_json(path / "manifest.json", dict(format=SNAPSHOT, account=account, live=str(live),
                                                     created=now().isoformat(timespec="seconds"),
-                                                    dirs=dirs, files=current))
+                                                    dirs=dirs, files=current, machine=identity.get("machine"),
+                                                    user=identity.get("user")))
         except BaseException:
             try:
                 os.replace(path, path.with_name(path.name + "-failed"))
@@ -761,6 +1086,8 @@ def verification(session, folder):
     """Ordered (label, check) pairs: replay, staged members, full tree and record diff."""
     checks = list(editor.verification(session.data, session.donor, folder))
     cache = {}
+    request = stage.load_sheet(folder / "plan.json")["request"]
+    restoring = restore_request(request)
 
     def staged():
         if "data" not in cache:
@@ -768,25 +1095,58 @@ def verification(session, folder):
         return cache["data"]
 
     if session.live:
-        players, source = folder / "players", session.snapshot / "players"
+        players = folder / "players"
         stores = store_paths(session.account)
-        dirs, files = session.manifest["dirs"], sorted(session.manifest["files"])
+        if restoring:
+            source = Path(stage.load_sheet(folder / "plan.json")["restore"]["players"])
+            snapshot = session.snapshot / "players"
+            others = set(other_account_dirs(snapshot, session.account))
+            archive_dirs, archive_files = listing(source)
+            snap_dirs, snap_files = listing(snapshot)
+            dirs = sorted({d for d in archive_dirs if d.split("/", 1)[0] not in other_account_dirs(source, session.account)}
+                          | {d for d in snap_dirs if d.split("/", 1)[0] in others})
+            files = sorted({f for f in archive_files if f.split("/", 1)[0] not in other_account_dirs(source, session.account)}
+                           | {f for f in snap_files if f.split("/", 1)[0] in others})
 
-        def tree():
-            check(listing(players) == (dirs, files), "the generated folder's file list differs from your settings")
+            def tree():
+                check(listing(players) == (dirs, files),
+                      "the generated folder's file list differs from the restoration copy")
 
-        checks.append(("Generated folder has the same files as your current folder", tree))
-        for rel in files:
-            def one(rel=rel):
-                raw = (players / rel).read_bytes()
-                if rel in stores:
-                    check(raw == staged()[stores[rel]], rel + " differs from staged.zip")
-                else:
-                    check(raw == (source / rel).read_bytes(), rel + " is not identical to your current file")
-            checks.append(("Compare " + rel, one))
+            checks.append(("Generated folder matches the archived backup", tree))
+            for rel in files:
+                def one(rel=rel):
+                    raw = (players / rel).read_bytes()
+                    if rel in stores:
+                        check(raw == staged()[stores[rel]] == (source / rel).read_bytes(),
+                              rel + " differs from staged.zip")
+                    elif rel.split("/", 1)[0] in others:
+                        check(raw == (snapshot / rel).read_bytes(), rel + " would overwrite another account")
+                    else:
+                        check(raw == (source / rel).read_bytes(), rel + " is not identical to the archived file")
+                checks.append(("Compare " + rel, one))
+        else:
+            source = session.snapshot / "players"
+            dirs, files = session.manifest["dirs"], sorted(session.manifest["files"])
+
+            def tree():
+                check(listing(players) == (dirs, files), "the generated folder's file list differs from your settings")
+
+            checks.append(("Generated folder has the same files as your current folder", tree))
+            for rel in files:
+                def one(rel=rel):
+                    raw = (players / rel).read_bytes()
+                    if rel in stores:
+                        check(raw == staged()[stores[rel]], rel + " differs from staged.zip")
+                    else:
+                        check(raw == (source / rel).read_bytes(), rel + " is not identical to your current file")
+                checks.append(("Compare " + rel, one))
 
     def records():
-        request = stage.load_sheet(folder / "plan.json")["request"]
+        if restoring:
+            source = Path(stage.load_sheet(folder / "plan.json")["restore"]["players"])
+            archived = read_stores(source, session.account)
+            check(staged() == archived, "staged stores differ from the archived backup")
+            return
         wanted = set(request["edits"]).union(request["copies"], request.get("experimental", {}),
                                              request.get("choices", {}), request.get("companions", {}))
         out = staged()
@@ -796,7 +1156,8 @@ def verification(session, folder):
         check(changed == wanted, "%d records changed but %d were requested" % (len(changed), len(wanted)))
         check(all(session.data[n] == out[n] for n in stage.EXTRA), "a container store changed")
 
-    checks.append(("Only the requested records changed", records))
+    checks.append(("Archived stores were copied exactly" if restoring else "Only the requested records changed",
+                   records))
     return checks
 
 
@@ -1033,7 +1394,11 @@ class App:
 
     def archives(self):
         session = self.live_session()
-        return [dict(e, current=session.account in e["accounts"]) for e in archive_entries(self.data_root)]
+        listed = []
+        for entry in archive_entries(self.data_root):
+            restore = restore_eligibility(session, self.data_root, entry["id"])
+            listed.append(dict(entry, current=session.account in entry["accounts"], restore=restore))
+        return listed
 
     def _archived(self, name):
         check(isinstance(name, str) and name in {e["id"] for e in archive_entries(self.data_root)},
@@ -1078,10 +1443,73 @@ class App:
             check(listing(archive / "players") == (dirs, files)
                   and same(inventory(archive / "players", files), session.manifest["files"]),
                   "The backup copy does not match your players folder.")
+            write_provenance(archive, archive / "players", session.account, "named-backup", session.live)
         except BaseException:
             shutil.rmtree(archive, ignore_errors=True)
             raise
         return dict(id=archive.name, archive=str(archive))
+
+    def restore_preview(self, name):
+        session = self.live_session()
+        self._archived(name)
+        preview = restore_eligibility(session, self.data_root, name)
+        preview["label"] = next(e["label"] for e in archive_entries(self.data_root) if e["id"] == name)
+        return preview
+
+    def restore_backup(self, name):
+        """Stage a byte-for-byte restoration trial. Does not swap or write the live folder."""
+        session = self.live_session()
+        preview = self.restore_preview(name)
+        check(preview["eligible"], preview["reasons"][0] if preview["reasons"] else IMPORT_FALLBACK)
+        with self.lock:
+            if self._running("startup", "swap"):
+                raise Busy("A swap is in progress")
+        players = self._archived(name)
+        stores = parse_players(players, session.account)
+        source = stage.inspect(session.data)["source"]
+        output = {n: stage.fingerprint(stores[n]) for n in stage.FILES}
+        changes = restore_changes(session.data, stores)
+        report = dict(format=editor.VERSION, source=source, output=output, changes=changes,
+                      reverse_verified=True, game_acceptance="untested",
+                      steps=dict(restore=name, copied="archived players folder"))
+        folder = Path(tempfile.mkdtemp(prefix="trial-", dir=session.root))
+        try:
+            plan = dict(format=editor.VERSION, source=source, request=dict(restore=name),
+                        restore=dict(archive=name, account=session.account, players=str(players),
+                                     output=output))
+            save_bytes(folder / "plan.json", (stage.canonical(plan) + "\n").encode())
+            stage.write_bundle(folder / "staged.zip", stores, report)
+            editor.export(folder / "staged.zip", folder / "readback")
+            save_bytes(folder / "readback" / editor.READING, editor.menu_text(editor.model(stores)).encode())
+            dest = folder / "players"
+            compose_restore(session.snapshot / "players", players, dest, session.account)
+            archived_stores = parse_players(dest, session.account)
+            check(archived_stores == stores, "The restoration copy does not match the archived backup.")
+            for other in other_account_dirs(session.snapshot / "players", session.account):
+                check(listing(dest / other) == listing(session.snapshot / "players" / other)
+                      and integrity_of(dest / other) == integrity_of(session.snapshot / "players" / other),
+                      "Restore backup must not overwrite another account folder.")
+            _, current_files = listing(session.snapshot / "players")
+            _, files = listing(dest)
+            archived = {rel: (dest / rel).read_bytes() for rel in files}
+            previous = {rel: (session.snapshot / "players" / rel).read_bytes() for rel in current_files}
+            file_notes = []
+            for rel in sorted(set(previous) | set(archived)):
+                if rel not in previous:
+                    file_notes.append((rel, "added"))
+                elif rel not in archived:
+                    file_notes.append((rel, "removed"))
+                elif previous[rel] != archived[rel]:
+                    file_notes.append((rel, "changed"))
+            text = folder / "CHANGES.txt"
+            save_bytes(text, restore_changes_text(session, folder.name, name, changes, file_notes).encode("utf-8"))
+            editor.verify_output(folder, stores, report)
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return dict(trial=folder.name, changes=changes, stores=len(stores),
+                    players=str(folder / "players"), changes_txt=str(folder / "CHANGES.txt"),
+                    restore=True, archive=name, preview=preview)
 
     def swap(self, trial):
         check(self.mode == "live", "Swap is not available for a copied ZIP")
@@ -1096,10 +1524,12 @@ class App:
     def _swap(self, job, session, folder):
         live, generated = session.live, folder / "players"
         incoming = live.parent / INCOMING
-        dirs, files = session.manifest["dirs"], sorted(session.manifest["files"])
+        live_dirs, live_files = session.manifest["dirs"], sorted(session.manifest["files"])
+        restoring = restore_request(stage.load_sheet(folder / "plan.json")["request"])
+        dirs, files = listing(generated) if restoring else (live_dirs, live_files)
         checks = verification(session, folder)
         n = len(files)
-        job.plan(len(checks) + 1 + n + n + 1 + n + n + 1 + n + 1)
+        job.plan(len(checks) + 1 + len(live_files) + n + 1 + n + n + 1 + n + 1)
         job.say("Verifying generated config")
         failed = [r for r in run_checks(checks, job.tick) if not r["ok"]]
         if failed:
@@ -1110,8 +1540,8 @@ class App:
         job.tick()
         job.say("Checking your current settings")
         try:
-            check(listing(live) == (dirs, files), MOVED)
-            check(same(inventory(live, files, job.tick), session.manifest["files"]), MOVED)
+            check(listing(live) == (live_dirs, live_files), MOVED)
+            check(same(inventory(live, live_files, job.tick), session.manifest["files"]), MOVED)
         except OSError:
             raise ValueError(MOVED)
         job.say("Checking generated config")
@@ -1125,10 +1555,14 @@ class App:
             remove(incoming)
             raise ValueError("Swap failed: %s. Your settings were not changed." % message(e)) from e
         request = stage.load_sheet(folder / "plan.json")["request"]
-        count = sum(len(request.get(part, ())) for part in ("edits", "copies", "experimental", "choices",
-                                                            "companions"))
-        archive = fresh_dir(self.data_root / "archive", "%s - account %s - before swap - %d changes (%s)"
-                            % (now().strftime("%Y-%m-%d %H-%M-%S"), session.account, count, folder.name))
+        if restore_request(request):
+            label = "before swap - restore backup (%s)" % folder.name
+        else:
+            count = sum(len(request.get(part, ())) for part in ("edits", "copies", "experimental", "choices",
+                                                                "companions"))
+            label = "before swap - %d changes (%s)" % (count, folder.name)
+        archive = fresh_dir(self.data_root / "archive", "%s - account %s - %s"
+                            % (now().strftime("%Y-%m-%d %H-%M-%S"), session.account, label))
         archived = archive / "players"
         moved = []
         try:
@@ -1142,6 +1576,7 @@ class App:
             check(listing(live) == (dirs, files), "installed file list differs")
             check(same(inventory(live, files, job.tick), expected), "installed settings do not match")
             shutil.copyfile(folder / "CHANGES.txt", archive / "CHANGES.txt")
+            write_provenance(archive, archived, session.account, "before-swap", live)
             state = load_state(self.data_root)
             state["last_swap"] = dict(players=str(generated), account=session.account, live=str(live),
                                       archive=str(archive), trial=folder.name,

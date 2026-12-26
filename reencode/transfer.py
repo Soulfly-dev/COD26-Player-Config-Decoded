@@ -6,7 +6,7 @@ import re
 import struct
 import zipfile
 
-from stage import (DONOR_RULES, FILES, PROFILES, check, fingerprint, identity, inspect,
+from stage import (FILES, PROFILES, check, copy_rule, fingerprint, identity, inspect,
                    parse_store, patch_store, payload, read_snapshot, verify_zip, write_bundle)
 from recover import selector
 
@@ -17,7 +17,7 @@ def profiles(data):
         records, _ = parse_store(name, data[name])
         for row in records:
             key = identity(row)
-            rule = DONOR_RULES.get(key)
+            rule = copy_rule(key)
             if not rule or (row["A"], row["B"]) != (int(rule["A"]), int(rule["B"])):
                 continue
             if row["kind"] == "string" and not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_, ]*", row["value"]):
@@ -89,7 +89,7 @@ def main():
             choices = differences(base, donor)
             print(len(choices), "differing controls available for exact transfer")
             for key, (a, _) in choices.items():
-                print(key, DONOR_RULES[identity(a)]["label"], sep="\t")
+                print(key, copy_rule(identity(a))["label"], sep="\t")
             return
         out, audit = transfer(base, donor, args.take)
         if args.command == "build":

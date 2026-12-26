@@ -13,6 +13,16 @@ labels("S097","string",{thumbstick_default:"Default", thumbstick_southpaw:"South
 for (const rid of ["S033","S143"]) labels(rid,"string",{none:"Off", sprint:"On", super_sprint:"Tactical Sprint Assist"});
 for (const rid of ["S049","S160"]) labels(rid,"string",{disabled:"Off", safe_jump:"Free Fall"});
 for (const rid of ["S055","S165"]) labels(rid,"string",{jump:"On"});
+labels("S165","string",{none:"Off"});
+for (const rid of ["S001","S187"]) labels(rid,"string",{off:"Off", instant:"Instant", medium:"Short Delay"});
+assert.notEqual(field("S055","string","none"),"Off");
+labels("S045","string",{toggle:"Toggle", goto:"Go To"});
+labels("S151","string",{extra_tight:"Tight", loose:"Loose"});
+labels("S058","string",{single_tap_sprint:"Single Tap Sprint", single_tap_run:"Single Tap Run"});
+labels("S166","string",{single_tap_sprint:"Single Tap Sprint", double_tap:"Double Tap"});
+labels("S254","string",{wide:"Wide", narrow:"Narrow"});
+labels("S263","string",{off:"1st Person", infill_only:"3rd Person (Infill Only)"});
+labels("S191","string",{none:"Off", instance:"Instant"});
 for (const rid of ["S037","S171"]) labels(rid,"string",{double_tap:"Double Tap", hold:"Hold"});
 labels("S068","string",{always:"Always Enabled"});
 labels("S074","string",{disabled:"On Toggle"});
@@ -39,16 +49,28 @@ for (const rid of ["S258","S259"]) {
 labels("S031","i32",{0:"Default"});
 labels("S105","f32",{"0.5":"50"});
 labels("S347","string",{"Text chat completly enabled":"Enabled"});
+labels("S327","i32",{0:"Fade after 10 seconds", 1:"Never Disappear"});
 // Pending rows keep plain values. No label order is assumed.
-labels("S327","i32",{0:"0"});
 labels("S252","f32",{"1":"1"});
 console.log("Passed MW4 choice labels and proven token subsets");
 
 assert.deepEqual(Object.keys(Display.choices({rid:"S266"})),["0","2","4","6","8","16"]);
 assert.deepEqual(Display.bounds({rid:"S225"}),[50,100]);
 assert.deepEqual(Display.bounds({rid:"S217"}),[50,200]);
+assert.deepEqual(Display.bounds({rid:"S002"}),[0,500]);
+assert.equal(field("S002","i32","500"),"500");
+assert.equal(field("S002","i32","0"),"0");
 assert.equal(Display.bounds({rid:"S014"}),undefined);
 assert.equal(Display.choices({rid:"S014"}),undefined);
+const download = (v) => field("S238","word32",v);
+const gb = (shown) => Number(String(shown).replace(/[^\d.]/g,""));
+assert.equal(gb(download("1024")), 1);
+assert.equal(gb(download("65536")), 64);
+assert.deepEqual(Object.keys(Display.choices({rid:"S238"})),["1024","65536"]);
+assert.notEqual(download("1024"), "1024");
+assert.notEqual(download("65536"), "65536");
+const downloadScale = Display.scale({rid:"S238"},{kind:"word32", name:"HTTPStreamLimitMBytes"});
+if (downloadScale !== 1) assert.equal(downloadScale, 1/1024);
 console.log("Passed MW4 slider limits and listed numeric choices");
 
 for (const role of ["header","action","preset","account","keybind","device","pending","offmenu"]) {

@@ -212,6 +212,12 @@ nav button:last-child:not(.trial){margin-top:0}
   footer button{padding:9px}
 }
 .extraToggle:has(:checked){color:var(--green)}
+.choices button.modePick{flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px}
+.choices button.modePick strong{font-size:14px;font-weight:650}
+.choices button.modePick .meta,.choices button .archiveFlag{margin:0;padding:0;white-space:normal;text-align:left;font-weight:400}
+.choices button .archiveFlag{color:var(--gold)}
+.choices button:disabled .archiveFlag{color:var(--gold)}
+#changes > .check:first-of-type{margin-top:8px}
 #jumpSection{margin-left:auto;max-width:44%;font-size:12px;padding:8px;background:#161d24}
 .row.additional:not(.selected){border-left-color:#426870}
 .tentative{display:block;margin-top:2px;font-size:11px;color:var(--gold)}

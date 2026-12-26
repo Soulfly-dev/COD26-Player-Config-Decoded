@@ -33,24 +33,64 @@ const Display = (() => {
   const camera = {"1":"Default (100%)", "0.75":"Moderate (75%)", "0.5":"Low (50%)", "0.25":"Minimal (25%)"};
   const toggle = {"0":"Off", "1":"On"};
   const listed = {S258:camera, S259:camera, S078:{"0":"Toggle","1":"Hold"}, S332:toggle, S349:toggle,
-    S266:{"0":"Windows Default","2":"Stereo","4":"4 Channels","6":"5.1 Surround","8":"7.1 Surround","16":"16 Channels"}};
+    S266:{"0":"Windows Default","2":"Stereo","4":"4 Channels","6":"5.1 Surround","8":"7.1 Surround","16":"16 Channels"},
+    S327:{"0":"Fade after 10 seconds","1":"Never Disappear"},
+    S238:{"1024":"1.0 GB","65536":"64.0 GB"}};
   // In-game slider limits inside the wider stored range, in displayed units.
-  const limits = {S225:[50,100], S217:[50,200]};
+  const limits = {S225:[50,100], S217:[50,200], S002:[0,500]};
   const tokens = {
     S033:{none:"Off", sprint:"On", super_sprint:"Tactical Sprint Assist"},
+    S041:{extra_tight:"Tight"},
+    S045:{toggle:"Toggle", goto:"Go To"},
+    S046:{toggle:"Toggle"},
     S049:{disabled:"Off", safe_jump:"Free Fall"},
     S055:{jump:"On"},
-    S068:{always:"Always Enabled"},
+    S058:{single_tap_sprint:"Single Tap Sprint", single_tap_run:"Single Tap Run"},
+    S068:{always:"Always Enabled", hold:"Hold"},
+    S073:{ads_melee:"ADS + Melee", disabled:"Off"},
     S074:{disabled:"On Toggle"},
+    S079:{ads_melee:"ADS + Melee", mount_binding:"Weapon Mount (Toggle)"},
+    S087:{double_tap:"Double Tap", single_tap:"Single Tap"},
+    S096:{buttons_default:"Default", buttons_nomad_lefty_alt:"Nomad/Charlie L3F7Y"},
+    S001:{off:"Off", instant:"Instant", medium:"Short Delay"},
+    S187:{off:"Off", instant:"Instant", medium:"Short Delay"},
     S097:{thumbstick_default:"Default", thumbstick_southpaw:"Southpaw", thumbstick_legacy:"Legacy",
       thumbstick_legacysouthpaw:"Legacy Southpaw", thumbstick_southpaw_ns:"Southpaw No Swap",
       thumbstick_legacysouthpaw_ns:"Legacy Southpaw No Swap"},
+    S130:{standard:"Standard", dynamic:"Dynamic"},
+    S141:{disabled:"Off", ads_or_offhand:"Camera ADS/Equipment"},
+    S151:{extra_tight:"Tight", loose:"Loose"},
+    S155:{slide_tap:"Tap to Slide", hold_sprint_to_dive:"Hybrid"},
+    S156:{medium:"Medium", long:"Long"},
+    S163:{none:"Off", single_tap:"Single Tap"},
+    S165:{jump:"On", none:"Off"},
+    S166:{single_tap_sprint:"Single Tap Sprint", double_tap:"Double Tap"},
+    S175:{disabled:"Toggle", "upon death":"On Respawn"},
+    S176:{ads_dpad_down:"ADS + DOWN BUTTON", double_ads:"Double Tap ADS"},
+    S177:{ads_melee:"ADS + Melee", ads:"ADS"},
+    S191:{none:"Off", instance:"Instant"},
     S230:{"Low Quality":"Low", "Medium Quality":"Normal", "High Quality":"High"},
+    S249:{Off:"Off", "Low Quality":"Water Caustics"},
+    S254:{wide:"Wide", narrow:"Narrow"},
+    S263:{off:"1st Person", infill_only:"3rd Person (Infill Only)"},
     S264:{"":"Home Theater", headphones_rex:"Headphones"},
     S316:{style:"Square", none:"Round"},
     S317:{none:"On", rotation_disabled:"Off"},
+    S325:{full:"Full Name", abbreviated:"Abbreviated"},
+    S339:{small:"Default", large:"Larger"},
+    O073:{medium:"Medium", short:"Short"},
   };
-  for (const [from,to] of [["S033","S143"],["S049","S160"],["S055","S165"],["S074","S175"]]) tokens[to] = tokens[from];
+  for (const [from,to] of [["S033","S143"],["S049","S160"]]) tokens[to] = tokens[from];
+  // Split Weapon Mount Exit records and the weapon gyro row are not the S001/S187/S141 links.
+  const fields = {
+    "28B0BF82":{off:"Off", instant:"Instant", medium:"Short Delay"},
+    "3704E632":{off:"Off", instant:"Instant", medium:"Short Delay"},
+  };
+  const named = {
+    GyroBehaviorWeapon:{disabled:"Off", always_on:"Weapon On"},
+    MountPullAwayDelayMovementTypeGamepad:fields["28B0BF82"],
+    MountPullAwayDelayViewTypeGamepad:fields["3704E632"],
+  };
   const roles = {
     header:["Opens in game","This group opens in the game."],
     action:["In-game tool","A live tool in the game. It saves no setting by itself."],
@@ -79,6 +119,9 @@ const Display = (() => {
   const scale = (p,c) => c.kind === "f32" && p.rid.startsWith("S") && hundreds.has(p.rid.slice(1)) ? 100 : 1;
   const number = n => String(+Number(n).toPrecision(10));
   function format(p,c,v) {
+    const field = (c.key || "").split("@")[0];
+    if (Object.hasOwn(fields[field] || {},v)) return fields[field][v];
+    if (Object.hasOwn(named[c.name] || {},v)) return named[c.name][v];
     if (Object.hasOwn(tokens[p.rid] || {},v)) return tokens[p.rid][v];
     if (Object.hasOwn(listed[p.rid] || {},v)) return listed[p.rid][v];
     if (v === "") return "Enter a value";
@@ -93,8 +136,17 @@ const Display = (() => {
     if (["f32","i32","u8","word32"].includes(c.kind) && Number.isFinite(Number(v))) {
       if (["S003","S054"].includes(p.rid)) return ({"0.3":"Slow","0.49":"Moderate","0.7":"Fast"})[v] || v;
       if (p.rid === "S031" && v === "0") return "Default";
+      if (p.rid === "S238") return (Number(v)/1024).toFixed(1) + " GB";
+      if (["S292","S308"].includes(p.rid)) return ({"0":"Default","1":"Larger"})[v] || number(v);
+      if (p.rid === "S310") return ({"1.0":"Default","1.4":"Largest"})[Number(v).toFixed(1)] || number(v);
+      if (p.rid === "S197") return ({"200":"Short","350":"Moderate"})[v] || number(v);
+      if (p.rid === "S093") return ({"100":"Short","250":"Moderate"})[v] || number(v);
+      if (p.rid === "S196") return ({"250":"Moderate","1000":"Longest"})[v] || number(v);
       return number(Number(v)*scale(p,c));
     }
+    if (["S093","S196"].includes(p.rid) && v === "short") return "Short";
+    if (p.rid === "S196" && v === "longest") return "Longest";
+    if (["S093","S196"].includes(p.rid) && v === "default") return "Moderate";
     if (p.rid === "S210" && v === "full") return "Native";
     if (["S033","S143","S037","S147","S163","S191"].includes(p.rid) && v === "none") return "Off";
     if (["S048","S157"].includes(p.rid)) return ({auto:"On",manual:"Off"})[v] || readable(v);

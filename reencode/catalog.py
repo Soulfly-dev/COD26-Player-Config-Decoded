@@ -74,6 +74,15 @@ def validate_text(key, rule):
           all(t == "" or TOKEN.fullmatch(t) for t in tokens), "invalid text choices")
 
 
+def validate_word32(key, rule):
+    """Proven Daily Download Limit values only. Other word32 rows stay unwritable."""
+    check(key == ("g.cod26.1.0.l.txt", 0, "HTTPStreamLimitMBytes@0", "word32") and not rule["tokens"]
+          and rule["label"] == "HTTPStreamLimitMBytes" and rule["basis"] == "observed",
+          "invalid word32 signature")
+    tokens = choices(rule["domain"])
+    check(tokens == ["1024", "65536"], "invalid word32 choices")
+
+
 def load_extra(original, path=HERE / "expanded.tsv"):
     edit, donor = {}, {}
     with path.open(encoding="utf-8", newline="") as stream:
@@ -87,7 +96,10 @@ def load_extra(original, path=HERE / "expanded.tsv"):
                       key[2].rsplit("@", 1)[0] == rule["label"] and
                       key[3] in ("bool", "enum", "i32", "f32"), "invalid native signature")
             elif key[0] in TEXTS:
-                validate_text(key, rule)
+                if key[3] == "word32":
+                    validate_word32(key, rule)
+                else:
+                    validate_text(key, rule)
             else:
                 validate_binary(key, rule)
             target = donor if rule["basis"] == "donor" else edit
