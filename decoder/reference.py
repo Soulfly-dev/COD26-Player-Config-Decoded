@@ -408,7 +408,9 @@ def reference(group,tables,audit):
         else:
             db=next(d for d in audit["containers"] if d["set"]==group and d["file"]==n)
             if n.endswith(".kb"):
-                put('// Header only. No binding table follows.')
+                size = db["payload_bytes"]
+                put(f"// {size} bytes after the header preserved as hex. Binding layout unknown."
+                    if size else "// Header only. No binding table follows.")
                 for r in rows:
                     put(r["key"]+" = "+str(r["value"])+("   // codk" if r["key"]=="bytes.0" else ""))
                 continue

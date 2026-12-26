@@ -1,5 +1,5 @@
 rid	tab	subtab	section	parent	label	evidence	links
-S001	Quick Settings		Keyboard & Mouse		Weapon Mount Exit	menu-id	g.cod26.1.0.b:1:043A605E@1:string:26709:20945|g.cod26.1.0.b:1:043A605E@2:string:43344:20945
+S001	Quick Settings		Keyboard & Mouse		Weapon Mount Exit	menu-id	g.cod26.1.0.b:1:043A605E@1:string:26709:20945|g.cod26.1.0.b:1:043A605E@2:string:43344:20945|g.cod26.1.0.b:1:28B0BF82@0:string:10209:20945|g.cod26.1.0.b:1:3704E632@0:string:10209:5221
 S002	Quick Settings		Keyboard & Mouse		Mouse Wheel Delay	menu-id	g.cod26.1.0.b:1:4AB2B98A@1:i32:7589:58861
 S003	Quick Settings		Keyboard & Mouse		Walk Speed	menu-id	g.cod26.1.0.b:1:49979C29@1:f32:55725:19055
 S004	Quick Settings		Controller		Horizontal Stick Sensitivity	menu-id	g.cod26.1.0.b:1:3FBBBA5C@1:f32:158:50711
@@ -184,7 +184,7 @@ S183	Controller	Combat	Combat Behaviors		Manual Fire Behavior	menu-id	g.cod26.1.
 S184	Controller	Combat	Combat Behaviors		Combat Advanced Settings	none	
 S185	Controller	Combat	Combat Behaviors / More		Focus Behavior	menu-id	g.cod26.1.0.b:1:178AB5B5@1:bool:17649:48403
 S186	Controller	Combat	Combat Behaviors / More		Change Zoom Activation	menu-id	g.cod26.1.0.b:1:307301CB@1:string:43928:7764
-S187	Controller	Combat	Combat Behaviors / More		Weapon Mount Exit	menu-id	g.cod26.1.0.b:1:D73701F9@1:string:26709:8284|g.cod26.1.0.b:1:D73701F9@2:string:43344:5221
+S187	Controller	Combat	Combat Behaviors / More		Weapon Mount Exit	menu-id	g.cod26.1.0.b:1:D73701F9@1:string:26709:8284|g.cod26.1.0.b:1:D73701F9@2:string:43344:5221|g.cod26.1.0.b:1:28B0BF82@0:string:10209:20945|g.cod26.1.0.b:1:3704E632@0:string:10209:5221
 S188	Controller	Combat	Combat Behaviors / More		Interact/Reload Behavior	menu-id	g.cod26.1.0.b:1:8E0D45EC@1:string:30901:7764|g.cod26.1.0.b:1:A3B3E068@0:string:3067:43096
 S189	Controller	Combat	Combat Behaviors / More		Sprint Cancels Reload	menu-id	g.cod26.1.0.b:1:FDEB806F@1:bool:17649:48403|g.cod26.1.0.b:1:FDEB806F@2:string:56896:7764|g.cod26.pm.1.0.b:1:FDEB806F@0:bool:57752:48403|g.cod26.pm.1.0.b:1:FDEB806F@1:string:18023:43096
 S190	Controller	Combat	Combat Behaviors / More		Akimbo Behavior	menu-id	g.cod26.1.0.b:1:2B95AEFC@1:bool:17649:48403

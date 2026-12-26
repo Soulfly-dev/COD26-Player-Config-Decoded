@@ -709,6 +709,7 @@ D07C20B3	AutoGrabWeaponsSecondFilter	paired	25M/1/0/string,26M/1/0/string
 254E5462	HighVisibilityModeSoundAssist	lexical	25M/1/0/i32,26M/1/0/i32
 25A8F7F1	NotificationAlertChannelRequests	lexical	25M/1/0/bool,26M/1/0/bool
 28B0BF82	MountPullAwayDelayMovementTypeGamepad	lexical	25M/1/0/string,26M/1/0/string
+3704E632	MountPullAwayDelayViewTypeGamepad	lexical	25M/1/0/string,26M/1/0/string
 2B1C307D	TextChatAlertSound	lexical	25P/1/0/bool,26M/1/0/bool
 2DC61540	Sound_hcomp_Curve4	lexical	25M/1/0/i32,26M/1/0/i32
 2E293168	HasEverPlayed_MP	lexical	25M/1/0/bool,26M/1/0/bool

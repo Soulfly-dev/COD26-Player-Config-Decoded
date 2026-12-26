@@ -124,10 +124,13 @@ def read(name, data, source):
         scalar(0,"B","slot","Selected COD25 slot","u8","Matches the supplied slot convention.")
         scalar(1,"B","repeat","Repeated marker","u8")
     elif name.endswith(".kb"):
-        check(len(data)==9 and data[:4]==b"codk","only nine-byte codk headers supported")
+        check(len(data)>=9, f"{name} has only {len(data)} bytes. The codk header needs 9.")
+        check(data[:4]==b"codk", f"{name} ({len(data)} bytes) has no codk signature.")
         blob(0,4,"Magic · codk","magic")
         scalar(4,"I","version","Version","u32")
-        scalar(8,"B","tail","Final byte","u8","Zero here. No payload follows. Does not rule out bindings elsewhere.")
+        scalar(8,"B","tail","Header byte at offset 8","u8","Meaning unknown.")
+        # The nine-byte samples establish a prefix, not a fixed file size or a binding count.
+        blob(9,len(data),"Uninterpreted keybind data",note="Preserved exactly. Binding layout unknown.")
     else:
         magic,ver,length,crc=struct.unpack_from("<4sIII",data)
         check(magic==b"lddc" and ver==2 and length==len(data)-16,"unsupported lddc header")

@@ -37,6 +37,26 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read("g.cod25.1.0.m",bytes([0,1]),"Input")
 
+    def test_codk_with_and_without_extra_bytes(self):
+        from structures import container
+        for title in ("25", "26"):
+            name = "keybinds.cod" + title + ".kb"
+            for tail, payload in ((0, b""), (0, b"\0"), (255, bytes(range(256)) + b"\0")):
+                raw = b"codk" + struct.pack("<IB", 1, tail) + payload
+                rows, sections = read(name, raw, "Input")
+                self.assertEqual(sections, 0)
+                self.assertEqual([r["key"] for r in rows[:3]], ["bytes.0", "version", "tail"])
+                self.assertEqual([r["offset"] for r in rows], [0, 4, 8] + ([9] if payload else []))
+                self.assertEqual(b"".join(bytes.fromhex(r["raw_le"]) for r in rows), raw)
+                self.assertEqual(container(name,rows,{}), dict(magic="codk", version=1, tail=tail,
+                                                                payload_bytes=len(payload), bindings="unknown"))
+
+    def test_invalid_keybind_headers(self):
+        with self.assertRaisesRegex(ValueError, "keybinds.cod26.kb.*8 bytes"):
+            read("keybinds.cod26.kb", b"codk" + bytes(4), "Input")
+        with self.assertRaisesRegex(ValueError, "keybinds.cod26.kb.*codk"):
+            read("keybinds.cod26.kb", b"xxxx" + bytes(12), "Input")
+
     def test_container(self):
         body=b"vs"+bytes([8])+bytes(500)
         blob=struct.pack("<4sIII",b"lddc",2,len(body),zlib.crc32(body))+body

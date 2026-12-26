@@ -14,7 +14,7 @@ Use one copied `players` tree or a ZIP containing the original files for **one a
 | account, databases | `favoritesettings.cod26.2.cdb`, `settingspresets.cod26.2.cdb`, `colorpreset.cod26.2.cdb` |
 | account, bindings | `keybinds.cod26.kb` |
 
-The whole-player reader expects all twelve stores. The keybind view covers the observed header. The three database files and the keybind header are outside the profile and native assignment counts. The public archive is a research snapshot with text substitutions. Supply your own unmodified binary files to these commands.
+The whole-player reader expects all twelve stores. The keybind view checks the `codk` prefix and a nine-byte minimum, then preserves every later byte. The three database files and the keybind file are outside the profile and native assignment counts. The public archive is a research snapshot with text substitutions. Supply your own unmodified binary files to these commands.
 
 ## Export and verify
 

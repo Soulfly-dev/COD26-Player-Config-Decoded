@@ -179,13 +179,13 @@ def render(data, group, history, notes=None):
     put("COD26    /    PLAYER SETTINGS                                      "+group.upper())
     put("Read-only reference    •    Private copy    •    Keep outside the game folder")
     put("")
-    put(f"{pcount} binary profile records    /    {tcount} named assignments    /    3 databases    /    1 keybind header")
+    put(f"{pcount} binary profile records    /    {tcount} named assignments    /    3 databases    /    1 keybind file")
     put("Find a section by its bracketed number. Each source stays in its original order.")
     put("The same ID can mean different things across files or scopes. No precedence is assumed.")
     put("")
     titles=("Main profile","PM profile","Local profile","PM local profile","Local settings",
             "Account settings","PM local settings","System settings","Favorite slots",
-            "Preset slots and codes","Color bytes","Keybind header")
+            "Preset slots and codes","Color bytes","Keybinds")
     for n,name in enumerate(FILES,1):
         rows,sec=data[name]
         unit="record" if sec else "assignment" if name in TEXTS else "decoded row"
@@ -278,6 +278,8 @@ def render(data, group, history, notes=None):
         else:
             if name.endswith(".cdb"):
                 put("Header and CRC32 checked. See reference.py for archive projections and confidence.")
+            elif "bytes.9" in rows:
+                put(f"{rows['bytes.9']['length']} bytes after the header preserved as hex. Binding layout unknown.")
             else:
                 put("No payload follows this header. Active bindings cannot be inferred from it.")
             seen={}

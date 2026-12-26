@@ -5,7 +5,7 @@ from menu_paths import PAGES, INDEX, annotate
 
 class MenuPaths(unittest.TestCase):
     def test_six_part_match_and_aliases(self):
-        self.assertEqual((len(PAGES), len(INDEX)), (587, 595))
+        self.assertEqual((len(PAGES), len(INDEX)), (587, 597))
         target, = PAGES["S004"][1]
         fields = ("file", "section", "key", "kind", "A", "B")
         row = dict(zip(fields, target))
