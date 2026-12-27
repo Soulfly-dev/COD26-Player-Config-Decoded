@@ -1369,7 +1369,6 @@ function start() {
     selected?.node.focus({preventScroll:true});
   };
   $("search").oninput = () => render();
-  $("filter").onchange = () => render();
   $("review").onclick = review;
   $("switch").onclick = () => {
     send({type:"switch", drafts:changes.size});
