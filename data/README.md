@@ -22,11 +22,11 @@ The [full table](editor-coverage.csv) includes the 238 native text assignments.
 
 | Standard access | Records |
 |---|---:|
-| Direct | 543 |
-| Copy Only | 114 |
+| Direct | 544 |
+| Copy Only | 113 |
 | Read Only | 534 |
 | **Total** | **1,191** |
 
-**Experimental edits** enables 309 more assignments (74 copy-only and 235 read-only), bringing direct input to 852 assignments. Another 24 standard controls gain trial choices. They count once in the total.
+**Experimental edits** enables 308 more assignments (73 copy-only and 235 read-only), bringing direct input to 852 assignments. Another 24 standard controls gain trial choices. They count once in the total.
 
 The [menu](../decoder/menu_pages.tsv) has 587 rows. After the [editor overrides](../reencode/standard.py), 551 rows link to 598 distinct assignments. Some rows group multiple settings. Headers, actions and pending mappings can have no linked assignment. Hidden settings and search offer additional ways to browse.

@@ -185,7 +185,7 @@ class PrivateArchive(unittest.TestCase):
     def test_every_edit_separately(self):
         src=self.current
         spec=inspect(src)
-        self.assertEqual(len(spec["controls"]), 543)
+        self.assertEqual(len(spec["controls"]), 544)
         for e in spec["controls"]:
             with self.subTest(file=e["file"],key=e["key"]):
                 e["new"]=alternate(e)
