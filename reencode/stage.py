@@ -157,6 +157,7 @@ def add_captures():
     from identifiers import lookup
     for key, kind, a, b, label, domain in (
         ("AD3D5351@1", "string", 53916, 7764, "TacticalADSResetBehaviorGpad", "one of disabled, upon death"),
+        ("52D965B9@1", "string", 53916, 7764, "TacticalADSResetBehaviorKBM", "one of disabled, upon death"),
         ("13A2530E@1", "i32", 5024, 51152, "DoubleTapPingDelayGpad", "one of 350, 200"),
         ("505AA796@0", "i32", 60079, 7764, "SubtitlesFontSize", "one of 0, 1"),
         ("ECAD2BCF@0", "f32", 22435, 21371, "TextScaling", "one of 1, 1.4"),

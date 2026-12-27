@@ -99,7 +99,7 @@ class ArchiveWorkflow(unittest.TestCase):
             with redirect_stdout(StringIO()):
                 init(root/"copy.zip", work)
             original, slots, sheet = render(data)
-            self.assertEqual(len(sheet["controls"]), 542)
+            self.assertEqual(len(sheet["controls"]), 543)
             self.assertEqual(sum(e["file"] in PROFILES for e in sheet["controls"]), 341)
             out = read_snapshot(work/"control"/"staged.zip")[1]
             self.assertEqual(out, data)

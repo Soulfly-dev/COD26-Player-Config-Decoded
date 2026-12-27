@@ -23,6 +23,8 @@ def request(edits, **kwargs):
 
 
 KBM, PAD = sid("68573C1D@1", "i32"), sid("123E1F55@1", "i32")
+DOUBLE_PAD = sid("13A2530E@1", "i32")
+TACTICAL_KBM = sid("52D965B9@1")
 CURVE = sid("8F3AF2B0@1")
 MELEE = sid("94A393E2@2")
 LIMIT = "g.cod26.1.0.l.txt/0/HTTPStreamLimitMBytes@0/word32"
@@ -41,6 +43,23 @@ class Captures(unittest.TestCase):
             for plan in [request({key:val}), request({}, experimental={key:val})]:
                 with self.subTest(key=key, value=val), self.assertRaises(ValueError):
                     editor.assemble(data, None, plan)
+
+    def test_controller_double_tap_short_reverses_without_sidecar(self):
+        data = synthetic()
+        picks = {DOUBLE_PAD: "200"}
+        source, _ = editor.assemble(data, None, request(picks))
+        _, out, _ = recover.plan(data, source, list(picks))
+        self.assertEqual(out, source)
+        self.assertEqual(recover.plan(source, data, list(picks))[1], data)
+
+    def test_selective_import_counts_ping_sidecars(self):
+        data = synthetic()
+        picks = {KBM: "100", PAD: "1000", TACTICAL_KBM: "upon death"}
+        source, audit = editor.assemble(data, None, request(picks))
+        rows, incoming = editor.records(data), editor.records(source)
+        omissions = presets.omissions(rows, incoming, {"values": picks}, source, data)
+        self.assertEqual(omissions, [])
+        self.assertEqual(len(audit["changes"]), len(picks) + 2)
 
     def test_forward_and_reverse_recovery(self):
         data = synthetic()

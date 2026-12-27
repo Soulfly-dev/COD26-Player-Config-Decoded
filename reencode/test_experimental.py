@@ -51,11 +51,11 @@ class Trials(unittest.TestCase):
     def test_catalog_and_conversions(self):
         state = editor.model(fixtures())
         guides = {c["key"]: c["trial"] for c in state["controls"].values() if "trial" in c}
-        self.assertEqual(len(guides), 333)
+        self.assertEqual(len(guides), 332)
         self.assertEqual(Counter(g["basis"] for g in guides.values()),
                          {"Inferred range": 22, "Inferred choices": 1, "Historical choices": 1,
                           "Older menu estimate": 5, "Boolean": 153, "Raw only": 6, "Related controls": 6,
-                          "Estimated range": 29, "Packed color": 20, "Candidate choices": 90})
+                          "Estimated range": 29, "Packed color": 20, "Candidate choices": 89})
         for key, bounds in [("72EB9C13@0", [0.1, 1, 0.01]), ("B234EA85@0", [0.1, 1, 0.005]),
                             ("BB399740@0", [0.1, 2, 0.01]), ("EF81447C@0", [0.5, 1.5, 0.0025]),
                             ("106B7D09@0", [0.5, 5, 0.025]), ("D4261084@0", [60, 120, 1])]:

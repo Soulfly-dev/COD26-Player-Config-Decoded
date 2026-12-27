@@ -267,7 +267,6 @@ Additional controls	FF332529@0	i32	60079	11445	SubtitlesFontSize_Handheld	option
 Additional controls	80D53CC3@0	i32	60079	7764	SubtitleSpeakerDirection	options	0|1
 Additional controls	250FD1FD@0	i32	60079	7764	SubtitleSpeakerName	options	0|1
 Additional controls	34130DE5@0	bool	57752	20945	SubtitlesUV	switch	-
-Additional controls	52D965B9@1	string	53916	7764	TacticalADSResetBehaviorKBM	options	disabled|upon death
 Additional choices	71618A92@1	string	31582	11445	TacticalSprintGpad	supplement	single_tap_run
 Additional choices	FE942404@1	string	31582	11445	TacticalSprintKBM	supplement	double_tap
 Additional controls	31739CC1@0	bool	57752	20945	TextChatEnabled	switch	-
