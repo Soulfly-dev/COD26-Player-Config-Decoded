@@ -2,7 +2,7 @@
 
 In the [editor](README.md), turn on **Experimental edits** and confirm. Use **Developer details** to inspect the Experimental page, search by ID and check the saved version. Review one change at a time. Enter stored units in the numeric fields. Use Undo to remove a draft. Check the generated readback before considering a swap.
 
-The [experimental catalog](experimental.tsv) covers 44 exact signatures in section 1 of `g.cod26.1.0.b`. See the [generated breakdown](../data/README.md#editor-access) for overlap with standard access. Changed descriptors, suffixes, tags or widths can disqualify a record. The two ping delay integers at `@1` are distinct from the strings at `@2`. An accepted numeric input can still be reset by the game.
+The [experimental catalog](experimental.tsv) covers 44 exact signatures in section 1 of `g.cod26.1.0.b`. On the reference layout, none of those 44 signatures are among the 533 directly editable assignments. 19 are copy-only and 25 are read-only under standard rules. See the [generated breakdown](../data/README.md#editor-access). Changed descriptors, suffixes, tags or widths can disqualify a record. The two ping delay integers at `@1` are distinct from the strings at `@2`. An accepted numeric input can still be reset by the game.
 
 ## How to read the guides
 

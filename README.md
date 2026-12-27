@@ -2,11 +2,19 @@
 
 Read Call of Duty COD26 player files, look up field IDs, and edit supported settings in a local browser. Work on a copied ZIP or use the Windows editor to back up and replace an installed configuration.
 
+![COD26 Settings editor Quick Settings page](docs/assets/editor-quick-settings.png)
+
+## Download the editor
+
+The public download is the [repository ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip). Extract it outside the game folder, or [clone this repository](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded). This project currently publishes the source tree on GitHub.
+
+Windows live mode uses Python 3.12. After extracting, double-click [COD26-Editor.bat](reencode/COD26-Editor.bat) in the `reencode` folder, or run `python -B reencode/open_menu.py` to edit a copied ZIP. A portable Windows ZIP with a bundled Python runtime can be built locally with `python -B reencode/pack_portable.py --smoke`. That build stays outside Git. See the [editor guide](reencode/README.md) for ZIP mode, live mode and the optional portable build.
+
 **[Open the editor guide](reencode/README.md)** · [Find a setting](data/FIELD-NAMES.md) · [Check edit access](data/editor-coverage.csv) · [Browse unresolved IDs](data/UNRESOLVED.md)
 
 ## Start here
 
-Download the [repository ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip) and extract it outside the game folder, or clone this repository. Use Python 3.12 and run these commands from the extracted root. The editor uses the Python standard library.
+Use Python 3.12 and run these commands from the extracted root. The editor uses the Python standard library.
 
 | Goal | Command or file |
 |---|---|
@@ -22,7 +30,7 @@ Download the [repository ZIP](https://github.com/beachboy13-2009/COD26-Player-Co
 
 **901 of 953 binary profile records have a matching name (94.54%).** There are 52 open records across 51 IDs. A matching spelling helps identify a field. It cannot establish what the game does with that field.
 
-The editor also reads 238 native text assignments. On the reference layout, **533** of the combined 1,191 assignments support direct editing, **119** support copying from a compatible donor and **539** are read-only under standard rules. The [44 experimental controls](reencode/EXPERIMENTAL.md) overlap the last two groups. Counts vary by build and file signatures.
+The editor also reads 238 native text assignments. On the reference layout, **533** of the combined 1,191 assignments support direct editing, **119** support copying from a compatible donor and **539** are read-only under standard rules. The [44 experimental controls](reencode/EXPERIMENTAL.md) are a separate opt-in overlay: **0** of the 533 direct assignments, **19** of the 119 copy-only assignments and **25** of the 539 read-only assignments. Counts vary by build and file signatures.
 
 See the [generated breakdown](data/README.md) for counts by file, menu links and COD25 coverage. The [release notes](docs/CHANGES.md) explain corrections and moved paths.
 
