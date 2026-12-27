@@ -1,8 +1,18 @@
-# Experimental camera and input controls
+# Experimental
 
-In the [editor](README.md), turn on **Experimental edits** and confirm. Use **Developer details** to inspect the Experimental page, search by ID and check the saved version. Review one change at a time. Enter stored units in the numeric fields. Use Undo to remove a draft. Check the generated readback before considering a swap.
+**Experimental** is the editor panel for settings you save while you try them. Open **Experimental** in the side navigation. The banner reads **Track settings you're experimenting with in this panel for quick access.**
 
-The [experimental catalog](experimental.tsv) covers 44 exact signatures in section 1 of `g.cod26.1.0.b`. On the reference layout, none of those 44 signatures are among the 533 directly editable assignments. 19 are copy-only and 25 are read-only under standard rules. See the [generated breakdown](../data/README.md#editor-access). Changed descriptors, suffixes, tags or widths can disqualify a record. The two ping delay integers at `@1` are distinct from the strings at `@2`. An accepted numeric input can still be reset by the game.
+Use the flask on a setting to add it to this panel or remove it. The list is whatever you have saved. There is no fixed number of Experimental settings. Pins stay in this app's local storage for the current account or offline workspace. They stay in the app and stay out of the player files.
+
+Quick Settings is a separate favorites list. The star adds a setting to Quick Settings. The flask adds a setting to Experimental. An empty Experimental panel shows **No Experimental settings yet. Use the flask on a setting to add it here.**
+
+Pinning a setting does not change its write access. Direct, copy-only and read-only rules still apply. See the [editor guide](README.md) and [standard rules](STANDARD.md).
+
+## Trial write guides
+
+Some camera and input records have inferred offline limits when a trial write is allowed. Those notes are write guidance for trial edits. The Experimental panel remains the user's saved list.
+
+In the [editor](README.md), turn on **Experimental edits** and confirm before a trial write. Review one change at a time. Enter stored units in the numeric fields. Use Undo to remove a draft. Check the generated readback before considering a swap. Changed descriptors, suffixes, tags or widths can disqualify a record. The two ping delay integers at `@1` are distinct from the strings at `@2`. An accepted numeric input can still be reset by the game.
 
 ## How to read the guides
 
@@ -43,4 +53,4 @@ Five historical actions each write two fields. The pairs are freecam mouse/gamep
 - [Weapon FOV](https://github.com/ate47/bo7-source/blob/41dc0230522e3a7c0fab3d9d8b68f923e4287907/src-2025-11-10/luafile/ui/utils/optionsdata.dec.lua#L5000-L5002), [walk comparison](https://github.com/ate47/bo7-source/blob/41dc0230522e3a7c0fab3d9d8b68f923e4287907/src-2025-11-10/luafile/ui/utils/optionsdata.dec.lua#L5613-L5637) and [older walk table](https://github.com/ProjectHiNAtyu/CoDs_Lua_Dump_IW8Plus/blob/cbb7ce5491742290524684f11cc0bd6edd8b9f6d/Sourcecode/SAT_S6_Last/hash_5631130965d2b5cf.lua#L4890-L4907).
 - [Legacy camera declarations](https://github.com/ProjectHiNAtyu/CoDs_Lua_Dump_IW8Plus/blob/cbb7ce5491742290524684f11cc0bd6edd8b9f6d/Sourcecode/IW9_Latest/ui/playerSettingsEditor/OptionsDataGenerated.dec.lua#L17281-L17368) and [touch declarations](https://github.com/ProjectHiNAtyu/CoDs_Lua_Dump_IW8Plus/blob/cbb7ce5491742290524684f11cc0bd6edd8b9f6d/Sourcecode/IW9_Latest/ui/playerSettingsEditor/OptionsDataGenerated.dec.lua#L13501-L13530). Several decimal literals in these decompilations appear to have swapped 32-bit halves. Interpreting a binary64 value after exchanging the two halves recovers 0.1, 2.5 and 0.001 for the affected bounds and steps. The same operation independently reproduces all three known walk values in BO7. This is an inference specific to anomalous literals. The horizontal touch maximum remains unclear.
 
-The separate experimental request is checked against the catalog again on the server. Exact donor selections keep the donor route. A record may appear in only one operation per trial. The audit records the basis of experimental changes. Byte equality, reverse reconstruction and replay verify the copied files. Game acceptance, persistence and effects require independent observations. Keep private ZIPs, reports and screenshots out of Git.
+A trial write is checked against the [trial signature list](experimental.tsv) again on the server. Exact donor selections keep the donor route. A record may appear in only one operation per trial. The audit records the basis of those trial changes. Byte equality, reverse reconstruction and replay verify the copied files. Game acceptance, persistence and effects require independent observations. Keep private ZIPs, reports and screenshots out of Git.

@@ -18,13 +18,13 @@ The eight archived COD25 streams have 1,886 matches in 2,000 records. [57 names]
 
 ## Editor access
 
-The [full table](editor-coverage.csv) includes the 238 native text assignments. The last column below is a subset of each row.
+The [full table](editor-coverage.csv) includes the 238 native text assignments.
 
-| Standard access | Records | Also experimental |
-|---|---:|---:|
-| Direct | 533 | 0 |
-| Copy Only | 119 | 19 |
-| Read Only | 539 | 25 |
-| **Total** | **1,191** | **44** |
+| Standard access | Records |
+|---|---:|
+| Direct | 533 |
+| Copy Only | 119 |
+| Read Only | 539 |
+| **Total** | **1,191** |
 
 The [menu](../decoder/menu_pages.tsv) has 587 rows. After the [editor overrides](../reencode/standard.py), 551 rows link to 598 distinct assignments. Some rows group multiple settings. Headers, actions and pending mappings can have no linked assignment. Hidden settings and search offer additional ways to browse.

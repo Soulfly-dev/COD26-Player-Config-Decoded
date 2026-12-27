@@ -30,7 +30,9 @@ Use Python 3.12 and run these commands from the extracted root. The editor uses 
 
 **901 of 953 binary profile records have a matching name (94.54%).** There are 52 open records across 51 IDs. A matching spelling helps identify a field. It cannot establish what the game does with that field.
 
-The editor also reads 238 native text assignments. On the reference layout, **533** of the combined 1,191 assignments support direct editing, **119** support copying from a compatible donor and **539** are read-only under standard rules. The [44 experimental controls](reencode/EXPERIMENTAL.md) are a separate opt-in overlay: **0** of the 533 direct assignments, **19** of the 119 copy-only assignments and **25** of the 539 read-only assignments. Counts vary by build and file signatures.
+The editor also reads 238 native text assignments. On the reference layout, **533** of the combined 1,191 assignments support direct editing, **119** support copying from a compatible donor and **539** are read-only under standard rules. Counts vary by build and file signatures.
+
+**Experimental** is the panel for settings you save while you try them. Use the flask on a setting to add or remove it. The banner reads "Track settings you're experimenting with in this panel for quick access." Pins stay in this app's local storage. There is no fixed Experimental catalog. [Quick Settings](reencode/README.md) is a separate favorites list. See the [Experimental panel](reencode/EXPERIMENTAL.md).
 
 See the [generated breakdown](data/README.md) for counts by file, menu links and COD25 coverage. The [release notes](docs/CHANGES.md) explain corrections and moved paths.
 

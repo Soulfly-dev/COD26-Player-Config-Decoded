@@ -29,7 +29,6 @@ def verify_summary(totals):
     with (ROOT / "data/editor-coverage.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     by_mode = Counter(r["mode"] for r in rows)
-    trials = sum(bool(r["experimental"]) for r in rows)
     named = totals["named"]
     size = named + totals["unresolved"]
     summary = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -37,7 +36,7 @@ def verify_summary(totals):
                      f"{totals['unresolved']} open records across {totals['open_ids']} IDs",
                      f"{len(rows)-size} native text assignments", f"combined {len(rows):,} assignments",
                      f"**{by_mode['direct']}**", f"**{by_mode['copy only']}**", f"**{by_mode['read only']}**",
-                     f"{trials} experimental controls"):
+                     "Track settings you're experimenting with in this panel for quick access."):
         check(fragment in summary, "Check README coverage against data/README.md: " + fragment)
     for path in ROOT.rglob("*.md"):
         if not path.relative_to(ROOT).parts[0] in {"docs", "reencode", "decoder", "data", "archive",

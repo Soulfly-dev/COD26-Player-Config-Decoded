@@ -9,7 +9,7 @@
 | Which record is this? | Store, section, ID, suffix, type, descriptors and length. [Profile format](FORMAT.md) |
 | Does a spelling match? | Recompute the profile ID, then check the dictionary's schema and evidence. [Lookup code](../decoder/identifiers.py) |
 | Where is it in the UI? | [Menu associations](../data/menu-profile-evidence.csv), [historical option registry](../decoder/option_registry.tsv) and [menu links](../decoder/menu_pages.tsv) |
-| Can the editor change it? | [Standard rules](../reencode/STANDARD.md) and [experimental rules](../reencode/EXPERIMENTAL.md) |
+| Can the editor change it? | [Standard rules](../reencode/STANDARD.md) and [trial write notes](../reencode/EXPERIMENTAL.md) |
 | Did the change persist? | Compare separate before, staged and post-exit captures by exact signature. Track manual changes separately. |
 | Does it affect gameplay? | Repeated controlled measurements in a specified game build, mode and input device |
 
