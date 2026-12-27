@@ -69,3 +69,79 @@ assert.deepEqual(M.request(controls, new Map([[main, "9"]])), {edits: {[main]: "
 assert.throws(() => M.request(controls, new Map([[copy, "y"]])));
 
 console.log("Passed filter selection, search alias, dedupe and permission checks");
+
+// Filters run before duplicates are dropped, so a Quick Settings copy cannot hide the matching row.
+{
+  const rows = (filters, query = "") => M.composeRows({query, filters: {sets: filters}, sourcePages: [mirror, page],
+    searchPages: [mirror, page], raw: [], controls, ctx: {...ctx, developer: false}, pickId: pick}).map(r => r.page.tab);
+  assert.deepEqual(rows({category: ["Controller"]}), ["Controller"]);
+  assert.deepEqual(rows({category: ["Controller"]}, "axis"), ["Controller"]);
+  assert.deepEqual(rows({status: ["favorite"]}), ["Controller"]);
+  assert.deepEqual(rows({status: ["pinned"]}), ["Quick Settings"]);
+  assert.deepEqual(rows({category: ["Controller", "Audio"], status: ["editable"]}), ["Controller"]);
+  assert.deepEqual(rows({category: ["Audio"], status: ["editable"]}), []);
+}
+// Choosing a page narrows its category; clearing the last page widens it again.
+{
+  const pickOf = f => f.sets.category;
+  let f = M.toggleCategory(M.createFilters(), "Graphics");
+  assert.deepEqual(pickOf(f), ["Graphics"]);
+  f = M.toggleCategory(f, "Graphics|Quality");
+  assert.deepEqual(pickOf(f), ["Graphics|Quality"]);
+  f = M.toggleCategory(M.toggleCategory(f, "Audio"), "Graphics|View");
+  assert.deepEqual(pickOf(f), ["Graphics|Quality", "Audio", "Graphics|View"]);
+  f = M.toggleCategory(M.toggleCategory(f, "Graphics|View"), "Graphics|Quality");
+  assert.deepEqual(pickOf(f), ["Audio", "Graphics"]);
+  f = M.toggleCategory(M.toggleCategory(f, "Graphics|Quality"), "Graphics");
+  assert.deepEqual(pickOf(f), ["Audio"]);
+  assert.deepEqual(M.toggleCategory(f, "Audio"), {sets: {}});
+}
+// Technical filters exist only with Developer details, and every earlier filter is still offered.
+{
+  const groups = options => [...new Set(options.map(o => o.group))];
+  assert.deepEqual(groups(M.normalFilterOptions(pages)), ["category", "device", "status"]);
+  assert.deepEqual(groups(M.developerFilterOptions(pages, controls)),
+    ["category", "device", "status", "store", "scope", "type", "confidence", "access"]);
+  assert.deepEqual(M.normalFilterOptions(pages).filter(o => o.group === "status").map(o => o.value).sort(),
+    ["copy", "editable", "experimental", "favorite", "hidden", "modified", "pinned", "readonly"]);
+  assert.deepEqual(M.dropTechnicalFilters({sets: {status: ["copy"], store: ["PM"], record: [pm], access: ["donor"]}}),
+    {sets: {status: ["copy"]}});
+  assert.equal(M.filterChipLabel("category", "Graphics|Quality"), "Graphics · Quality");
+  assert.equal(M.filterChipLabel("store", "PM"), "Store: PM");
+}
+console.log("Passed page-wide filtering, category narrowing and technical filter checks");
+
+// Run the real scripts, including start(), against the ids that index.html actually has.
+{
+  const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+  const read = name => fs.readFileSync(path.join(__dirname, "menu", name), "utf8");
+  const html = read("index.html");
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  const element = () => ({dataset: {}, style: {}, children: [], classList: {add() {}, remove() {}, toggle() {}, contains: () => false},
+    listeners: {}, append() {}, prepend() {}, replaceChildren() {}, setAttribute() {}, removeAttribute() {}, focus() {},
+    addEventListener(type, run) { this.listeners[type] = run; }, contains: () => false,
+    querySelector: () => element(), querySelectorAll: () => [element(), element()]});
+  const nodes = new Map([...ids].map(id => [id, element()])), missing = [];
+  const document = {...element(), body: element(), activeElement: null, createElement: element, createElementNS: element,
+    createTextNode: text => ({textContent: text}),
+    getElementById(id) { if (!nodes.has(id)) missing.push(id); return nodes.get(id) || null; }};
+  const context = vm.createContext({document, window: element(), console, setTimeout: () => 0, clearTimeout() {},
+    fetch: () => new Promise(() => {}), Option: function () {}, location: {href: "http://127.0.0.1/"}});
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(scripts, ["state.js", "display.js", "portable.js", "menu.js"]);
+  vm.runInContext(scripts.map(read).join("\n;\n"), context);
+  assert.deepEqual(missing, []);
+  for (const id of ["filterToggle", "clearFilters", "closeAdvanced", "search", "dev", "experimental", "hiddenSettings"])
+    assert.ok(Object.keys(nodes.get(id)).some(k => /^on/.test(k)), id + " has no handler");
+  // Every literal lookup must exist too, including the ones only later screens reach.
+  const js = scripts.map(read).join("\n"), made = new Set([...js.matchAll(/\.id\s*=\s*"([^"]+)"/g)].map(m => m[1]));
+  const wanted = [...new Set([...js.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1]))];
+  assert.deepEqual(wanted.filter(id => !ids.has(id) && !made.has(id)), []);
+  assert.ok(!wanted.includes("filter"));
+  // The filter control belongs to the search bar. The page body keeps only the hidden chip row.
+  const search = html.slice(html.indexOf('<div class="search">'), html.indexOf('<button id="review">'));
+  for (const id of ["search", "filterToggle", "filterActive", "filterPanel"]) assert.ok(search.includes('id="' + id + '"'), id);
+  assert.match(html, /<div id="filterBar" class="filterBar" hidden>/);
+  assert.match(html, /<button id="closeAdvanced"[^>]*hidden>×<\/button><\/div>/);
+}
+console.log("Passed start() against index.html and search bar filter markup");

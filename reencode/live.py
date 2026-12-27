@@ -532,6 +532,20 @@ def load_state(data_root):
         return {}
 
 
+def load_pins(path):
+    """Experimental pins by account. A file that cannot be read is reported, never replaced."""
+    if not path.exists():
+        return {}
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        saved = None
+    check(isinstance(saved, dict) and all(isinstance(ids, list) and all(isinstance(i, str) for i in ids)
+                                          for ids in saved.values()),
+          "The saved Experimental list could not be read. It was left unchanged: " + str(path))
+    return saved
+
+
 def history(data_root, account, live):
     """Complete snapshots for this account and players folder, newest first."""
     found = []
@@ -954,14 +968,14 @@ class Session:
         self.swapped = False
         self.restore_trials = {}
 
-    def state(self):
+    def state(self, pins=()):
         accounts = [dict(id=e["id"], label=e["label"], last_active=e["last_active"], selected=e["id"] == self.selected)
                     for e in self.accounts]
         live = dict(mode="live" if self.live else "zip", players=str(self.live) if self.live else None,
                     account=self.account, account_label=self.label, accounts=accounts,
                     snapshot=str(self.snapshot) if self.snapshot else None,
                     can_swap=bool(self.live) and not self.swapped, game_flags=len(self.flags))
-        return stage.canonical(dict(self.model, live=live)).encode()
+        return stage.canonical(dict(self.model, live=live, pins=list(pins))).encode()
 
 
 def capture(job, data_root, live, account, accounts=(), selected=None):
@@ -1259,7 +1273,7 @@ class App:
         self.mode = "zip" if session else "live"
         self.session = session
         self.jobs, self.choices = {}, {}
-        self.lock = threading.Lock()
+        self.lock, self.pin_lock = threading.Lock(), threading.Lock()
         self.current = None
         self.opener = open_path
         self.stop = None
@@ -1307,7 +1321,30 @@ class App:
         return job.view() if job else None
 
     def state(self):
-        return self._ready().state()
+        session = self._ready()
+        path, owner = self._pin_store(session)
+        try:
+            pins = load_pins(path).get(owner, [])
+        except (OSError, ValueError):
+            pins = []
+        return session.state(pins)
+
+    def _pin_store(self, session):
+        """The page's address changes at every launch, so browser storage cannot hold the pins."""
+        return (self.data_root or session.root) / "pins.json", session.account or "offline"
+
+    def pin(self, ids, pinned):
+        session = self._ready()
+        check(isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids) and isinstance(pinned, bool),
+              "invalid request")
+        check(not pinned or (len(ids) == 1 and ids[0] in session.model["controls"]), "unknown setting")
+        path, owner = self._pin_store(session)
+        with self.pin_lock:
+            saved = load_pins(path)
+            mine = saved.get(owner, [])
+            saved[owner] = mine + [i for i in ids if i not in mine] if pinned else [i for i in mine if i not in ids]
+            write_json(path, saved)
+        return dict(pins=saved[owner])
 
     def startup(self):
         with self.lock:

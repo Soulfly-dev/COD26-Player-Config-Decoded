@@ -269,7 +269,7 @@ def verify(data, donor, folder):
 
 POSTS = ("share", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
          "restore_backup", "download", "reveal", "build", "verify", "open", "swap",
-         "reload", "shutdown", "account", "switch")
+         "reload", "shutdown", "account", "switch", "pins")
 EXCHANGES = ("share", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
              "restore_backup", "download")
 FOLDER_ERRORS = (ValueError, KeyError, TypeError, OSError, OverflowError, RuntimeError, struct.error, EOFError,
@@ -350,8 +350,10 @@ def server(data=None, donor=None, root=None, app=None):
         if part == "build":
             return app.build(body)
         fields = {"verify": {"trial"}, "open": {"trial"}, "swap": {"trial"}, "account": {"id"},
-                  "reveal": {"archive"}}.get(part, set())
+                  "reveal": {"archive"}, "pins": {"ids", "pinned"}}.get(part, set())
         check(isinstance(body, dict) and set(body) == fields, "invalid request")
+        if part == "pins":
+            return app.pin(body["ids"], body["pinned"])
         if part == "reveal":
             return app.reveal(body["archive"])
         if part == "verify":

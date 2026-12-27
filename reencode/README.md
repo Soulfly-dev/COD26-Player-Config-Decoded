@@ -18,8 +18,8 @@ python -B menu_editor.py $zip $out
 
 Use a [single-account copy](../decoder/README.md#input-files) with the original binary stores. The public research ZIP contains decoded text in their place. ZIP mode writes a fresh workspace and leaves the input ZIP alone. Add `--donor OTHER.zip` for compatible copied profile values, or `--no-browser` to open the printed address yourself.
 
-1. Search for a setting or browse its category. **Saved version** selects one stored variant. Most variants write independently. The two Ping Wheel Delay controls each update a matching delay token automatically.
-2. **Hidden settings** adds entries to the categories. **Developer details** shows record IDs, access filters and the All records view. Use the flask to save a setting on the [Experimental panel](EXPERIMENTAL.md). **Experimental edits** enables trial writes after confirmation. Extra dropdown choices are marked Experimental. Turning the switch off offers to discard trial changes and keeps ordinary drafts. Visibility alone grants no write access.
+1. Search for a setting or browse its category. The button at the end of the search bar opens filters for category, input device and status. Filters cover every page. Choices in one group widen the results and groups narrow each other. **Developer details** adds store, scope, type, confidence and record filters. **Saved version** selects one stored variant. Most variants write independently. The two Ping Wheel Delay controls each update a matching delay token automatically.
+2. **Hidden settings** adds entries to the categories, including trial-classified rows in their mapped sections. **Developer details** shows record IDs, access filters and the All records view. Use the flask to save a setting on the [Experimental panel](EXPERIMENTAL.md). **Experimental edits** enables trial writes after confirmation. Extra dropdown choices are marked Experimental. Turning the switch off offers to discard trial changes and keeps ordinary drafts. All three toggles stay visible in the side navigation on every page. Visibility alone grants no write access.
 3. Open **Review changes**, check the destination and undo any unwanted edits. Choose **Generate config** and confirm. Each build creates a new `trial-*` folder under the output path printed at launch.
 4. Find the result in `trial-*/staged.zip`. The same folder holds `plan.json` and `readback/`. The session and readback each have a menu-ordered `COD26-Menu-Reference.txt`.
 
@@ -59,6 +59,7 @@ The default Windows app data folder is `%LOCALAPPDATA%\COD26-Editor`. An explici
 | `archive/<entry>/provenance.json` | Local restore eligibility record. Keep it with the backup. Do not share it. |
 | `backup-receipts/<digest>.json` | App-local detached receipt for that archive name and sidecar digest. A copied archive does not receive a receipt. |
 | `state.json` | State used to recognize previous snapshots and swaps |
+| `pins.json` | Settings saved on the Experimental panel, by account |
 
 If the install fails after moving the original, the editor attempts restoration. If restoration fails, follow the reported archive path. To undo a successful swap, close the game and editor, move the current `players` folder aside, and copy the chosen archive's **players** folder back to its original location. Check its contents before launching. Keep the archive until you confirm recovery.
 

@@ -18,7 +18,8 @@ A menu row, a stored assignment and a writable control are different units. Quic
 - **Direct** requires a matching store, section, key including suffix, kind and descriptors. Text rules also check the source comment and protected markers. The writer validates stored values even when the UI uses a different scale.
 - **Copy only** permits a compatible donor record. It provides no arbitrary input box under the standard rules.
 - **Read only** keeps the ordinary editor from changing that assignment directly. Special import companions are reviewed as part of the supported operation.
-- **Experimental** is the user's saved-settings panel. The flask pins a setting for quick access. Pins live in local storage and have no fixed count. Pinning leaves write access unchanged. Quick Settings is a separate favorites list. A request cannot use two write paths for one record.
+- **Experimental** is the user's saved-settings panel. The flask pins a setting for quick access. Pins live in the app's data folder and have no fixed count. Pinning leaves write access unchanged. Quick Settings is a separate favorites list.
+- **Experimental edits** is an opt-in toggle, always shown in the side navigation. It unlocks trial writes on some copy-only and read-only records and extra dropdown choices on standard controls. Visibility comes from **Hidden settings** in the normal menu layout, not from the Experimental panel. The toggle alone grants no write access. A request cannot use two write paths for one record.
 
 The `observed` basis limits tokens to a reviewed set. A menu caption alone cannot establish enum order. The `peer` basis borrows a range or choices from a related control. Such inferences need testing. Cloud rows and protected melee choices retain their restrictions.
 

@@ -14,6 +14,8 @@ ALIASES = {
     "input_method": ("g.cod26.1.0.l.txt/0/EnableGamepad@0/bool", 57752, 48403),
     "fov": ("g.cod26.1.0.l.txt/0/Fov@1/f32", 65095, 45350),
     "mouse_acceleration": ("g.cod26.1.0.l.txt/0/MouseAcceleration@1/f32", 24278, 7764),
+    "mouse_horz_sens": ("g.cod26.1.0.l.txt/0/MouseHorizontalSensibility@0/f32", 12088, 6692),
+    "invert_pitch_kbm": ("g.cod26.1.0.l.txt/0/MouseInvertPitch@0/bool", 57752, 48403),
     "film_grain_atten": ("g.cod26.1.0.b/1/13B89782@0/f32", 54363, 47620),
     "gyro_behavior_weapon_sensitivity_ads": ("g.cod26.1.0.b/1/F219A5F3@0/f32", 14695, 21371),
     "gyro_behavior_weapon_sensitivity_hip": ("g.cod26.1.0.b/1/DA7755F4@0/f32", 14695, 21371),

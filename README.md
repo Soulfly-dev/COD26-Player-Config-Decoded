@@ -32,9 +32,9 @@ Use Python 3.12 and run these commands from the extracted root. The editor uses 
 
 The editor also reads 238 native text assignments. On the reference layout, **544** of the combined 1,191 assignments support direct editing, **113** support copying from a compatible donor and **534** are read-only under standard rules. Counts vary by build and file signatures.
 
-**Experimental edits** adds 310 editable assignments, bringing the total to **852 of 1,191**. Another 23 standard controls gain extra choices marked Experimental. Use **Hidden settings** for additional rows under each category. The [trial guide](reencode/EXPERIMENTAL.md) explains the estimates and which values stay out of shared ZIPs.
+**Experimental edits** adds 310 editable assignments, bringing the total to **852 of 1,191**. Another 23 standard controls gain extra choices marked Experimental. Trial-classified rows stay in their normal menu locations and appear with **Hidden settings**; the toggle only unlocks editing for values that are not writable under standard rules. The [trial guide](reencode/EXPERIMENTAL.md) explains the estimates and which values stay out of shared ZIPs.
 
-**Experimental** is the panel for settings you save while you try them. Use the flask on a setting to add or remove it. The banner reads "Track settings you're experimenting with in this panel for quick access." Pins stay in this app's local storage. There is no fixed Experimental catalog. [Quick Settings](reencode/README.md) is a separate favorites list. See the [Experimental panel](reencode/EXPERIMENTAL.md).
+**Experimental** is the panel for settings you save while you try them. Use the flask on a setting to add or remove it. The banner reads "Track settings you're experimenting with in this panel for quick access." Pins are saved in this app's data folder on this PC and never enter the player files. There is no fixed Experimental catalog. [Quick Settings](reencode/README.md) is a separate favorites list. See the [Experimental panel](reencode/EXPERIMENTAL.md).
 
 See the [generated breakdown](data/README.md) for counts by file, menu links and COD25 coverage. The [release notes](docs/CHANGES.md) explain corrections and moved paths.
 

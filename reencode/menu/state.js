@@ -69,18 +69,37 @@ const MenuState = (() => {
     if (pick.size) next.sets[group] = [...pick]; else delete next.sets[group];
     return next;
   }
+  // A category and its own pages never sit side by side: the page narrows the category.
+  function toggleCategory(filters, value) {
+    const next = cloneFilters(filters), [tab, sub] = value.split("|");
+    const inTab = v => v === tab || v.startsWith(tab + "|");
+    let list = next.sets.category || [];
+    if (!sub) list = list.some(inTab) ? list.filter(v => !inTab(v)) : [...list, tab];
+    else if (list.includes(value)) {
+      list = list.filter(v => v !== value);
+      if (!list.some(inTab)) list.push(tab);
+    } else list = [...list.filter(v => v !== tab), value];
+    if (list.length) next.sets.category = list; else delete next.sets.category;
+    return next;
+  }
+  const TECHNICAL_FILTERS = ["store", "scope", "type", "confidence", "access", "record", "descriptor"];
+  function dropTechnicalFilters(filters) {
+    const next = cloneFilters(filters);
+    for (const group of TECHNICAL_FILTERS) delete next.sets[group];
+    return next;
+  }
   function clearFilters() { return createFilters(); }
   function activeFilterCount(filters) {
     return Object.values(filters.sets || {}).reduce((n, values) => n + values.length, 0);
   }
   const FILTER_LABELS = {
-    category: "Category", device: "Input device", status: "Status",
+    category: "Category", device: "Input device", status: "Show only",
     store: "Store", scope: "Scope", type: "Type", confidence: "Confidence",
-    record: "Record", descriptor: "Descriptor", access: "Access"
+    record: "Record ID", descriptor: "Key or descriptor", access: "Links and donors"
   };
   const STATUS_LABELS = {
-    editable: "Editable", experimental: "Experimental eligible", copy: "Copy only", readonly: "Read only",
-    hidden: "Hidden", modified: "Modified", favorite: "Favorite", pinned: "Pinned",
+    modified: "Modified", favorite: "Favorites", editable: "Editable", readonly: "Read only", copy: "Copy only",
+    experimental: "Experimental", hidden: "Hidden", pinned: "In Quick Settings",
     donor: "Donor available", unresolved: "Unresolved"
   };
   const DEVICE_LABELS = {keyboard: "Keyboard & mouse", controller: "Controller"};
@@ -88,7 +107,8 @@ const MenuState = (() => {
     if (group === "status") return STATUS_LABELS[value] || value;
     if (group === "device") return DEVICE_LABELS[value] || value;
     if (group === "category") return value.replace("|", " · ");
-    return value;
+    if (group === "access") return STATUS_LABELS[value] || value;
+    return (FILTER_LABELS[group] || group) + ": " + value;
   }
   function shortStore(file) {
     return ({"g.cod26.1.0.b": "Main", "g.cod26.pm.1.0.b": "PM", "g.cod26.1.0.l.b": "Local",
@@ -187,11 +207,18 @@ const MenuState = (() => {
     return out;
   }
   function composeRows({query, filters, sourcePages, searchPages, raw, controls, ctx, pickId}) {
-    const pool = query ? search(query, searchPages, raw, controls) : sourcePages;
+    const idsOf = page => page.ids.length ? (ctx.developer ? page.ids : [pickId(page)]) : [null];
+    let source = query ? searchPages : sourcePages;
+    if (activeFilterCount(filters)) {
+      // Filter before search drops duplicates, so a Quick Settings copy never hides the row that matched.
+      source = source.filter(page => idsOf(page).some(id => matchesFilters(page, id, controls, ctx, filters)));
+      const homes = new Set(source.filter(p => p.tab !== "Quick Settings").flatMap(p => p.ids));
+      source = source.filter(p => p.tab !== "Quick Settings" || !p.ids.length || !p.ids.every(id => homes.has(id)));
+    }
+    const pool = query ? search(query, source, raw, controls) : source;
     const rows = [];
     for (const page of pool) {
-      const ids = page.ids.length ? (ctx.developer ? page.ids : [pickId(page)]) : [null];
-      for (const id of ids) {
+      for (const id of idsOf(page)) {
         if (!matchesFilters(page, id, controls, ctx, filters)) continue;
         rows.push({page, id});
       }
@@ -347,8 +374,8 @@ const MenuState = (() => {
       const rid="O"+String(n).padStart(3,"0");
       move(rid,{section:motion,parent:n>=17 && n<=22 ? zoom : n>=26 ? flick : ""});
     }
-    move("O016",{label:zoom});
-    move("O021",{label:"Motion Sensor Function ADS Sens. Multiplier (8x-9x Zoom)"});
+    move("O016",{section:motion,parent:"",label:zoom});
+    move("O021",{section:motion,parent:zoom,label:"Motion Sensor Function ADS Sens. Multiplier (8x-9x Zoom)"});
     const names = {
       GyroBehaviorWeapon:[weapon,"Motion Sensor Function Behavior"],
       GyroBehaviorWeaponSensitivityHip:[weapon,"Hip Sensitivity"],
@@ -884,6 +911,10 @@ const MenuState = (() => {
   function group(page) {
     return JSON.stringify([page.tab, page.subtab, page.parent || page.label]);
   }
+  // A child is indented only while its own parent row is the one it sits under.
+  function isChildOf(page, above) {
+    return !!page.parent && !!above && !above.parent && group(page) === group(above);
+  }
   function groupCounts(pages) {
     // An orphaned historical child has no reachable expand control. Leave it
     // visible rather than hiding a setting that the user cannot reveal.
@@ -897,7 +928,33 @@ const MenuState = (() => {
     const key=group(page);
     return !showAll && !!page.parent && counts.has(key) && !opened.has(key);
   }
+  const ADVANCED_ENTRY_LABELS = {
+    "Keyboard & Mouse|Mouse": "Advanced Input Settings",
+    "Keyboard & Mouse|Movement": "Movement Advanced Settings",
+    "Keyboard & Mouse|Combat": "Combat Advanced Settings",
+    "Controller|Aiming": "Aiming Advanced Settings",
+    "Controller|Movement": "Movement Advanced Settings",
+    "Controller|Combat": "Combat Advanced Settings",
+    "Graphics|Quality": "Advanced Quality Settings"
+  };
+  function advancedEntryPage(tab, sub) {
+    const key = tab + "|" + sub;
+    return {rid: "ADV-" + key.replace(/\W+/g, "-"), tab, subtab: sub, section: "", parent: "",
+      label: ADVANCED_ENTRY_LABELS[key] || (sub + " Advanced Settings"), ids: [], variants: 0,
+      evidence: "none", role: "advancedEntry"};
+  }
+  function withAdvancedEntries(pages) {
+    const out = [...pages], seen = new Set();
+    for (const p of pages) {
+      const key = p.tab + "\0" + p.subtab;
+      if (seen.has(key) || !subtabHasAdvanced(pages, p.tab, p.subtab)) continue;
+      seen.add(key);
+      out.push(advancedEntryPage(p.tab, p.subtab));
+    }
+    return out;
+  }
   function isAdvancedRow(page) {
+    if (page.role === "advancedEntry") return false;
     if (page.parent || page.keybindSlots) return true;
     if (page.role === "header") return true;
     const section = page.section || "";
@@ -910,10 +967,57 @@ const MenuState = (() => {
     return pages.some(p => p.tab === tab && p.subtab === sub && isAdvancedRow(p));
   }
   function hiddenBySectionView(page, view, counts, opened, showAll = false) {
+    if (page.role === "advancedEntry") return view === "advanced";
     if (showAll) return hiddenByGroup(page, counts, opened, true);
-    if (view === "advanced") return !isAdvancedRow(page);
+    // A parent row stays above its children in Advanced, even when it is also a normal row.
+    if (view === "advanced") return !isAdvancedRow(page) && !counts.has(group(page));
     if (isAdvancedRow(page)) return true;
     return hiddenByGroup(page, counts, opened, false);
+  }
+  function sectionChrome({query, filterActive, tab, sub, view, sectionTabsActive}) {
+    const browse = !query && !filterActive;
+    const advanced = browse && sectionTabsActive && view === "advanced";
+    const sectionLabel = sub || tab || "Settings";
+    let title = tab;
+    if (query) title = "Search results";
+    else if (filterActive) title = "Filtered settings";
+    else if (advanced) title = sectionLabel + " Advanced";
+    return {advanced, sectionLabel, title, close: advanced};
+  }
+  function subsRowHidden({showCount, subCount}) {
+    return !!showCount || subCount < 2;
+  }
+  // Experimental is the user's own list of settings they are trying. A pin only bookmarks a setting.
+  // It never changes write access, and it is unrelated to which records need experimental edits.
+  function pinKey(page, id) {
+    return id || page?.ids?.[0] || "";
+  }
+  function isPinned(pins, page, id) {
+    return [id, ...(page?.ids || [])].some(key => key && pins.includes(key));
+  }
+  // Each pin shows the row from its home page. Earlier catalogs win, so visible rows keep their labels.
+  function pinnedPages(pins, tab, catalogs) {
+    const sections = new Map(), seen = new Set();
+    let missing = 0;
+    const find = test => {
+      for (const list of catalogs) {
+        const page = list.find(test);
+        if (page) return page;
+      }
+    };
+    for (const key of pins) {
+      const has = p => p.ids.includes(key);
+      const page = find(p => has(p) && !blocked(p) && p.tab !== "Quick Settings" && p.evidence !== "raw") ||
+        find(p => has(p) && !blocked(p) && p.evidence !== "raw") || find(has);
+      if (!page) { missing++; continue; }
+      const same = [page.rid, page.tab, page.ids.join("|")].join("\0");
+      if (seen.has(same)) continue;
+      seen.add(same);
+      const home = page.evidence === "raw" ? "Exact records" : page.tab === "Quick Settings" ? page.section : page.tab;
+      if (!sections.has(home)) sections.set(home, []);
+      sections.get(home).push({...page, tab, subtab:"", section:home, pin:key});
+    }
+    return {pages:[...sections.values()].flat(), missing};
   }
   function percent(job) {
     const step = Number(job?.step), total = Number(job?.total);
@@ -1098,10 +1202,12 @@ const MenuState = (() => {
     end.setUint32(16, offset, true);
     return [...parts, ...central, end];
   }
-  return {blocked, request, search, pageMatchesQuery, createFilters, cloneFilters, toggleFilter, clearFilters,
+  return {blocked, request, search, pageMatchesQuery, createFilters, cloneFilters, toggleFilter, toggleCategory,
+    dropTechnicalFilters, clearFilters,
     activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
     categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
-    keybindNote, group, groupCounts, hiddenByGroup, isAdvancedRow, subtabHasAdvanced, hiddenBySectionView, percent,
+    keybindNote, group, isChildOf, groupCounts, hiddenByGroup, isAdvancedRow, subtabHasAdvanced, hiddenBySectionView,
+    sectionChrome, subsRowHidden, withAdvancedEntries, pinKey, isPinned, pinnedPages, percent,
     panel, accountName, account, switchPrompt, importNotes,
     localNote, flow, next, busy, crc32, zip};
 })();

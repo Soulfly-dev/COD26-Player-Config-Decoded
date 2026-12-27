@@ -431,12 +431,107 @@ console.log("Passed flat deduplicated Quick Settings and closed-by-default reach
   assert.equal(S.hiddenBySectionView(root,"main",groups,opened),false);
   assert.equal(S.hiddenBySectionView(child,"main",groups,opened),true);
   assert.equal(S.hiddenBySectionView(child,"advanced",groups,opened),false);
-  assert.equal(S.hiddenBySectionView(root,"advanced",groups,opened),true);
+  // The parent row itself names the group in Advanced; unrelated normal rows stay out.
+  assert.equal(S.hiddenBySectionView(root,"advanced",groups,opened),false);
+  assert.equal(S.hiddenBySectionView(page("plain","Vibration"),"advanced",groups,opened),true);
+  assert.equal(S.isChildOf(child,root),true);
+  assert.equal(S.isChildOf(child,advRow),false);
+  assert.equal(S.isChildOf(child,null),false);
+  assert.equal(S.isChildOf(root,root),false);
   assert.equal(S.hiddenBySectionView(child, "main", groups, opened, true),false);
   assert.equal(S.hiddenBySectionView(advRow,"main",groups,opened),true);
   assert.equal(S.hiddenBySectionView(advHeader,"advanced",groups,opened),false);
+  const entry=page("entry","Advanced Input Settings",{tab:"Keyboard & Mouse",subtab:"Mouse",role:"advancedEntry"});
+  assert.ok(!S.isAdvancedRow(entry));
+  assert.equal(S.hiddenBySectionView(entry,"main",groups,opened),false);
+  assert.equal(S.hiddenBySectionView(entry,"advanced",groups,opened),true);
 }
 console.log("Passed standard and advanced section view filtering");
+
+// The Advanced drill-down has its own title and close control; the entry row opens the list.
+{
+  const S=require("./menu/state.js");
+  const chrome=(view,extra={})=>S.sectionChrome({query:"",filterActive:0,tab:"Keyboard & Mouse",sub:"Mouse",view,
+    sectionTabsActive:true,...extra});
+  assert.deepEqual(chrome("main"),{advanced:false,sectionLabel:"Mouse",title:"Keyboard & Mouse",close:false});
+  assert.deepEqual(chrome("advanced"),{advanced:true,sectionLabel:"Mouse",title:"Mouse Advanced",close:true});
+  assert.equal(chrome("advanced",{sectionTabsActive:false}).title,"Keyboard & Mouse");
+  assert.equal(S.sectionChrome({query:"x",filterActive:0,tab:"Keyboard & Mouse",sub:"Mouse",view:"advanced",
+    sectionTabsActive:true}).title,"Search results");
+  assert.ok(S.subsRowHidden({showCount:false,subCount:4})===false);
+  assert.ok(S.subsRowHidden({showCount:false,subCount:1}));
+  assert.ok(S.subsRowHidden({showCount:true,subCount:4}));
+  const pages=[
+    {tab:"Keyboard & Mouse",subtab:"Mouse",section:"Mouse",label:"Sensitivity",parent:"",ids:["x"],variants:1,evidence:"menu-id",role:""},
+    {tab:"Keyboard & Mouse",subtab:"Mouse",section:"Mouse / Advanced",label:"ADS Zoom",parent:"",ids:["y"],variants:1,evidence:"menu-id",role:""}
+  ];
+  const withEntry=S.withAdvancedEntries(pages);
+  assert.equal(withEntry.length,pages.length+1);
+  assert.equal(withEntry.at(-1).role,"advancedEntry");
+  assert.equal(withEntry.at(-1).label,"Advanced Input Settings");
+}
+console.log("Passed advanced in-list entry and title chrome");
+
+// The Experimental edits toggle is fixed side-nav markup. No page state may hide or move it.
+{
+  const fs=require("node:fs"), path=require("node:path");
+  const read=name=>fs.readFileSync(path.join(__dirname,"menu",name),"utf8").replace(/\r\n/g,"\n");
+  const html=read("index.html"), css=read("menu.css"), js=read("menu.js")+read("portable.js");
+  const aside=html.slice(html.indexOf("<aside>"),html.indexOf("</aside>"));
+  const toggles=aside.slice(aside.indexOf('<div class="toggles">'));
+  assert.ok(aside.includes('<div class="toggles">'));
+  assert.deepEqual([...toggles.matchAll(/<input type="checkbox" id="(\w+)">([^<]+)</g)].map(m=>[m[1],m[2]]),
+    [["dev","Developer details"],["experimental","Experimental edits"],["hiddenSettings","Hidden settings"]]);
+  assert.ok(!/\bhidden\b(?!Settings)/.test(toggles.replace(/title="[^"]*"/g,"").replace(/>[^<]*</g,"><")));
+  // Scripts may only read its state, set its state or listen to it.
+  const uses=[...js.matchAll(/\$\("experimental"\)\.(\w+)/g)].map(m=>m[1]);
+  assert.ok(uses.length);
+  assert.deepEqual([...new Set(uses)].sort(),["checked","onchange"]);
+  assert.ok(!/["'.](toggles|devToggle)\b/.test(js));
+  // Pinned on short windows; wrapped rather than scrolled sideways on narrow ones.
+  assert.match(css,/\.toggles\{position:sticky;bottom:0;/);
+  assert.match(css,/\.toggles\{position:static;display:flex;flex-wrap:wrap;/);
+  assert.ok(!/(toggles|devToggle|#experimental)[^{}]*\{[^}]*(display:none|visibility:hidden)/.test(css));
+}
+console.log("Passed always-shown side navigation toggles");
+
+// Experimental is a fixed side-nav entry holding the user's own pins, not a list of trial records.
+{
+  const fs=require("node:fs"), path=require("node:path");
+  const read=name=>fs.readFileSync(path.join(__dirname,"menu",name),"utf8").replace(/\r\n/g,"\n");
+  const html=read("index.html"), css=read("menu.css"), js=read("menu.js");
+  const icons=js.slice(js.indexOf("const icons = {"),js.indexOf("};",js.indexOf("const icons = {")));
+  assert.deepEqual([...icons.matchAll(/^  "?([\w &]+?)"?: "M/gm)].map(m=>m[1]),["Quick Settings","Keyboard & Mouse",
+    "Controller","Graphics","Audio","Interface","Account & Network","Experimental","All records"]);
+  // Developer details gates All records only.
+  const nav=js.slice(js.indexOf("function nav() {"),js.indexOf("function showDetail"));
+  assert.deepEqual([...nav.matchAll(/if \((.*)\) continue;/g)].map(m=>m[1]),["!developer && name === rawTab"]);
+  assert.ok(html.includes("Track settings you're experimenting with in this panel for quick access."));
+  assert.ok(js.includes("No Experimental settings yet. Use the flask on a setting to add it here."));
+  assert.ok(!/nav button:last-child\{margin-top:22px\}/.test(css));
+  assert.ok(!js.includes("localStorage"));
+
+  const S=require("./menu/state.js");
+  const row=(rid,tab,ids,extra={})=>({rid,tab,subtab:"Aiming",section:"Aiming",label:rid,parent:"",ids,variants:ids.length,evidence:"menu-id",...extra});
+  const quick=row("S005","Quick Settings",["a"],{section:"Controller"}), home=row("S099","Controller",["a","a2"]);
+  const audio=row("S268","Audio",["v"]), late=row("S104","Controller",["b"]);
+  const hidden=row("O001","Graphics",["h"],{extra:true}), candidate=row("S900","Interface",["a"],{evidence:"candidate"});
+  const raw=["a","v","b","h","r"].map(id=>row("","All records",[id],{evidence:"raw"}));
+  const view=pins=>S.pinnedPages(pins,"Experimental",[[candidate,quick,home,audio,late],[hidden],raw]);
+  assert.deepEqual(view([]),{pages:[],missing:0});
+  const shown=view(["a","v","b","h","r","gone"]);
+  assert.deepEqual(shown.pages.map(p=>[p.rid,p.section,p.pin]),
+    [["S099","Controller","a"],["S104","Controller","b"],["S268","Audio","v"],["O001","Graphics","h"],["","Exact records","r"]]);
+  assert.ok(shown.pages.every(p=>p.tab==="Experimental" && p.subtab===""));
+  assert.equal(shown.missing,1);
+  assert.equal(home.tab,"Controller");
+  assert.equal(view(["a","a2"]).pages.length,1);
+  // Every copy of a setting shows the same flask state, whichever saved version was pinned.
+  assert.ok(S.isPinned(["a2"],home,"a") && S.isPinned(["a"],quick,"a") && !S.isPinned(["a2"],quick,"a"));
+  assert.equal(S.isPinned([],{ids:[]},null),false);
+  assert.equal(S.pinKey(home,"a2"),"a2");
+}
+console.log("Passed Experimental side navigation entry and saved pins");
 
 // Project the individual stored values without claiming the combined presets are known.
 {

@@ -827,6 +827,38 @@ class Http(Base):
         self.assertEqual(members(download)["players/" + ACCOUNT + "/g.cod25.1.0.b"], bytes(range(256)))
         self.assertEqual(tree(self.live), tree(Path(saved["archive"]) / "players"))
 
+    def test_experimental_pins_survive_a_relaunch(self):
+        before = tree(self.live)
+        app = self.ready()
+        worker, send, poll = self.start(app)
+        self.assertEqual(send("state")[1]["pins"], [])
+        self.assertEqual(send("pins", {"ids": [X], "pinned": True}), (200, {"pins": [X]}))
+        self.assertEqual(send("pins", {"ids": [X], "pinned": True}), (200, {"pins": [X]}))
+        for bad in ({"ids": ["missing"], "pinned": True}, {"ids": [], "pinned": True}, {"ids": X, "pinned": True},
+                    {"ids": [X], "pinned": 1}, {"ids": [X]}):
+            self.assertEqual(send("pins", bad)[0], 400)
+        path = app.data_root / "pins.json"
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(saved, {ACCOUNT: [X]})
+        # Another account and settings missing from this build are kept.
+        path.write_text(json.dumps({ACCOUNT: ["gone", X], "7": ["other"]}), encoding="utf-8")
+        again = self.ready()
+        self.assertIsNot(again, app)
+        self.assertEqual(json.loads(again.state())["pins"], ["gone", X])
+        self.assertEqual(again.pin([X], False), {"pins": ["gone"]})
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {ACCOUNT: ["gone"], "7": ["other"]})
+        self.assertEqual(tree(self.live), before)
+
+    def test_unreadable_pins_are_left_alone(self):
+        app = self.ready()
+        path = app.data_root / "pins.json"
+        for text in ("{broken", "[]", '{"1": "x"}'):
+            path.write_text(text, encoding="utf-8")
+            self.assertEqual(json.loads(app.state())["pins"], [])
+            with self.assertRaises(ValueError):
+                app.pin([X], True)
+            self.assertEqual(path.read_text(encoding="utf-8"), text)
+
     def test_zip_routes(self):
         with TemporaryDirectory() as root:
             app = live.App(session=live.Session(example(), None, Path(root)))

@@ -43,7 +43,7 @@ class FavoritesTests(unittest.TestCase):
 
     def test_invalid_crc_unknown_schema_and_descriptor_drift(self):
         data = synthetic()
-        entries = [(0, option_id("fov"))]
+        entries = [(0, option_id("fov")), (1, option_id("mouse_horz_sens")), (2, option_id("invert_pitch_kbm"))]
         base = with_favorites(data, entries)
         m = editor.model(base)
         sid = m["favorites"][0]["ids"][0]

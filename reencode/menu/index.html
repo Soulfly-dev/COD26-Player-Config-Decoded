@@ -16,8 +16,10 @@
   <div class="brand"><span class="mark" aria-hidden="true"></span>COD<span>26</span></div>
   <div class="identity">Settings<span id="workspace">Offline workspace</span></div>
   <div id="account" hidden><span id="accountLabel"></span><button id="switch" class="small" hidden>Switch account</button></div>
-  <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>
-  <input id="search" type="search" aria-label="Search all settings" placeholder="Search settings" autocomplete="off"><kbd>/</kbd></label>
+  <div class="search"><label for="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></label>
+    <input id="search" type="search" aria-label="Search all settings" placeholder="Search settings" autocomplete="off"><kbd>/</kbd>
+    <button id="filterToggle" type="button" title="Filters" aria-label="Filters" aria-haspopup="dialog" aria-expanded="false" aria-controls="filterPanel"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="filterActive" hidden></span></button>
+    <div id="filterPanel" class="filterPanel" role="dialog" aria-label="Filters" hidden></div></div>
   <button id="review">Review changes <b id="count">0</b></button>
 </header>
 <main>
@@ -30,6 +32,8 @@
       <button id="backup"><svg viewBox="0 0 24 24"><path d="M4 13v6h16v-6M12 3v12m-5-5 5 5 5-5"/></svg>Back up</button>
       <button id="share"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4m-6 8 6 4"/></svg>Share settings</button>
       <button id="import" title="Import settings or restore a backup"><svg viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 16V3M7 8l5-5 5 5"/></svg>Import</button>
+    </div>
+    <div class="toggles">
       <label class="devToggle"><input type="checkbox" id="dev">Developer details</label>
       <label class="devToggle" title="Unlock controls the game may reject or reset"><input type="checkbox" id="experimental">Experimental edits</label>
       <label class="devToggle extraToggle" title="Show additional settings within each category"><input type="checkbox" id="hiddenSettings">Hidden settings</label>
@@ -37,21 +41,15 @@
   </aside>
   <section class="middle">
     <div class="title"><h1 id="title">Settings</h1>
+    <div id="trialBar" hidden><strong>Track settings you're experimenting with in this panel for quick access.</strong></div>
     <select hidden id="jumpSection" aria-label="Jump to section"></select>
-    <div id="filterBar" class="filterBar">
-      <button id="filterToggle" type="button" aria-expanded="false" aria-controls="filterPanel">Filters<span id="filterActive" class="filterActive" hidden></span></button>
-      <div id="filterChips" class="filterChips" aria-live="polite"></div>
-      <output id="resultCount" class="resultCount" for="search filterBar" hidden></output>
-      <button id="clearFilters" type="button" class="filterClear" hidden>Clear filters</button>
-    </div></div>
-    <h2 id="filterPanelTitle" class="srOnly">Filter settings</h2>
-    <div id="filterPanel" class="filterPanel" hidden role="region" aria-labelledby="filterPanelTitle"></div>
-    <div id="subs" aria-label="Subpages"></div>
-    <div id="sectionTabs" class="sectionTabs" aria-label="Section view" hidden></div>
-    <div id="trialBar" hidden>
-      <div><strong id="trialTitle"></strong><span id="trialHelp"></span></div>
-      <button id="enableTrials">Enable edits</button>
+    <button id="closeAdvanced" type="button" hidden>×</button></div>
+    <div id="filterBar" class="filterBar" hidden>
+      <output id="resultCount" class="resultCount"></output>
+      <div id="filterChips" class="filterChips"></div>
+      <button id="clearFilters" type="button">Clear</button>
     </div>
+    <div id="subs" aria-label="Subpages"></div>
     <div id="list" tabindex="-1"></div>
   </section>
   <section id="inspect" aria-label="Setting details"></section>
