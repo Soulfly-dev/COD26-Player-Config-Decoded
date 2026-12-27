@@ -36,6 +36,7 @@ cd ../reencode
 python -B -m unittest discover
 node test_menu_ui.cjs
 node test_standard_ui.cjs
+node test_advanced_ui.cjs
 node test_restore_backup_ui.cjs
 ```
 

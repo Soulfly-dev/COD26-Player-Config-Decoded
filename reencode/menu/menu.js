@@ -79,7 +79,8 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
         "This historical menu item has no linked record. It may open another page or depend on account state."));
       return;
     }
-    const groupHint = navigation ? "Open this group to see its settings." : "";
+    const groupHint = !navigation ? "" : shortcuts[page.rid] ? "Open this group to see its settings." :
+      "This heading names a group. Its settings are listed separately.";
     details.append(el("p","empty",page.note || groupHint ||
       Display.roles[page.role]?.[1] || "This option is available in the game only."));
     return;
@@ -278,7 +279,7 @@ const value = id => changes.get(id) ?? controls[id].current;
 const {blocked, group: groupKey, createFilters, cloneFilters, toggleFilter, toggleCategory,
   dropTechnicalFilters, clearFilters: emptyFilters,
   activeFilterCount, filterChipLabel, FILTER_LABELS, searchContext, composeRows, normalFilterOptions,
-  developerFilterOptions, isAdvancedRow, isChildOf, subtabHasAdvanced, hiddenBySectionView,
+  developerFilterOptions, isAdvancedRow, isChildOf, subtabHasAdvanced, isGroupHeading, hiddenBySectionView,
   sectionChrome, subsRowHidden, withAdvancedEntries} = MenuState;
 let filterState = createFilters(), filterPanelOpen = false;
 const openedGroups = new Set();
@@ -411,7 +412,6 @@ function control(page, id) {
   node.dataset.id = id || "";
   node.dataset.rid = page.rid;
   const name = el("div","name",page.label);
-  if (page.extra) node.classList.add("additional");
   if (developer) {
     if (page.evidence === "raw" && c && ["unidentified","candidate"].includes(c.confidence)) {
       name.prepend(el("span","badge pending",c.confidence),document.createTextNode(" "));
@@ -457,18 +457,27 @@ function control(page, id) {
   if (id) node.append(markButtons(page, id));
   node.append(name);
   const focus = () => showDetail(page,id,node);
-  if (page.role === "advancedEntry") {
-    node.classList.add("advancedEntry");
-    const openAdvanced = event => {
-      event?.stopPropagation();
-      sectionView = "advanced";
-      render(true);
-      $("closeAdvanced").focus({preventScroll:true});
+  const openLink = page.role === "advancedEntry" ? () => {
+    sectionView = "advanced";
+    render();
+    $("closeAdvanced").focus({preventScroll:true});
+  } : !page.variants && destination ? () => jump(destination) : null;
+  // The whole bar is one control, so it needs no button of its own.
+  if (openLink) {
+    node.classList.add("linkRow");
+    if (page.role === "advancedEntry") node.classList.add("advancedEntry");
+    node.setAttribute("role","button");
+    node.setAttribute("aria-label",page.label);
+    const mark = el("span","chevron","›");
+    mark.setAttribute("aria-hidden","true");
+    node.append(mark);
+    node.onclick = openLink;
+    node.onkeydown = e => {
+      if (e.target !== node || e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      openLink();
     };
-    node.onclick = openAdvanced;
-    node.onfocusin = focus;
-    node.append(button("Open →", openAdvanced));
-    return {node, focus: () => node.focus()};
+    return {node, focus};
   }
   node.onclick = node.onfocusin = focus;
   node.onkeydown = e => {
@@ -501,10 +510,7 @@ function control(page, id) {
     input.onchange = () => set(input.value);
     node.append(input);
   }
-  if (!page.variants && destination) {
-    const open = button("Open →", event => {event.stopPropagation(); jump(destination);});
-    node.append(open);
-  } else if (!sectionTabsActive && !groupsShown && !page.variants && !page.keybindSlots && !page.parent && children.has(groupKey(page))) {
+  if (!sectionTabsActive && !groupsShown && !page.variants && !page.keybindSlots && !page.parent && children.has(groupKey(page))) {
     const group = groupKey(page), hidden = !openedGroups.has(group);
     const toggle = button((hidden ? "Show " : "Hide ") + children.get(group), event => {
       event.stopPropagation();
@@ -750,6 +756,7 @@ function render(keep = false) {
   if (developer) currentPages.push(...past.filter(p => !quickRows.some(q => q.rid === p.rid))
     .map(p => ({...p, section:"Historical shortcuts"})));
   children=MenuState.groupCounts(currentPages);
+  const heads=MenuState.groupHeads(currentPages);
   const visible = mainPages();
   const pinned = tab === trialTab ? MenuState.pinnedPages(pins, trialTab, [visible, homes, raw]) : null;
   if (pinned) nameRaw(pinned.pages);
@@ -803,7 +810,7 @@ function render(keep = false) {
     if (browse && !flatQuick && page.subtab !== sub) continue;
     const hidden = developer || !sectionTabsActive ?
       MenuState.hiddenByGroup(page, children, openedGroups, showAllGroups) :
-      hiddenBySectionView(page, sectionView, children, openedGroups, showAllGroups);
+      hiddenBySectionView(page, sectionView, heads);
     if (hidden) continue;
     shown++;
     const heading = !browse ? path(page) : page.role === "advancedEntry" ? group : page.section;
@@ -818,6 +825,13 @@ function render(keep = false) {
       }
     }
     if (!page.parent) above = page;
+    if (sectionTabsActive && isGroupHeading(page, sectionView, heads)) {
+      const label = el("h4","groupHead",page.label);
+      label.dataset.rid = page.rid;
+      label.tabIndex = -1;
+      list.append(label);
+      continue;
+    }
     const row = control(page, id);
     row.node.classList.toggle("child", isChildOf(page, above));
     list.append(row.node);

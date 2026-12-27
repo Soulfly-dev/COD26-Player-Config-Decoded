@@ -77,10 +77,12 @@ h2{font-size:23px;line-height:1.16;letter-spacing:-.6px;overflow-wrap:anywhere}
 #subs button.active,#subs button:hover{color:var(--green);border-color:currentColor}
 #subs button[aria-current]{color:var(--green);border-color:currentColor}
 .row.advancedEntry .name{font-weight:700}
+.chevron{flex:none;color:var(--dim);font-size:20px;line-height:1}
+.linkRow:hover .chevron{color:var(--text)}
 #list{overflow:auto;scrollbar-gutter:stable;min-height:0;padding:0 12px 32px 26px}
 .group{margin:23px 0 10px;color:var(--aqua);letter-spacing:1.1px}
 .row{position:relative;gap:12px;background:#1a222a;border:1px solid transparent;border-left:3px solid transparent;border-radius:5px;min-height:57px;margin:4px 0;padding:9px 12px;cursor:pointer}
-.row:hover{background:#212d36}
+.row:hover{background:#20282f}
 .row.selected{border-color:#52693b;border-left-color:var(--green);background:#232f2a}
 .row.dirty .name::before{content:"";display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin:0 7px 2px 0}
 .name{flex:1;font-size:14px;line-height:1.4;font-weight:550;overflow-wrap:anywhere}
@@ -271,7 +273,10 @@ input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;cursor:poi
 #changes > .check:first-of-type{margin-top:8px}
 #jumpSection{margin-left:auto;max-width:44%;font-size:12px;padding:8px;background:#161d24}
 .row.child{margin-left:clamp(18px,2.35vw,60px)}
-.row.additional:not(.selected),.row.child:not(.selected){border-left-color:#426870}
+/* The one line on a row that is not selected: it sits indented under a parent shown above it. */
+.row.child:not(.selected){border-left-color:#3b444d}
+.groupHead{margin:14px 0 6px;padding:0 3px;font-size:14px;line-height:1.4;font-weight:650}
+.groupHead:focus{outline:0}
 .tentative{display:block;margin-top:2px;font-size:11px;color:var(--gold)}
 @media(max-width:1150px){
   header{gap:10px;padding-inline:14px}
