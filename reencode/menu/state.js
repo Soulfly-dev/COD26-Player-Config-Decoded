@@ -993,6 +993,8 @@ const MenuState = (() => {
     "Keyboard & Mouse|Combat": "Combat Behaviors", "Controller|Movement": "Movement Behaviors",
     "Controller|Combat": "Combat Behaviors", "Graphics|Quality": "Global Quality", "Audio|Audio": "Volumes",
     "Audio|Voice Chat": "Voice Chat", "Interface|Gameplay HUD": "HUD", "Account & Network|": "Notification Alerts"};
+  // These stay indented under Custom Frame Rate Limit on Display, not on a Display Advanced page.
+  const INLINE_CHILDREN = new Set(["S207", "S208", "S209"]);
   const isMotionRow = page => /^Motion Sensor Function/.test(page.section || "");
   // The section heading a row is listed under. "More" and "Advanced" name the game's advanced page, not a section.
   function homeSection(page) {
@@ -1020,7 +1022,7 @@ const MenuState = (() => {
       seen.add(key);
       const own = pages.filter(q => q.tab === p.tab && q.subtab === p.subtab).map(advancedViewOf);
       // Each bar closes the section it belongs to: the one its settings come from. A page whose
-      // settings span several sections keeps the bar at the end.
+      // settings span several sections uses the named home for that page.
       const own_ = pages.filter(q => q.tab === p.tab && q.subtab === p.subtab);
       const place = (entry, view) => {
         const sections = new Set(own_.filter(q => advancedViewOf(q) === view).map(q =>
@@ -1046,7 +1048,7 @@ const MenuState = (() => {
   // Placement follows the menu hierarchy, never the wording of a label: settings nested under another
   // setting, sections of an advanced page, and rows the captured layout puts behind an advanced row.
   function isAdvancedRow(page) {
-    if (page.role === "advancedEntry") return false;
+    if (page.role === "advancedEntry" || INLINE_CHILDREN.has(page.rid)) return false;
     return !!(page.parent || page.advanced) || /(\/ (More|Advanced)|• Advanced)$/.test(page.section || "");
   }
   function subtabHasAdvanced(pages, tab, sub) {

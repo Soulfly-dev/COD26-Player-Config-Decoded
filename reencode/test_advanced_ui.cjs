@@ -177,6 +177,7 @@ console.log("Passed one place per setting and full reachability on every page");
   assert.equal(S.isAdvancedRow(row({section: "HUD • Advanced Colors"})), false);
   for (const extra of [{section: "Aiming / More"}, {section: "Mouse / Advanced"}, {section: "Overlay • Advanced"},
     {parent: "Other"}, {advanced: true}]) assert.equal(S.isAdvancedRow(row(extra)), true);
+  assert.equal(S.isAdvancedRow(row({rid: "S207", parent: "Custom Frame Rate Limit"})), false);
   // A second row with the parent's label is not the parent.
   const parent = row({rid: "a"}), child = row({rid: "b", parent: "Plain"}), other = row({rid: "c"});
   assert.deepEqual([...S.groupHeads([parent, child, other])], [parent]);
@@ -196,7 +197,7 @@ console.log("Passed one place per setting and full reachability on every page");
 // Every Advanced bar closes the section most of its settings belong to, on every page.
 {
   const homes = {"Keyboard & Mouse|Movement": "Movement Behaviors", "Keyboard & Mouse|Combat": "Combat Behaviors",
-    "Controller|Movement": "Movement Behaviors", "Controller|Combat": "Combat Behaviors", "Graphics|Display": "Power Saving",
+    "Controller|Movement": "Movement Behaviors", "Controller|Combat": "Combat Behaviors",
     "Graphics|Quality": "Global Quality", "Audio|Audio": "Volumes", "Interface|Global": "Telemetry",
     "Interface|Readability": "Readability", "Interface|Gameplay HUD": "HUD", "Keyboard & Mouse|Keybinds": "Keybinds",
     "Audio|Voice Chat": "Voice Chat", "Account & Network|": "Notification Alerts"};
@@ -211,6 +212,19 @@ console.log("Passed one place per setting and full reachability on every page");
     assert.doesNotMatch(list.children.filter(n => n.classList.contains("group")).map(n => n.textContent).join("|"),
       / \/ (More|Advanced)|^Move$/, key);
   }
+}
+// Custom Frame Rate Limit keeps its three limits indented on Display. There is no Display Advanced bar.
+{
+  show("Graphics", "Display", "main");
+  assert.equal(list.querySelector(".advancedEntry"), null);
+  const order = list.children.map(n => n.dataset.rid || n.textContent);
+  const limit = order.indexOf("S206");
+  assert.ok(order.indexOf("Power Saving") < limit);
+  assert.deepEqual(order.slice(limit, limit + 4), ["S206", "S207", "S208", "S209"]);
+  assert.ok(list.querySelector('[data-rid="S206"]').classList.contains("parent"));
+  for (const rid of ["S207", "S208", "S209"])
+    assert.ok(list.querySelector('[data-rid="' + rid + '"]').classList.contains("child"), rid);
+  assert.ok(!S.subtabHasAdvanced(run("mainPages()"), "Graphics", "Display"));
 }
 console.log("Passed Advanced group headings and placement rules");
 

@@ -158,7 +158,8 @@ an advanced page, and the rows the captured layout places behind an advanced
 row. Wording such as "Advanced" in a label does not decide it. When the parent
 is on the normal page, Advanced shows its name as a plain heading above the
 indented children. One bar opens the view, so the game's own "Advanced
-Settings" link rows appear only in search.
+Settings" link rows appear only in search. The three Custom Frame Rate Limit
+values stay indented under that setting on Display.
 
 Green marks the selected row. Blue marks a setting that has other settings
 indented under it. No other row has an accent. A header with no control of its
