@@ -246,3 +246,10 @@ nav button:last-child:not(.trial){margin-top:0}
   font-size: .72rem;
   font-weight: normal;
 }
+
+/* Keybind action catalog: unknown means no decoded value, not unbound. */
+.bindingSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(42%,232px);flex:none}
+.bindingSlot{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 5px;border:1px solid var(--line);border-radius:5px;background:#121920;min-width:0;overflow-wrap:anywhere}
+.bindingCaption{font-size:10px;color:var(--dim)}
+.bindingUnknown{font-size:12px;color:var(--dim)}
+@media(max-width:680px){.bindingSlots{width:min(47%,200px)}.bindingCaption{font-size:9px}}

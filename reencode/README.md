@@ -131,3 +131,14 @@ Network includes in-game account and agreement navigation as informational
 rows. Cloud synchronization is always read-only; the editor never changes
 it. Historical placements and record selectors are still available under
 Developer details.
+
+The Keybinds page includes an action catalog from the current PC menu capture
+(157 actions across 24 action groups), with separate primary and secondary
+columns, contextual navigation and a section jump list. Repeated action names
+are kept distinct by context (on foot, ground vehicle, air vehicle, and others).
+Both binding columns say Unknown: they are not decoded and should not be
+interpreted as unbound or default keys. The catalog adds no record selectors,
+write rules, import slots or inferred binding values. The existing Keybinds
+Preset and System Key Behavior rows retain their canonical selectors.
+The current Mouse layout also exposes the native Use System Mouse Cursor and
+Constrain Mouse to Game Window controls via exact system-record signatures.

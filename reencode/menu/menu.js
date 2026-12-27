@@ -220,7 +220,10 @@ const shortcuts = {
   S028:"O051", S080:"O074", S088:"S089", S123:"S128", S142:"O007", "S160-more":"S162",
   "S051-more":"S053", "S066-vehicle":"S068", "S224-more":"S217",
   "O235-config":"O236", "S328-advancedmotion":"O200",
-  S184:"S185", S194:"S195", S314:"O099"
+  S184:"S185", S194:"S195", S314:"O099",
+  "KB-movement-more":"KB-move-sprint", "KB-combat-more":"KB-weapon-previous-weapon",
+  "KB-vehicle-more":"KB-ground-move-move-forward","KB-overlay-more":"KB-backpack-drop",
+  "KB-ping-more":"KB-spectate-down","KB-menu-more":"KB-shortcuts-dismiss-menus"
 };
 function jump(page, id) {
   if (expanded && !page.rid.startsWith("S") && !page.extra) page = extraPaths.get(id) || page;
@@ -378,7 +381,7 @@ function control(page, id) {
     node.classList.add("trialField");
     name.append(el("div","meta guide",[c.trial.basis,rangeText(c.trial)].filter(Boolean).join(" · ")));
   }
-  if (!page.parent && page.variants && children.has(groupKey(page))) {
+  if (!page.parent && (page.variants || page.keybindSlots) && children.has(groupKey(page))) {
     const group=groupKey(page), hidden=collapsed.has(group);
     const toggle=button(hidden ? "Show related settings" : "Hide related settings",event=>{
       event.stopPropagation();
@@ -419,7 +422,7 @@ function control(page, id) {
   const destination = mainPages().find(p => p.rid === shortcuts[page.rid]);
   if (!page.variants && destination) {
     node.append(button("Open →", event => {event.stopPropagation(); jump(destination);}));
-  } else if (!page.variants && !page.parent && children.has(groupKey(page))) {
+  } else if (!page.variants && !page.keybindSlots && !page.parent && children.has(groupKey(page))) {
     const group = groupKey(page), hidden = collapsed.has(group);
     const toggle = button((hidden ? "Show " : "Hide ") + children.get(group), event => {
       event.stopPropagation();
@@ -429,6 +432,15 @@ function control(page, id) {
     });
     toggle.setAttribute("aria-expanded", String(!hidden));
     node.append(toggle);
+  } else if (!developer && page.keybindSlots) {
+    const slots=el("div","bindingSlots");
+    for (const caption of ["Primary","Secondary"]) {
+      const cell=el("span","bindingSlot");
+      cell.append(el("span","bindingCaption",caption),el("span","bindingUnknown","Unknown"));
+      cell.setAttribute("aria-label",caption+" binding: not decoded");
+      slots.append(cell);
+    }
+    node.append(slots);
   } else if (!developer && (!c || blocked(page))) {
     node.append(el("span","value muted",Display.roles[page.role]?.[0] || "In game"));
   } else if (!c) node.append(el("span","value muted",page.variants ? "Unavailable" : "—"));
@@ -574,7 +586,7 @@ function render(keep = false) {
         group = heading;
         const section = el("h3","group",group || "Settings");
         list.append(section);
-        if (!query && expanded) {
+        if (!query && (expanded || tab==="Keyboard & Mouse" && sub==="Keybinds" && !developer)) {
           jumpMenu.add(new Option(group || "Settings", String(headings.length)));
           headings.push(section);
         }

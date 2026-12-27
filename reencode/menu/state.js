@@ -182,7 +182,7 @@ const MenuState = (() => {
       if (!used.has(p.rid)) result.push(p);
       return result;
     });
-    return presentRemaining(presentGraphics(presentKeyboard(presentMouse(controllerPages,controls),controls),controls),controls);
+    return presentRemaining(presentGraphics(presentKeyboard(presentKeybinds(presentMouse(controllerPages,controls)),controls),controls),controls);
   }
   function presentMouse(pages, controls) {
     const mouse="Mouse", advanced="Mouse / Advanced", inversion="Look Inversion",
@@ -212,6 +212,17 @@ const MenuState = (() => {
       evidence:"none",role:"header"
     });
     const wheel=pages.find(p=>p.rid==="S002" && p.tab==="Quick Settings");
+    // Both cursor toggles have existing native rules. Bind the exact system
+    // signatures, not a similarly named account or overlay cursor field.
+    const nativeCursor=(rid,name,label,sourceRid)=>{
+      const id="s.1.0.cod26.txt/0/"+name+"@1/bool", c=controls[id];
+      const base=placeholder(rid,"Keyboard & Mouse",mouse,advanced,label,"pending");
+      if (!c || c.a!==17649 || c.b!==48403 || c.name!==name) return base;
+      return {...base,sourceRid,ids:[id],variants:1,evidence:"name",role:""};
+    };
+    const constrain=pages.find(p=>p.rid==="S201" && p.tab==="Graphics");
+    const cursor=nativeCursor("S028-os-cursor","UseOSCursors","Use System Mouse Cursor");
+    const confined=nativeCursor("S201-mouse","ConstrainMouse","Constrain Mouse to Game Window","S201");
     const zoomNames=["ADSLowZoomSensitivity","ADS2xZoomSensitivity","ADS4xZoomSensitivity",
       "ADS6xZoomSensitivity","ADS8xZoomSensitivity","ADSHighZoomSensitivity"];
     const rows=[
@@ -231,10 +242,13 @@ const MenuState = (() => {
       named("MouseAcceleration",advanced,calibration),named("MouseFilter",advanced,calibration),
       named("MouseSmoothing",advanced,calibration),
       wheel && {...wheel,rid:"S002-mouse",tab:"Keyboard & Mouse",subtab:mouse,section:advanced,parent:calibration},
+      cursor,confined,
       ...mousePages.filter(p=>!used.has(p.rid))
     ].filter(Boolean);
     let shown=false;
     return pages.flatMap(p=>{
+      // The current menu places Constrain Mouse here rather than Graphics.
+      if (p===constrain && confined.ids.length && p.ids.length===1 && p.ids[0]===confined.ids[0]) return [];
       if (p.tab!=="Keyboard & Mouse" || p.subtab!==mouse) return [p];
       if (shown) return [];
       shown=true;
@@ -257,6 +271,77 @@ const MenuState = (() => {
   }
   function placeholder(rid,tab,subtab,section,label,role="pending",note="") {
     return {rid,tab,subtab,section,label,parent:"",ids:[],variants:0,evidence:"none",role,note:note || (role==="pending" ? "No verified stored-record mapping yet." : "")};
+  }
+  // Action names and grouping observed in the current PC keybind menu.
+  // These are view-only landmarks, not bindings, identifiers or default keys.
+  // In particular, repeated labels across contexts must remain distinct.
+  const keybindGroups = [
+    ["movement","Movement Keybinds",["Move Forward","Move Backward","Move Left","Move Right","Walk",
+      "Auto Move Forward","Jump/Stand/Mantle","Prone/Dive","Change Stance/Slide/Dive","Crouch/Slide",
+      "Sprint/Tactical Sprint/Focus"],"Movement Advanced Keybinds"],
+    ["move","Move",["Sprint","Tactical Sprint","Open Parachute","Cut Parachute"]],
+    ["stance","Stance",["Stance Up","Stance Down","Slide","Dive","Mantle","Last Stand Give Up"]],
+    ["view","View",["Change Camera Side","Parachute Free Look","Center View","Look Up","Look Down","Look Left","Look Right"]],
+    ["combat","Combat Keybinds",["Fire Weapon","Aim Down Sight","Reload","Next Weapon","Weapon Inspect",
+      "Weapon Mount","Tactical Stance","Fire Mode","Melee/Finishing Move","Lethal Equipment","Tactical Equipment",
+      "Field Upgrade","Armor Plate/Drop Item","Interact","Killstreak 1"],"Combat Advanced Keybinds"],
+    ["weapon","Weapon",["Previous Weapon","Interact/Reload","Focus","Change Zoom/Scope Actions",
+      "Switch to First Weapon","Switch to Second Weapon","Switch to Melee Weapon"]],
+    ["equipment","Equipment",["Detonate C4","Night Vision Goggles"]],
+    ["killstreaks","Killstreaks",["Last Earned Killstreak"]],
+    ["vehicle","Vehicle Keybinds",[],"Vehicle Keybinds"],
+    ["ground-move","Ground Vehicle – Movement",["Move Forward","Move Backward","Turn Left","Turn Right",
+      "Drift/Handbrake","Next Seat","Previous Seat","Auto Drive Forward","Center Camera/Free Look"]],
+    ["ground-combat","Ground Vehicle – Combat",["Fire/Detonate","Zoom","Previous Weapon","Next Weapon",
+      "Lean Out/Lean In","Climb onto Roof","Horn"]],
+    ["air-move","Air Vehicle – Movement",["Move Forward","Move Backward","Turn Left","Turn Right","Ascend","Descend",
+      "Next Seat","Previous Seat","Auto Fly Forward"]],
+    ["air-combat","Air Vehicle – Combat",["Fire","Zoom","Use Flares","Previous Weapon","Next Weapon","Horn"]],
+    ["missile","Missile Killstreaks",["Missile Fire/Detonate","Missile Boost"]],
+    ["overlay","Overlay Keybinds",["Scoreboard (Warzone)","Inventory/Backpack","Map","Ping",
+      "Text Chat (Last Used Chat Channel)","Text Chat (Match Channel)","Text Chat (Team Channel)",
+      "Text Chat (Party Channel)","Gameplay Statistics (Warzone)"],"Overlay Advanced Keybinds"],
+    ["backpack","Backpack",["Drop","Drop All","Equip Item","Request"]],
+    ["map","Map",["Center Map","Toggle Legend","Zoom In","Zoom Out","Overlay Ping","Delete Pings"]],
+    ["ping","Ping",["Ping Wheel","Danger Ping"],"Theater Mode Keybinds"],
+    ["spectate","Camera & Spectate",["Down","Up","Change Camera Perspective","Spectate Previous Player","Spectate Next Player"]],
+    ["media","Media Controls",["Pause Replay","Skip Backward","Skip Forward","Skip Event Backwards","Skip Event Forwards",
+      "Slow Down","Speed Up","Record"]],
+    ["hud","HUD",["Toggle Controls UI","Toggle HUD","Night Vision Goggles"]],
+    ["menu","Menu Action",["Social Menu","Chat Channels","Settings Menu","Push to Talk"],"Menu Advanced Keybinds"],
+    ["shortcuts","Shortcuts",["Dismiss Menus","Mute Microphone","Mute Sound","Disconnect from Chat Channel",
+      "Settings Quick Search","Keyboard Preview","Notification Quick Action","Dismiss Notification"]],
+    ["navigation","Navigation",["Unbind Key","Confirm Selection","Back","Navigate to Previous Tab","Navigate to Next Tab",
+      "Navigate Up","Navigate Down","Navigate Left","Navigate Right","Navigate Next","Open Contextual Menu","Hide Settings Details"]],
+    ["menu-actions","Menu Action",Array.from({length:10},(_,i)=>"Menu Action "+(i+1))]
+  ];
+  function presentKeybinds(pages) {
+    const tab="Keyboard & Mouse", subtab="Keybinds";
+    const existing=pages.filter(p=>p.tab===tab && p.subtab===subtab);
+    if (!existing.length) return pages;
+    const known=["S029","S030","S031","S032"];
+    const slug=label=>label.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+    const rows=keybindGroups.flatMap(([code,section,labels,advanced])=>{
+      const actions=labels.map(label=>({
+        ...placeholder("KB-"+code+"-"+slug(label),tab,subtab,section,label,"keybind",
+          "The saved primary and secondary bindings are not decoded. Change this action in the game."),
+        keybindSlots:true,
+        parent:code==="overlay" && label.startsWith("Text Chat") && label!=="Text Chat (Last Used Chat Channel)" ?
+          "Text Chat (Last Used Chat Channel)" : ""
+      }));
+      if (advanced) actions.push(placeholder("KB-"+code+"-more",tab,subtab,section,advanced,"header",
+        "Navigate to the related action group. Individual bindings are not decoded."));
+      return actions;
+    });
+    const ordered=[...known.map(id=>existing.find(p=>p.rid===id)).filter(Boolean),...rows,
+      ...existing.filter(p=>!known.includes(p.rid))];
+    let shown=false;
+    return pages.flatMap(p=>{
+      if (p.tab!==tab || p.subtab!==subtab) return [p];
+      if (shown) return [];
+      shown=true;
+      return ordered;
+    });
   }
   function presentKeyboard(pages, controls) {
     const tab="Keyboard & Mouse", movement="Movement Behaviors", combat="Combat Behaviors",
@@ -544,12 +629,12 @@ const MenuState = (() => {
     return [...saved,...defaults,...normal];
   }
   function keybindNote(info) {
-    const note="Change individual key bindings in the game. The editor preserves the file and does not decode the binding payload.";
+    const note="Unknown means not decoded, not unbound. Change individual bindings in the game. The editor preserves the file unchanged.";
     if (info?.status === "recognized") return info.payload_bytes ?
       "Saved keybind data: " + info.payload_bytes + " bytes beyond the known header. " + note :
       "The keybind file contains the known header only. This does not establish which default bindings the game uses. " + note;
     if (info?.status === "unrecognized") return "The keybind file has an unrecognized header. " + note;
-    return "No keybind file was loaded. Individual bindings are available in the game.";
+    return "No keybind file was loaded. Unknown means not decoded, not unbound. Individual bindings are available in the game.";
   }
   function group(page) {
     return JSON.stringify([page.tab, page.subtab, page.parent || page.label]);

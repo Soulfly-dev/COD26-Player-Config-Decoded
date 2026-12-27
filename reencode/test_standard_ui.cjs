@@ -308,3 +308,48 @@ console.log("Passed Audio, Interface, and Account navigation safeguards");
 assert.deepEqual(Display.choices({rid:"S274-boost"}),{"1":"1x","2":"2x","3":"3x","4":"4x"});
 assert.equal(Display.format({rid:"S285-boost"},{kind:"i32"},"3"),"3x");
 assert.equal(Display.format({rid:"O196"},{kind:"f32"},"1"),"100");
+
+// Capture-derived binding actions have no record IDs or writer rights.
+{
+  const MenuState=require("./menu/state.js");
+  const p=(rid,subtab,label,ids=[],tab="Keyboard & Mouse")=>({rid,tab,subtab,section:subtab,label,
+    ids,variants:ids.length,evidence:ids.length?"name":"none",parent:""});
+  const os="s.1.0.cod26.txt/0/UseOSCursors@1/bool", constrain="s.1.0.cod26.txt/0/ConstrainMouse@1/bool";
+  const controls={
+    [os]:{name:"UseOSCursors",a:17649,b:48403,access:"EDIT"},
+    [constrain]:{name:"ConstrainMouse",a:17649,b:48403,access:"EDIT"},
+    preset:{name:"KeybindsPreset",access:"READ ONLY"},
+    sys:{name:"DisableWinKey",access:"EDIT"}
+  };
+  const pages=[p("S028","Mouse","Mouse Advanced Settings"),
+    p("S029","Keybinds","Binding Preview"),p("S030","Keybinds","Unbound Actions"),
+    p("S031","Keybinds","Keybinds Preset",["preset"]),p("S032","Keybinds","System Key Behavior",["sys"]),
+    p("S201","Display","Constrain Mouse to Game Window",[constrain],"Graphics")];
+  const shown=MenuState.present(pages,controls);
+  const keys=shown.filter(p=>p.subtab==="Keybinds");
+  const actions=keys.filter(p=>p.keybindSlots);
+  assert.equal(actions.length,157);
+  assert.equal(new Set(keys.map(p=>p.rid)).size,keys.length);
+  assert.deepEqual(keys.slice(0,4).map(p=>p.rid),["S029","S030","S031","S032"]);
+  assert.deepEqual(keys[2].ids,["preset"]);
+  assert.deepEqual(keys[3].ids,["sys"]);
+  assert.ok(actions.every(p=>p.role==="keybind" && MenuState.blocked(p) && p.variants===0 && p.ids.length===0));
+  assert.ok(actions.filter(p=>p.label==="Move Forward").length===3);
+  assert.ok(actions.filter(p=>p.label==="Night Vision Goggles").length===2);
+  assert.equal(actions.find(p=>p.rid==="KB-overlay-text-chat-match-channel").parent,"Text Chat (Last Used Chat Channel)");
+  assert.equal(actions.at(-1).label,"Menu Action 10");
+  for (const rid of ["KB-movement-more","KB-combat-more","KB-vehicle-more","KB-overlay-more","KB-ping-more","KB-menu-more"])
+    assert.equal(keys.find(p=>p.rid===rid).role,"header");
+  assert.equal(MenuState.search("move forward",keys,[]).filter(p=>p.keybindSlots).length,4);
+  assert.throws(()=>MenuState.request(controls,new Map([[actions[0].rid,"W"]]),true),/Unsupported change/);
+  assert.match(MenuState.keybindNote({status:"recognized",payload_bytes:288}),/not decoded, not unbound/);
+  assert.deepEqual(shown.find(p=>p.rid==="S028-os-cursor").ids,[os]);
+  assert.deepEqual(shown.find(p=>p.rid==="S201-mouse").ids,[constrain]);
+  assert.ok(!shown.some(p=>p.rid==="S201"));
+  const drift=MenuState.present(pages,{...controls,[os]:{...controls[os],b:20945},[constrain]:{...controls[constrain],a:0}});
+  assert.deepEqual(drift.find(p=>p.rid==="S028-os-cursor").ids,[]);
+  assert.deepEqual(drift.find(p=>p.rid==="S201-mouse").ids,[]);
+  assert.ok(drift.some(p=>p.rid==="S201"));
+  assert.deepEqual(MenuState.visible(pages,[],true,false,controls),pages);
+}
+console.log("Passed full keybind action catalog, context separation and native cursor signatures");
