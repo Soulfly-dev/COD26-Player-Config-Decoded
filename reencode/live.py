@@ -577,6 +577,16 @@ def integrity_of(players):
     return dict(dirs=dirs, files={rel: dict(size=found[rel]["size"], sha256=found[rel]["sha256"]) for rel in files})
 
 
+# codk word after the magic: header-only (0), short tail (1), or 288-byte payload (0x000c0001).
+KEYBIND_VERSIONS = {0, 1, 0x000C0001}
+
+
+def keybind_header_ok(raw):
+    check(len(raw) >= 9 and raw[:4] == b"codk", "Unsupported keybind file.")
+    version, = struct.unpack("<I", raw[4:8])
+    check(version in KEYBIND_VERSIONS, "Unsupported keybind version.")
+
+
 def schema_of(data):
     """Record identities and descriptors. Used only to judge format compatibility."""
     found = {}
@@ -585,11 +595,11 @@ def schema_of(data):
         for row in rows:
             found[stage.identity(row)] = (row.get("A"), row.get("B"), row.get("tag"), row.get("scope"))
     for name in stage.EXTRA:
-        # Compare the CDB schema ID, never the changing payload CRC. The two
-        # observed codk headers (0 and 1) can both carry an opaque payload.
+        # Compare the CDB schema ID, never the changing payload CRC. Observed
+        # codk headers can carry no payload or an opaque tail; never decode it.
         raw = data[name]
         if name.endswith(".kb"):
-            check(raw[4:8] in (bytes(4), bytes([1, 0, 0, 0])), "Unsupported keybind version.")
+            keybind_header_ok(raw)
         else:
             found[name] = raw[19:27]
     return found

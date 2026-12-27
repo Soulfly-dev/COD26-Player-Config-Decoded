@@ -31,6 +31,8 @@ KEYBINDS = "keybinds.cod26.kb"
 FAVORITES, PRESETS, COLORS = stage.EXTRA[:3]
 NINE = b"codk" + bytes(5)
 LONG = b"codk" + struct.pack("<IB", 1, 2) + bytes(range(256)) + bytes(32)
+# December 26 archived player copy: nine-byte header plus 288 opaque binding bytes.
+ARCHIVE_297 = b"codk" + struct.pack("<I", 0x000C0001) + b"\0" + bytes(range(256)) + bytes(32)
 UNSUPPORTED = b"ZZZ999!!"
 HOLD = "hold_melee"
 REAL_ARCHIVE = Path(os.environ.get("LOCALAPPDATA", "")) / "COD26-Editor" / "archive"
@@ -372,6 +374,18 @@ class RestoreBackup(Base):
         self.assertEqual(len(raw), 297)
         self.assertEqual((self.live / ACCOUNT / KEYBINDS).read_bytes(), NINE)
         self.assertEqual(tree(folder / "players")[1][ACCOUNT + "/" + KEYBINDS], LONG)
+
+    def test_archived_keybind_header_passes_format_compatibility(self):
+        archived = archived_stores(keybinds=ARCHIVE_297)
+        self.assertEqual(len(ARCHIVE_297), 297)
+        self.assertEqual(live.schema_of(archived), live.schema_of(archived_stores()))
+        self.live = plant_stores(self.tmp / "live" / "players", archived)
+        app, saved, _ = self.eligible_backup("Archive header binds")
+        app = self.diverge(current_stores(NINE), NINE)
+        send, poll = self.start_http(app)
+        status, preview = self.preview(send, saved["id"])
+        self.assertEqual(status, 200, preview)
+        self.assertTrue(preview.get("eligible", preview.get("restorable")), preview)
 
     def test_before_swap_archive_can_restore_when_eligible(self):
         app = self.ready()
