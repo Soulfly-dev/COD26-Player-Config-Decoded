@@ -1009,8 +1009,14 @@ const MenuState = (() => {
       if (seen.has(key) || !subtabHasAdvanced(pages, p.tab, p.subtab)) continue;
       seen.add(key);
       const own = pages.filter(q => q.tab === p.tab && q.subtab === p.subtab).map(advancedViewOf);
-      if (own.includes("advanced")) out.push(advancedEntryPage(p.tab, p.subtab));
-      if (own.includes("motion")) out.push(advancedEntryPage(p.tab, p.subtab, "motion"));
+      // Each bar sits at the end of the section it belongs to.
+      const place = (entry, section) => {
+        const last = out.map(q => q.tab === p.tab && q.subtab === p.subtab && section.test(q.section || "")).lastIndexOf(true);
+        if (last < 0) out.push(entry); else out.splice(last + 1, 0, entry);
+      };
+      if (own.includes("advanced")) place(advancedEntryPage(p.tab, p.subtab),
+        p.tab === "Controller" && p.subtab === "Aiming" ? /^Aiming$/ : /^$/);
+      if (own.includes("motion")) place(advancedEntryPage(p.tab, p.subtab, "motion"), /^Motion Sensor Function/);
     }
     return out;
   }

@@ -181,6 +181,18 @@ console.log("Passed one place per setting and full reachability on every page");
   const parent = row({rid: "a"}), child = row({rid: "b", parent: "Plain"}), other = row({rid: "c"});
   assert.deepEqual([...S.groupHeads([parent, child, other])], [parent]);
 }
+// Each Advanced bar sits in the section it belongs to, and advanced Aiming rows sit under Aiming.
+{
+  show("Controller", "Aiming", "main");
+  const order = list.children.map(n => n.classList.contains("group") ? "# " + n.textContent : n.dataset.rid);
+  const aiming = order.indexOf("# Aiming"), assist = order.indexOf("# Aim Assist");
+  assert.ok(aiming < order.indexOf("ADV-Controller-Aiming") && order.indexOf("ADV-Controller-Aiming") < assist);
+  const motion = order.indexOf("ADV-Controller-Aiming-motion");
+  assert.ok(order.indexOf("# Motion Sensor Function: Camera Control") < motion && motion === order.length - 1);
+  show("Controller", "Aiming", "advanced");
+  assert.ok(!list.text.includes("Aiming / More"));
+  assert.equal(list.children.filter(n => n.classList.contains("group")).at(-1).textContent, "Aiming");
+}
 console.log("Passed Advanced group headings and placement rules");
 
 // One accent rule: green for the selected row, blue for a header with settings indented under it, nothing else.

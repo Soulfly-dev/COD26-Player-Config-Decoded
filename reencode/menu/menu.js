@@ -845,7 +845,7 @@ function render(keep = false) {
     if (browse && !flatQuick && page.subtab !== sub) continue;
     if (sectionTabsActive && hiddenBySectionView(page, sectionView, heads)) continue;
     shown++;
-    const heading = !browse ? path(page) : page.role === "advancedEntry" ? group : page.section;
+    const heading = !browse ? path(page) : page.role === "advancedEntry" ? group : page.section === "Aiming / More" ? "Aiming" : page.section;
     if (group !== heading) {
       group = heading;
       above = header = null;
