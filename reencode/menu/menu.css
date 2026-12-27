@@ -185,7 +185,6 @@ dialog{position:fixed}
 .check{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
 .check .badge{flex:none;min-width:46px;text-align:center}
 .badge.bad{color:#ee997c}
-.name .badge.risky{color:var(--gold);padding:1px 5px;vertical-align:1px;cursor:help}
 .status{font-size:13px;line-height:1.55;min-height:0;margin:10px 0 0;color:var(--dim)}
 .status:empty{display:none}
 .status.ok{color:var(--green)}
@@ -309,3 +308,26 @@ input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;cursor:poi
 .bindingCaption{font-size:10px;color:var(--dim)}
 .bindingUnknown{font-size:12px;color:var(--dim)}
 @media(max-width:680px){.bindingSlots{width:min(47%,200px)}.bindingCaption{font-size:9px}}
+
+/* Tags, tag filters and Developer details. Each tag's color is set from MenuState.TAGS as --tag. */
+.tag{display:inline-block;padding:1px 6px;border:1px solid var(--tag);border-radius:4px;background:color-mix(in srgb,var(--tag) 12%,transparent);color:var(--tag);font-size:11px;font-weight:600;line-height:1.45;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tagNotes{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;place-items:start;margin-top:14px}
+#inspect .tagNotes .muted{font-size:12px;line-height:1.5}
+.tagChip::before{content:"";display:inline-block;flex:none;width:8px;height:8px;border-radius:2px;background:var(--tag)}
+.filterOption.tagChip{display:inline-flex;align-items:center}
+.filterOption.tagChip::before{margin-right:7px}
+.filterChip.tagChip{border-color:var(--tag);background:color-mix(in srgb,var(--tag) 12%,transparent);color:var(--text)}
+.filterCount{margin-left:7px;color:var(--dim);font-variant-numeric:tabular-nums}
+.filterGroup>p.meta{margin:8px 0 0}
+.filterGroup>p.meta:empty{display:none}
+.devDetails{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:0 14px;margin:16px 0;border-top:1px solid var(--line);font-size:12px;line-height:1.5}
+.devDetails dt,.devDetails dd{margin:0;padding:5px 0;border-bottom:1px solid var(--line)}
+.devDetails dt{color:var(--dim)}
+.devDetails dd{color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.devDetails dd.none{color:var(--dim)}
+.devDetails .tag{margin:0 4px 3px 0}
+.changeDetails{margin-top:6px}
+.changeDetails summary{display:list-item;cursor:pointer}
+.changeDetails .devDetails{margin:8px 0 0}
+.change:has(.changeDetails[open]){align-items:start}

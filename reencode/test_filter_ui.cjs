@@ -108,11 +108,11 @@ console.log("Passed filter selection, search alias, dedupe and permission checks
 // Technical filters exist only with Developer details, and every earlier filter is still offered.
 {
   const groups = options => [...new Set(options.map(o => o.group))];
-  assert.deepEqual(groups(M.normalFilterOptions(pages)), ["category", "device", "status"]);
+  assert.deepEqual(groups(M.normalFilterOptions(pages)), ["category", "device", "status", "tag"]);
   assert.deepEqual(groups(M.developerFilterOptions(pages, controls)),
-    ["category", "device", "status", "store", "scope", "type", "confidence", "access"]);
+    ["category", "device", "status", "tag", "store", "scope", "type", "confidence", "access"]);
   assert.deepEqual(M.normalFilterOptions(pages).filter(o => o.group === "status").map(o => o.value).sort(),
-    ["copy", "editable", "experimental", "favorite", "hidden", "modified", "pinned", "readonly"]);
+    ["copy", "editable", "experimental", "favorite", "hidden", "modified", "pending", "pinned", "readonly"]);
   assert.deepEqual(M.dropTechnicalFilters({sets: {status: ["copy"], store: ["PM"], record: [pm], access: ["donor"]}}),
     {sets: {status: ["copy"]}});
   assert.equal(M.filterChipLabel("category", "Graphics|Quality"), "Graphics · Quality");
@@ -154,3 +154,85 @@ console.log("Passed page-wide filtering, category narrowing and technical filter
   assert.match(html, /<button id="closeAdvanced"[^>]*hidden>×<\/button><\/div>/);
 }
 console.log("Passed start() against index.html and search bar filter markup");
+
+// One tag vocabulary. Colors are distinct from each other and from the selection and modified colors.
+{
+  const lab = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const f = v => v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * b, fy = f(y);
+    return {y, at: [116 * fy - 16, 500 * (f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047) - fy),
+      200 * (fy - f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883))]};
+  };
+  const css = require("node:fs").readFileSync(__dirname + "/menu/menu.css", "utf8");
+  const theme = name => css.match(new RegExp("--" + name + ":(#[0-9a-f]{6})"))[1];
+  const tags = Object.entries(M.TAGS), apart = (a, b) => Math.hypot(...lab(a).at.map((v, i) => v - lab(b).at[i]));
+  assert.equal(new Set(tags.map(([, t]) => t.label)).size, tags.length);
+  for (const [name, t] of tags) {
+    assert.ok(t.label && t.meaning.endsWith("."), name);
+    assert.ok((lab(t.color).y + 0.05) / (lab(theme("panel")).y + 0.05) >= 4.5, name + " contrast");
+    assert.ok(apart(t.color, theme("green")) > 30, name + " looks like the selection");
+    if (name !== "experimental") assert.ok(apart(t.color, theme("gold")) > 30, name + " looks like Experimental");
+    for (const [other, o] of tags) if (other !== name) assert.ok(apart(t.color, o.color) > 20, name + " looks like " + other);
+  }
+  const has = (c, p) => M.tagsOf(p, c, {});
+  assert.deepEqual(has({confidence: "candidate", access: "READ ONLY"}), ["candidate", "readonly"]);
+  assert.deepEqual(has({confidence: "unidentified", access: "COPY ONLY"}), ["unidentified", "copy"]);
+  assert.deepEqual(has({confidence: "high", access: "EDIT", risky: true}), ["risky"]);
+  for (const basis of ["Inferred range", "Estimated range"])
+    assert.deepEqual(has({access: "EDIT", trial: {basis}}), ["inferred", "experimental"]);
+  assert.deepEqual(has({access: "EDIT", trial: {basis: "Older menu estimate"}}), ["experimental"]);
+  assert.deepEqual(has(null, {role: "pending", ids: []}), ["pending"]);
+  assert.deepEqual(has(null, {role: "offmenu", ids: []}), ["hidden"]);
+  assert.deepEqual(has(null, {extra: true, standard: true, ids: []}), []);
+}
+// Tag filters list each stored setting once, OR inside the group and AND across groups.
+{
+  const c = {a: {access: "EDIT", confidence: "high", risky: true}, b: {access: "READ ONLY", confidence: "candidate"},
+    d: {access: "READ ONLY", confidence: "unidentified"}, e: {access: "EDIT", confidence: "high", trial: {basis: "Estimated range"}}};
+  const row = (rid, tab, ids, more) => ({rid, tab, subtab: "", section: "", label: rid, ids, ...more});
+  const source = [row("S1", "Quick Settings", ["a"]), row("S2", "Graphics", ["e", "a"]), row("O1", "Audio", ["b"], {extra: true}),
+    row("raw", "All records", ["d"], {evidence: "raw"})];
+  const find = sets => M.composeRows({query: "", filters: {sets}, sourcePages: source, searchPages: source, raw: [], controls: c,
+    ctx: M.searchContext({developer: false, expanded: false, favorites: [], changes: new Map()}), pickId: p => p.ids[0]})
+    .map(r => r.page.rid + ":" + r.id);
+  assert.deepEqual(find({tag: ["risky"]}), ["S2:a"]);
+  assert.deepEqual(find({tag: ["candidate"]}), ["O1:b"]);
+  assert.deepEqual(find({tag: ["unidentified"]}), ["raw:d"]);
+  assert.deepEqual(find({tag: ["inferred"]}), ["S2:e"]);
+  assert.deepEqual(find({tag: ["risky", "candidate"]}), ["S2:a", "O1:b"]);
+  assert.deepEqual(find({tag: ["risky", "candidate"], status: ["readonly"]}), ["O1:b"]);
+  assert.deepEqual(find({tag: ["risky"], category: ["Audio"]}), []);
+  assert.ok(M.coversHidden({sets: {tag: ["risky"]}}) && M.coversHidden({sets: {status: ["hidden"]}}));
+  assert.ok(!M.coversHidden({sets: {status: ["experimental"]}}));
+  const offered = M.normalFilterOptions(source).filter(o => o.group === "tag");
+  assert.deepEqual(offered.map(o => o.label), ["Candidate", "Unidentified", "Risky", "Inferred range"]);
+  assert.ok(offered.every(o => o.color === M.TAGS[o.value].color));
+}
+// Developer details: the same fields in the same order for any row, and one marker when a field does not apply.
+{
+  const D = require("./menu/display.js"), names = f => f.map(([name]) => name);
+  const edit = {file: "g.cod26.1.0.b", section: 1, key: "AAA111@2", kind: "f32", a: 1, b: 2, current: "3", name: "Axis",
+    domain: "0 to 5", basis: "native", confidence: "high", access: "EDIT"};
+  const field = (c, more = {}) => D.developerFields({c, links: [], store: "Main", tags: [], ...more});
+  const rows = [field(null), field(edit), field({...edit, domain: "", access: "READ ONLY"}),
+    field({...edit, trial: {basis: "Estimated range", bounds: [0, 9, 1]}}), field(edit, {draft: "4", links: ["S001"], tags: ["Risky"]})];
+  for (const r of rows) assert.deepEqual(names(r), ["Menu ID", "Store", "Section", "Key", "Scope", "Type", "A / B", "Saved value",
+    "Draft value", "Range", "Range source", "Field name", "Confidence", "Tags", "Standard access", "Experimental"]);
+  assert.ok(rows[0].every(([, v]) => v === D.NONE));
+  const last = Object.fromEntries(rows[4]);
+  assert.deepEqual([last.Scope, last["Draft value"], last.Range, last.Experimental], ["@2", "4", "0 – 5", "Not eligible"]);
+  // Text files have no sections and are stored as section 0.
+  assert.equal(Object.fromEntries(field({...edit, section: 0})).Section, D.NONE);
+  assert.equal(Object.fromEntries(rows[1])["Draft value"], D.NONE);
+  // Choice labels carry no status text, rows select on focus, and trial choices still need the switch.
+  const js = require("node:fs").readFileSync(__dirname + "/menu/menu.js", "utf8");
+  assert.doesNotMatch(js, / · Experimental"/);
+  assert.doesNotMatch(js, /onfocusin/);
+  assert.equal(js.match(/Display\.developerFields\(/g).length, 1);
+  const trial = {a: {access: "EDIT", current: "x", domain: "one of x, y", trial: {basis: "Candidate choices", supplement: true, choices: ["z"]}}};
+  assert.throws(() => M.request(trial, new Map([["a", "z"]]), false), /experimental/i);
+  assert.deepEqual(M.request(trial, new Map([["a", "z"]]), true).experimental, {a: "z"});
+}
+console.log("Passed tag vocabulary, tag filter, Developer details and clean choice label checks");

@@ -15,7 +15,7 @@ assert.equal(python.status, 0, python.stderr);
 
 class Node {
   constructor(tag) {
-    Object.assign(this, {tag, dataset: {}, style: {}, attrs: {}, children: [], parentNode: null, className: "",
+    Object.assign(this, {tag, dataset: {}, style: {setProperty() {}}, attrs: {}, children: [], parentNode: null, className: "",
       textContent: "", value: "", scrollTop: 0, offsetTop: 0});
     const names = () => this.className.split(" ").filter(Boolean);
     const has = name => names().includes(name);

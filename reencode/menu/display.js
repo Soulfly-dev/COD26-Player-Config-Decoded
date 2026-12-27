@@ -107,7 +107,6 @@ const Display = (() => {
     pending:["Pending","Not editable yet. The stored values for this option are still being confirmed."],
     offmenu:["Not in game menu","Not shown in the Modern Warfare 4 menu."],
   };
-  const risky = "Held back when importing from another PC or player. Tied to this PC or account.";
   const terms = {
     disabled:"Off", enabled:"On", "Enabled + boost":"On + Boost", "BT709_sRGB":"2.2 (sRGB)",
     buttons_default:"Default",thumbstick_default:"Default", immediately:"Instant",
@@ -186,6 +185,50 @@ const Display = (() => {
   }
   const choices = p => listed[p.rid];
   const bounds = p => limits[p.rid];
-  return {booleans, scale, format, number, variant, readable, choices, bounds, roles, risky};
+  // Developer details. One layout for every row type; a field that does not apply always reads NONE.
+  const NONE = "n/a";
+  const accessNames = {EDIT:"Editable", "COPY ONLY":"Copy only", "READ ONLY":"Read only"};
+  const confidenceNames = {verified:"Verified", high:"High", native:"Native name", candidate:"Candidate",
+    unidentified:"Unidentified"};
+  const domainSources = {native:"Game text file", registry_bool:"Game menu declaration", observed:"Saved game values",
+    paired:"Saved game values", peer:"Related setting", type:"Stored type", trial:"Offline trial"};
+  const trialSources = {"Inferred range":"Older menu declaration", "Estimated range":"Older sliders or related settings",
+    "Raw only":""};
+  const fmt = n => String(Number(n.toPrecision(8)));
+  function rangeText(t) {
+    if (t.choices) return t.choices.join(" / ");
+    if (!t.bounds) return "";
+    const [low,high,step] = t.bounds;
+    return fmt(low) + " – " + fmt(high) + " · step " + fmt(step);
+  }
+  const rangeSource = t => trialSources[t.basis] ?? t.basis;
+  const stored = v => v === "" ? "(empty)" : v;
+  function developerFields({c, draft, links, store, tags}) {
+    const t = c?.trial, joined = parts => parts.filter(Boolean).join(" · ");
+    const listed = c?.domain?.startsWith("one of ") ? c.domain.slice(7).split(", ").map(stored).join(" / ") :
+      c?.domain?.replace(" to "," – ");
+    const range = !c ? "" : c.kind === "bool" && (c.domain || t) ? "false / true" :
+      joined([listed, t && (t.supplement ? "Experimental: " : "") + rangeText(t)]);
+    return [
+      ["Menu ID", links.join(", ")],
+      ["Store", c && store + " · " + c.file],
+      ["Section", c?.section],
+      ["Key", c?.key],
+      ["Scope", c && "@" + c.key.split("@")[1]],
+      ["Type", c?.kind],
+      ["A / B", c && c.a + " / " + c.b],
+      ["Saved value", c && stored(c.current)],
+      ["Draft value", c && draft != null && stored(draft)],
+      ["Range", range],
+      ["Range source", range && joined([c.domain && (domainSources[c.basis] || c.basis), t && rangeSource(t)])],
+      ["Field name", c?.name],
+      ["Confidence", c && (confidenceNames[c.confidence] || c.confidence)],
+      ["Tags", tags.join(", ")],
+      ["Standard access", c && (accessNames[c.access] || c.access)],
+      ["Experimental", c && (!t ? "Not eligible" : t.supplement ? "Eligible, extra choices only" : "Eligible")]
+    ].map(([name,v]) => [name, v ? String(v) : NONE]);
+  }
+  return {booleans, scale, format, number, variant, readable, choices, bounds, roles, NONE, confidenceNames, fmt,
+    rangeText, rangeSource, developerFields};
 })();
 if (typeof module !== "undefined") module.exports = Display;

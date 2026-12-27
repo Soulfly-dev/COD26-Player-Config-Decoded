@@ -58,6 +58,33 @@ const MenuState = (() => {
     });
     return results.concat(raw.filter(p => !matched.has(p.ids[0]) && rawMatchesQuery(p, query)));
   }
+  // The one tag vocabulary. Rows, details, filters and docs take their label, meaning and color from here.
+  const TAGS = {
+    candidate: {label: "Candidate", color: "#c39bff", meaning: "The name is a likely match that is not confirmed."},
+    unidentified: {label: "Unidentified", color: "#ff9bd6", meaning: "No known name matches this record."},
+    risky: {label: "Risky", color: "#ff7070",
+      meaning: "Tied to this PC or account. Held back when importing from another PC or player."},
+    inferred: {label: "Inferred range", color: "#7ab4ff",
+      meaning: "The limits come from older menus or related settings. The game may use different ones."},
+    experimental: {label: "Experimental", color: "#efc27a",
+      meaning: "Some or all values need Experimental edits. The game may reject them."},
+    copy: {label: "Copy only", color: "#5fd6e6", meaning: "Takes a matching saved value. It has no free input."},
+    readonly: {label: "Read only", color: "#c8d2db", meaning: "No reviewed rule allows a standard edit."},
+    pending: {label: "Pending", color: "#ff8f45", meaning: "More evidence is needed before every choice can be edited."},
+    hidden: {label: "Hidden", color: "#8b9bb0", meaning: "Listed in its category only when Hidden settings is on."}
+  };
+  const TAG_FILTERS = ["candidate", "unidentified", "risky", "inferred"];
+  // Both guides set enforced limits that the game has not confirmed.
+  const INFERRED_RANGES = ["Inferred range", "Estimated range"];
+  function tagsOf(page, c, controls) {
+    const on = {
+      candidate: c?.confidence === "candidate", unidentified: c?.confidence === "unidentified", risky: !!c?.risky,
+      inferred: INFERRED_RANGES.includes(c?.trial?.basis), experimental: !!c?.trial,
+      copy: c?.access === "COPY ONLY", readonly: c?.access === "READ ONLY",
+      pending: page?.role === "pending", hidden: !!page && rowIsHidden(page, controls)
+    };
+    return Object.keys(TAGS).filter(name => on[name]);
+  }
   function createFilters() { return {sets: {}}; }
   function cloneFilters(filters) {
     return {sets: Object.fromEntries(Object.entries(filters.sets || {}).map(([k, v]) => [k, [...v]]))};
@@ -93,18 +120,19 @@ const MenuState = (() => {
     return Object.values(filters.sets || {}).reduce((n, values) => n + values.length, 0);
   }
   const FILTER_LABELS = {
-    category: "Category", device: "Input device", status: "Show only",
-    store: "Store", scope: "Scope", type: "Type", confidence: "Confidence",
+    category: "Category", device: "Input device", status: "Show only", tag: "Evidence and risk",
+    store: "Store", scope: "Section", type: "Type", confidence: "Confidence",
     record: "Record ID", descriptor: "Key or descriptor", access: "Links and donors"
   };
   const STATUS_LABELS = {
-    modified: "Modified", favorite: "Favorites", editable: "Editable", readonly: "Read only", copy: "Copy only",
-    experimental: "Experimental", hidden: "Hidden", pinned: "In Quick Settings",
+    modified: "Modified", favorite: "Favorites", editable: "Editable", readonly: TAGS.readonly.label, copy: TAGS.copy.label,
+    experimental: TAGS.experimental.label, hidden: TAGS.hidden.label, pending: TAGS.pending.label, pinned: "In Quick Settings",
     donor: "Donor available", unresolved: "Unresolved"
   };
   const DEVICE_LABELS = {keyboard: "Keyboard & mouse", controller: "Controller"};
   function filterChipLabel(group, value) {
     if (group === "status") return STATUS_LABELS[value] || value;
+    if (group === "tag") return TAGS[value]?.label || value;
     if (group === "device") return DEVICE_LABELS[value] || value;
     if (group === "category") return value.replace("|", " · ");
     if (group === "access") return STATUS_LABELS[value] || value;
@@ -126,8 +154,12 @@ const MenuState = (() => {
     return {developer, expanded, experimentalEnabled: !!experimentalEnabled,
       favoriteIds, pinnedIds, modifiedIds: new Set(changes ? [...changes.keys()] : [])};
   }
-  function rowIsHidden(page, ctx) {
-    return page.role === "offmenu" || !!page.extra || page.role === "pending";
+  function rowIsHidden(page, controls) {
+    return page.role === "offmenu" || !!page.extra && !listedByDefault(page, controls);
+  }
+  // These filters are about settings a category page may leave out, so they always search every page.
+  function coversHidden(filters) {
+    return !!filters.sets.tag?.length || !!filters.sets.status?.includes("hidden");
   }
   function statusMatches(value, page, id, controls, ctx) {
     const c = id ? controls[id] : null, locked = blocked(page);
@@ -141,7 +173,9 @@ const MenuState = (() => {
       case "readonly":
         return !!c && !locked && c.access === "READ ONLY";
       case "hidden":
-        return rowIsHidden(page, ctx);
+        return rowIsHidden(page, controls);
+      case "pending":
+        return page.role === "pending";
       case "modified":
         return !!id && ctx.modifiedIds.has(id);
       case "favorite":
@@ -172,6 +206,7 @@ const MenuState = (() => {
             value === "controller" ? page.tab === "Controller" : false;
         }
         if (group === "status") return statusMatches(value, page, id, controls, ctx);
+        if (group === "tag") return tagsOf(page, c, controls).includes(value);
         if (group === "store") return c && shortStore(c.file) === value;
         if (group === "scope") return c && String(c.section) === value;
         if (group === "type") return c && c.kind === value;
@@ -206,8 +241,15 @@ const MenuState = (() => {
     }
     return out;
   }
+  // Tags describe stored settings, so a tag filter lists each one once, on its most usable row.
+  function oneRowPerSetting(rows) {
+    const rank = p => blocked(p) ? 3 : p.evidence === "raw" ? 2 : p.tab === "Quick Settings" ? 1 : 0, best = new Map();
+    for (const row of rows) if (!best.has(row.id) || rank(row.page) < rank(best.get(row.id).page)) best.set(row.id, row);
+    return rows.filter(row => best.get(row.id) === row);
+  }
   function composeRows({query, filters, sourcePages, searchPages, raw, controls, ctx, pickId}) {
-    const idsOf = page => page.ids.length ? (ctx.developer ? page.ids : [pickId(page)]) : [null];
+    const tagged = !!filters.sets.tag?.length;
+    const idsOf = page => page.ids.length ? (ctx.developer || tagged ? page.ids : [pickId(page)]) : [null];
     let source = query ? searchPages : sourcePages;
     if (query || activeFilterCount(filters)) {
       // Match before search drops duplicates, so a Quick Settings copy never hides or replaces the home row.
@@ -224,7 +266,7 @@ const MenuState = (() => {
         rows.push({page, id});
       }
     }
-    return dedupeRows(rows, controls);
+    return tagged ? oneRowPerSetting(rows) : dedupeRows(rows, controls);
   }
   function categoryOptions(pages) {
     const tabs = new Set(), pairs = new Set();
@@ -254,7 +296,8 @@ const MenuState = (() => {
       .filter(([id]) => !["donor", "unresolved"].includes(id))
       .map(([value, label]) => ({group: "status", value, label}));
     const device = Object.entries(DEVICE_LABELS).map(([value, label]) => ({group: "device", value, label}));
-    return categoryOptions(pages).concat(device, status);
+    const tags = TAG_FILTERS.map(value => ({group: "tag", value, ...TAGS[value]}));
+    return categoryOptions(pages).concat(device, status, tags);
   }
   function developerFilterOptions(pages, controls) {
     const access = [{group: "access", value: "donor", label: STATUS_LABELS.donor},
@@ -301,14 +344,17 @@ const MenuState = (() => {
   const observedRegistry = new Set(["O047","O060","O092","R316","O131","O132","O133",
     "O187","O188","O189","O190","O191","O192","O196","O197","O235",
     ...Array.from({length:18},(_,i)=>"O"+(215+i))]);
+  const currentMenuNames = new Set(["GyroBehaviorWeapon","GyroBehaviorWeaponSensitivityHip",
+    "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled",...Object.keys(mouseNames),...Object.keys(graphicsNames),...Object.keys(remainingNames)]);
+  // Additional rows that the menu shows without Hidden settings.
+  function listedByDefault(p, controls = {}) {
+    return !!p.standard || observedRegistry.has(p.rid) ||
+      (p.evidence==="suggested" && currentMenuNames.has(controls[p.ids[0]]?.name));
+  }
   function visible(pages, extras, developer, expanded, controls = {}) {
     if (!expanded && developer) return pages;
     const byAnchor = new Map();
-    const currentMenuNames = new Set(["GyroBehaviorWeapon","GyroBehaviorWeaponSensitivityHip",
-      "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled",...Object.keys(mouseNames),...Object.keys(graphicsNames),...Object.keys(remainingNames)]);
-    for (const p of expanded ? extras : extras.filter(p => p.standard ||
-      (!developer && (observedRegistry.has(p.rid) ||
-        (p.evidence==="suggested" && currentMenuNames.has(controls[p.ids[0]]?.name)))))) {
+    for (const p of expanded ? extras : extras.filter(p => listedByDefault(p, controls))) {
       if (!byAnchor.has(p.after)) byAnchor.set(p.after,[]);
       byAnchor.get(p.after).push(p);
     }
@@ -1230,7 +1276,7 @@ const MenuState = (() => {
     return [...parts, ...central, end];
   }
   return {blocked, request, search, pageMatchesQuery, createFilters, cloneFilters, toggleFilter, toggleCategory,
-    dropTechnicalFilters, clearFilters,
+    dropTechnicalFilters, clearFilters, TAGS, TAG_FILTERS, tagsOf, coversHidden,
     activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
     categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
     keybindNote, group, isChildOf, groupCounts, hiddenByGroup, isAdvancedRow, subtabHasAdvanced, groupHeads,
