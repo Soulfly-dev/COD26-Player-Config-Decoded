@@ -64,14 +64,14 @@ PENDING = {
     "S311": "Larger and Largest values are unproven.",
     "S346": "Controller and Keyboard & Mouse values are unproven.",
     "S347": "My Chat Channels and Disabled tokens are unknown.",
-    "O007": "Only the stored token is proven.",
-    "O009": "No reviewed slider range.",
-    "O010": "No reviewed slider range.",
-    "O023": "No reviewed slider range.",
-    "O024": "No reviewed slider range.",
-    "O025": "Only the stored token is proven.",
-    "O027": "No reviewed slider range.",
-    "O028": "No reviewed slider range.",
+    "O007": "Only disabled is archived. Melee and sprint stay trial-only on copy-only donor 0204AEAF@1.",
+    "O009": "Copy-only donor 886A7671@1. Whole GB trial range 0–40 in experimental.tsv, not a standard write.",
+    "O010": "Copy-only donor EA196973@1. Trial range matches horizontal slider in experimental.tsv.",
+    "O023": "Copy-only donor E3ED959F@1. Trial range 0–180 in experimental.tsv.",
+    "O024": "Copy-only donor B3E42582@1. Trial range 0–1 in experimental.tsv.",
+    "O025": "Only disabled is archived. always_on stays trial-only on copy-only donor 5E0CDFE7@1.",
+    "O027": "Copy-only donor 537C0362@1. Trial range 0.1–0.95 in experimental.tsv.",
+    "O028": "Copy-only donor 6D34D3C6@1. Trial range 0.1–5 in experimental.tsv.",
 }
 
 
