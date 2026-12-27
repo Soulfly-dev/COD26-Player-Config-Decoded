@@ -85,13 +85,13 @@ const checkLines = where => {
   let parent = "", header = null;
   const accented = new Set();
   for (const n of list.children) {
+    if (n.classList.contains("groupHead")) { parent = n.textContent; header = null; continue; }
     if (n.classList.contains("group")) { parent = ""; header = null; continue; }
-    if (n.classList.contains("groupHead")) { parent = n.textContent; header = n; continue; }
     if (!n.classList.contains("row")) continue;
     const page = run("mainPages()").find(p => p.rid === n.dataset.rid);
     if (n.classList.contains("child")) {
       assert.equal(page.parent, parent, where + " " + n.dataset.rid);
-      accented.add(header);
+      if (header) accented.add(header);
     } else {
       assert.ok(!page.parent || page.parent !== parent, where + " " + n.dataset.rid + " should be indented");
       assert.ok(!page.parent, where + " " + n.dataset.rid + " has no header above it");
@@ -101,6 +101,10 @@ const checkLines = where => {
     assert.ok(!n.classList.contains("additional"));
   }
   assert.deepEqual(list.querySelectorAll(".parent").map(n => n.dataset.rid), [...accented].map(n => n.dataset.rid), where);
+  // No heading sits directly on top of another, and none is left without a row.
+  list.children.forEach((n, i) => {
+    if (n.classList.contains("group")) assert.ok(list.children[i + 1]?.classList.contains("row"), where + " stacked " + n.textContent);
+  });
 };
 
 // Every page: a setting is on the normal page or on Advanced, never both, and never on neither.
@@ -181,7 +185,7 @@ console.log("Passed Advanced group headings and placement rules");
   const lines = rules.filter(([, body]) => /border-left-color/.test(body)).map(([s]) => s);
   assert.deepEqual(lines, [".row.selected", ".row.parent:not(.selected)"]);
   assert.match(rules.find(([s]) => s === ".row.parent:not(.selected)")[1], /border-left-color:var\(--aqua\)/);
-  assert.match(rules.find(([s]) => s === ".groupHead")[1], /border-left:3px solid var\(--aqua\)/);
+  assert.ok(!rules.some(([s, body]) => /\.groupHead/.test(s) && /border-left|background/.test(body)));
   assert.equal(rules.find(([s]) => s === ".row.child")[1].replace(/margin-left:clamp\([^)]*\)/, ""), "");
   // The divider belongs to the list, so every page has exactly one, with or without tabs.
   assert.match(css, /#list\{border-top:1px solid var\(--line\)/);

@@ -158,8 +158,9 @@ is on the normal page, Advanced shows its name as a plain heading above the
 indented children. One bar opens the view, so the game's own "Advanced
 Settings" link rows appear only in search.
 
-Green marks the selected row. Blue marks a header that has settings indented
-under it. No other row has an accent.
+Green marks the selected row. Blue marks a setting that has other settings
+indented under it. No other row has an accent. A header with no control of its
+own is a section heading, and replaces the section title when it comes first.
 
 Search and filters still find child settings, and a navigation shortcut to a
 child opens its page. Historical child rows without a reachable parent remain visible.

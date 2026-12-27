@@ -273,9 +273,8 @@ input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;cursor:poi
 #changes > .check:first-of-type{margin-top:8px}
 #jumpSection{margin-left:auto;max-width:44%;font-size:12px;padding:8px;background:#161d24}
 .row.child{margin-left:clamp(18px,2.35vw,60px)}
-/* Only a header with settings indented under it is accented. Those settings have no line. */
+/* Only a setting with settings indented under it is accented. Those settings have no line. */
 .row.parent:not(.selected){border-left-color:var(--aqua)}
-.groupHead{display:flex;align-items:center;min-height:44px;margin:12px 0 4px;padding:9px 12px;border-left:3px solid var(--aqua);border-radius:5px;background:#1a222a;font-size:14px;line-height:1.4;font-weight:650}
 .groupHead:focus{outline:0}
 .tentative{display:block;margin-top:2px;font-size:11px;color:var(--gold)}
 @media(max-width:1150px){

@@ -826,6 +826,17 @@ function render(keep = false) {
   let group, above = null, header = null, first, preferred, shown = 0;
   const jumpMenu = $("jumpSection"), headings = [];
   jumpMenu.replaceChildren(new Option("Jump to section",""));
+  // The heading the next row sits under. Empty until the section shows one.
+  let under = "", listed = false;
+  const addHeading = (node, kind) => {
+    list.append(node);
+    under = kind;
+    if (!listed && browse && !pinned && (expanded || tab === "Keyboard & Mouse" && sub === "Keybinds")) {
+      jumpMenu.add(new Option(node.textContent, String(headings.length)));
+      headings.push(node);
+    }
+    listed = true;
+  };
   for (const {page, id} of composed) {
     if (!browse && page.role === "advancedEntry") continue;
     if (browse && !flatQuick && page.subtab !== sub) continue;
@@ -835,29 +846,27 @@ function render(keep = false) {
     if (group !== heading) {
       group = heading;
       above = header = null;
-      const section = el("h3","group",group || "Settings");
-      list.append(section);
-      if (browse && !pinned && (expanded || tab === "Keyboard & Mouse" && sub === "Keybinds")) {
-        jumpMenu.add(new Option(group || "Settings", String(headings.length)));
-        headings.push(section);
-      }
+      under = "";
+      listed = false;
     }
     if (!page.parent) above = page;
     if (sectionTabsActive && isGroupHeading(page, sectionView, heads)) {
       // Developer details lists each saved version, but a header is named once.
       if (header?.dataset.rid === page.rid) continue;
-      const label = el("h4","groupHead",page.label);
+      // It replaces the section title rather than sitting right below it.
+      const label = el("h3","group groupHead",page.label);
       label.dataset.rid = page.rid;
       label.tabIndex = -1;
-      list.append(label);
+      addHeading(label, "group");
       header = label;
       continue;
     }
+    if (!under || under === "group" && !page.parent) addHeading(el("h3","group",group || "Settings"), "section");
     const row = control(page, id);
-    // The header above indented settings carries the accent. The settings themselves only step in.
+    // A setting above its own indented settings carries the accent. A plain heading needs none.
     if (isChildOf(page, above)) {
       row.node.classList.add("child");
-      header?.classList.add("parent");
+      if (header?.classList.contains("row")) header.classList.add("parent");
     } else if (!page.parent) header = row.node;
     list.append(row.node);
     first ||= row.focus;
