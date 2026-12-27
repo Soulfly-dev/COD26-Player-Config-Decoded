@@ -889,6 +889,24 @@ const MenuState = (() => {
     const key=group(page);
     return !showAll && !!page.parent && counts.has(key) && !opened.has(key);
   }
+  function isAdvancedRow(page) {
+    if (page.parent || page.keybindSlots) return true;
+    if (page.role === "header") return true;
+    const section = page.section || "";
+    if (section.includes("/ More") || section.includes("/ Advanced") || section.includes("• Advanced")) return true;
+    if (/\bAdvanced\b/.test(section) && section !== page.subtab) return true;
+    if (/\bAdvanced Settings\b/i.test(page.label || "")) return true;
+    return false;
+  }
+  function subtabHasAdvanced(pages, tab, sub) {
+    return pages.some(p => p.tab === tab && p.subtab === sub && isAdvancedRow(p));
+  }
+  function hiddenBySectionView(page, view, counts, opened, showAll = false) {
+    if (showAll) return hiddenByGroup(page, counts, opened, true);
+    if (view === "advanced") return !isAdvancedRow(page);
+    if (isAdvancedRow(page)) return true;
+    return hiddenByGroup(page, counts, opened, false);
+  }
   function percent(job) {
     const step = Number(job?.step), total = Number(job?.total);
     if (!(total > 0) || !Number.isFinite(step)) return 0;
@@ -1075,7 +1093,8 @@ const MenuState = (() => {
   return {blocked, request, search, pageMatchesQuery, createFilters, cloneFilters, toggleFilter, clearFilters,
     activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
     categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
-    keybindNote, group, groupCounts, hiddenByGroup, percent, panel, accountName, account, switchPrompt, importNotes,
+    keybindNote, group, groupCounts, hiddenByGroup, isAdvancedRow, subtabHasAdvanced, hiddenBySectionView, percent,
+    panel, accountName, account, switchPrompt, importNotes,
     localNote, flow, next, busy, crc32, zip};
 })();
 if (typeof module !== "undefined") module.exports = MenuState;

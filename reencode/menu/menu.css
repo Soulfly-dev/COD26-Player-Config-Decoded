@@ -58,9 +58,11 @@ h2{font-size:23px;line-height:1.16;letter-spacing:-.6px;overflow-wrap:anywhere}
 .filterOption{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:6px 10px;border-radius:5px;background:#1a222a;border:1px solid var(--line);cursor:pointer}
 .filterOption:has(:checked){border-color:#506737;background:#23322a;color:var(--green)}
 .filterOption input{margin:0;pointer-events:none}
-#subs{padding:0 26px;gap:22px;overflow-x:auto;flex:none;border-bottom:1px solid var(--line)}
-#subs button{border:none;border-bottom:2px solid transparent;padding:8px 0 12px;background:none;white-space:nowrap;border-radius:0;color:var(--dim);font-size:13px}
-#subs button.active,#subs button:hover{color:var(--green);border-color:currentColor}
+#subs,#sectionTabs{padding:0 26px;gap:22px;overflow-x:auto;flex:none;border-bottom:1px solid var(--line)}
+#sectionTabs[hidden]{display:none!important;border:0;padding:0;margin:0}
+#subs button,#sectionTabs button{border:none;border-bottom:2px solid transparent;padding:8px 0 12px;background:none;white-space:nowrap;border-radius:0;color:var(--dim);font-size:13px}
+#subs button.active,#subs button:hover,#sectionTabs button.active,#sectionTabs button:hover{color:var(--green);border-color:currentColor}
+#sectionTabs button[aria-current]{color:var(--green);border-color:currentColor}
 #list{overflow:auto;scrollbar-gutter:stable;min-height:0;padding:0 12px 32px 26px}
 .group{margin:23px 0 10px;color:var(--aqua);letter-spacing:1.1px}
 .row{position:relative;gap:12px;background:#1a222a;border:1px solid transparent;border-left:3px solid transparent;border-radius:5px;min-height:57px;margin:4px 0;padding:9px 12px;cursor:pointer}

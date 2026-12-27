@@ -408,6 +408,36 @@ console.log("Passed full keybind action catalog, context separation and native c
 }
 console.log("Passed flat deduplicated Quick Settings and closed-by-default reachable groups");
 
+// Advanced rows stay off the default subpage; the Advanced tab reveals them in place.
+{
+  const S=require("./menu/state.js");
+  const page=(rid,label,extra={})=>({rid,tab:"Controller",subtab:"Aiming",section:"Aiming",label,parent:"",
+    ids:[],variants:0,evidence:"none",role:"",...extra});
+  const root=page("root","Sensitivity"), child=page("child","Multiplier",{parent:"Sensitivity"}),
+    advHeader=page("more","Aiming Advanced Settings"), advRow=page("adv","ADS Timing",{section:"Aiming / More"}),
+    keybind=page("kb","Move Forward",{tab:"Keyboard & Mouse",subtab:"Keybinds",section:"Movement",keybindSlots:true,
+      role:"keybind"});
+  const pages=[root,child,advHeader,advRow,keybind];
+  assert.ok(S.isAdvancedRow(child));
+  assert.ok(S.isAdvancedRow(advHeader));
+  assert.ok(S.isAdvancedRow(advRow));
+  assert.ok(S.isAdvancedRow(keybind));
+  assert.ok(!S.isAdvancedRow(root));
+  assert.ok(S.subtabHasAdvanced(pages,"Controller","Aiming"));
+  assert.ok(S.subtabHasAdvanced(pages,"Keyboard & Mouse","Keybinds"));
+  assert.ok(!S.subtabHasAdvanced(pages,"Controller","Movement"));
+  const groups=S.groupCounts([root,child]);
+  const opened=new Set();
+  assert.equal(S.hiddenBySectionView(root,"main",groups,opened),false);
+  assert.equal(S.hiddenBySectionView(child,"main",groups,opened),true);
+  assert.equal(S.hiddenBySectionView(child,"advanced",groups,opened),false);
+  assert.equal(S.hiddenBySectionView(root,"advanced",groups,opened),true);
+  assert.equal(S.hiddenBySectionView(child, "main", groups, opened, true),false);
+  assert.equal(S.hiddenBySectionView(advRow,"main",groups,opened),true);
+  assert.equal(S.hiddenBySectionView(advHeader,"advanced",groups,opened),false);
+}
+console.log("Passed standard and advanced section view filtering");
+
 // Project the individual stored values without claiming the combined presets are known.
 {
   const M = require("./menu/state.js");

@@ -77,8 +77,10 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
         "This historical menu item has no linked record. It may open another page or depend on account state."));
       return;
     }
-    details.append(el("p","empty",page.note || (navigation ? "Open this group to see its settings." :
-      Display.roles[page.role]?.[1] || "This option is available in the game only.")));
+    const groupHint = navigation ? (sectionTabsActive ?
+      "Use the Advanced tab above to see related settings." : "Open this group to see its settings.") : "";
+    details.append(el("p","empty",page.note || groupHint ||
+      Display.roles[page.role]?.[1] || "This option is available in the game only."));
     return;
   }
   const block = el("div","details" + (dev ? "" : " simple"));
@@ -272,10 +274,10 @@ const changed = id => changes.has(id);
 const value = id => changes.get(id) ?? controls[id].current;
 const {blocked, group: groupKey, createFilters, cloneFilters, toggleFilter, clearFilters: emptyFilters,
   activeFilterCount, filterChipLabel, FILTER_LABELS, searchContext, composeRows, normalFilterOptions,
-  developerFilterOptions} = MenuState;
+  developerFilterOptions, isAdvancedRow, subtabHasAdvanced, hiddenBySectionView} = MenuState;
 let filterState = createFilters(), filterPanelOpen = false;
 const openedGroups = new Set();
-let children = new Map();
+let children = new Map(), sectionView = "main", sectionTabsActive = false;
 // Links are navigation shortcuts only. They select no record and assign no value.
 const shortcuts = {
   S028:"O051", S080:"O074", S088:"S089", S123:"S128", S142:"O007", "S160-more":"S162",
@@ -291,8 +293,9 @@ function jump(page, id) {
   page = mainPages().find(p => p.tab === page.tab && p.rid === page.rid && (!id || p.ids.includes(id))) ||
     (id && mainPages().find(p => p.tab === page.tab && p.ids.includes(id))) || page;
   if (id && page.ids.includes(id)) variants.set(variantKey(page),id);
-  if (page.parent) openedGroups.add(groupKey(page));
-  go(page.tab,page.subtab);
+  if (isAdvancedRow(page)) sectionView = "advanced";
+  else if (page.parent) openedGroups.add(groupKey(page));
+  go(page.tab,page.subtab, {keepSectionView: isAdvancedRow(page)});
   const target = Array.from($("list").children).find(n => n.dataset.rid === page.rid &&
     (!id || n.dataset.id === id));
   target?.focus();
@@ -308,9 +311,10 @@ const stamp = c => [shortStore(c.file), c.key, c.kind].join(" · ");
 function pageName(id) {
   return paths.get(id)?.find(p => !blocked(p))?.label || controls[id].name;
 }
-function go(next, nextSub = "") {
+function go(next, nextSub = "", {keepSectionView = false} = {}) {
   tab = next;
   sub = nextSub;
+  if (!keepSectionView) sectionView = "main";
   $("search").value = "";
   render();
 }
@@ -393,7 +397,8 @@ function control(page, id) {
     node.classList.add("trialField");
     name.append(el("div","meta guide",[c.trial.basis,rangeText(c.trial)].filter(Boolean).join(" · ")));
   }
-  if (!page.parent && (page.variants || page.keybindSlots || destination) && children.has(groupKey(page))) {
+  if (!sectionTabsActive && !page.parent && (page.variants || page.keybindSlots || destination) &&
+      children.has(groupKey(page))) {
     const group=groupKey(page), hidden=!openedGroups.has(group);
     const toggle=button(hidden ? "Show related settings" : "Hide related settings",event=>{
       event.stopPropagation();
@@ -435,8 +440,10 @@ function control(page, id) {
     node.append(input);
   }
   if (!page.variants && destination) {
-    node.append(button("Open →", event => {event.stopPropagation(); jump(destination);}));
-  } else if (!page.variants && !page.keybindSlots && !page.parent && children.has(groupKey(page))) {
+    const open = button(sectionTabsActive && shortcuts[page.rid] ? "Advanced →" : "Open →",
+      event => {event.stopPropagation(); jump(destination);});
+    node.append(open);
+  } else if (!sectionTabsActive && !page.variants && !page.keybindSlots && !page.parent && children.has(groupKey(page))) {
     const group = groupKey(page), hidden = !openedGroups.has(group);
     const toggle = button((hidden ? "Show " : "Hide ") + children.get(group), event => {
       event.stopPropagation();
@@ -651,11 +658,26 @@ function render(keep = false) {
   const flatQuick=tab==="Quick Settings";
   const subs = flatQuick ? [""] : [...new Set(pages.map(p => p.subtab))];
   if (!subs.includes(sub)) sub = subs[0];
-  $("title").textContent = query ? "Search results" : filterActive ? "Filtered settings" : tab;
+  const showCount = query || filterActive;
+  const browse = !query && !filterActive;
+  const tabPages = visible.filter(p => p.tab === tab);
+  sectionTabsActive = browse && !developer && !flatQuick && subtabHasAdvanced(tabPages, tab, sub);
+  $("title").textContent = query ? "Search results" : filterActive ? "Filtered settings" :
+    sectionView === "advanced" && sectionTabsActive ? (sub || tab) + " · Advanced" : tab;
   $("subs").replaceChildren();
-  $("subs").hidden=!!query || filterActive > 0 || subs.length<2;
-  if (!query && subs.length > 1) for (const t of subs) {
-    $("subs").append(button(t || "General", () => {sub=t; render();}, t === sub ? "active" : ""));
+  $("subs").hidden=!!showCount || subs.length<2;
+  if (!showCount && subs.length > 1) for (const t of subs) {
+    const pick = button(t || "General", () => {sub=t; sectionView="main"; render();}, t === sub ? "active" : "");
+    if (t === sub) pick.setAttribute("aria-current", "page");
+    $("subs").append(pick);
+  }
+  const sectionTabs = $("sectionTabs");
+  sectionTabs.replaceChildren();
+  sectionTabs.hidden = !sectionTabsActive || !!showCount;
+  if (sectionTabsActive && !showCount) for (const [mode, label] of [["main", sub || tab || "Settings"], ["advanced", "Advanced"]]) {
+    const pick = button(label, () => {sectionView = mode; render(true);}, sectionView === mode ? "active" : "");
+    pick.setAttribute("aria-current", sectionView === mode ? "true" : "false");
+    sectionTabs.append(pick);
   }
   list.replaceChildren();
   if (!query && tab==="Keyboard & Mouse" && sub==="Keybinds" && !developer)
@@ -665,7 +687,6 @@ function render(keep = false) {
   if (unresolvedFavorites) list.append(el("p","muted footnote",
     unresolvedFavorites + " saved favorite" + (unresolvedFavorites===1 ? "" : "s") +
     " could not be linked to a verified record."));
-  const browse = !query && !filterActive;
   const ctx = searchContext({developer, expanded, experimentalEnabled: enabled, favorites: data.favorites, changes});
   const composed = composeRows({query, filters: filterState, sourcePages: pages, searchPages: visible,
     raw: developer ? raw : [], controls, ctx, pickId: picked});
@@ -675,7 +696,10 @@ function render(keep = false) {
   const showAllGroups = !!query || filterActive > 0;
   for (const {page, id} of composed) {
     if (browse && !flatQuick && page.subtab !== sub) continue;
-    if (MenuState.hiddenByGroup(page, children, openedGroups, showAllGroups)) continue;
+    const hidden = developer || !sectionTabsActive ?
+      MenuState.hiddenByGroup(page, children, openedGroups, showAllGroups) :
+      hiddenBySectionView(page, sectionView, children, openedGroups, showAllGroups);
+    if (hidden) continue;
     shown++;
     const heading = query || filterActive ? path(page) : page.section;
     if (group !== heading) {
@@ -693,7 +717,6 @@ function render(keep = false) {
     if (keep && prev?.id === id && prev.page.rid === page.rid && prev.page.tab === page.tab &&
         prev.page.subtab === page.subtab) preferred = row.focus;
   }
-  const showCount = query || filterActive;
   $("resultCount").hidden = !showCount;
   if (showCount) $("resultCount").textContent = shown + " shown";
   if (filterPanelOpen) renderFilterPanel();
@@ -1058,6 +1081,7 @@ function load(next) {
   paths.clear();
   children.clear();
   openedGroups.clear();
+  sectionView = "main";
   selected = selectedNode = null;
   children=MenuState.groupCounts(data.pages);
   for (const p of data.pages) for (const id of p.ids) {
