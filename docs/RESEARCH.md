@@ -38,29 +38,32 @@ The menu tokens use a separate [64-bit slot layout](MENU-FORMAT.md). The catalog
 
 ## Collection protocol for pending mappings
 
-Offline scans of the public dictionary and historical COD25 layouts found no new confirmed names for the 51 unresolved IDs. Pending menu rows also stay pending until a later capture records one isolated change. Do not treat a matching token, nearby record or menu caption as proof.
+Offline scans of the public dictionary and historical COD25 layouts found no new confirmed names for the 51 unresolved IDs. Thirty-two of those IDs still share suffix, type and descriptors with the archived COD25 layouts. Shared signatures do not establish names. The archived COD25 and COD26 snapshots also store the same Ping Wheel Delay pair `250`/`default`, the same custom-button bytes, and the same gyro, keybind-preset, DMZ-subtitles and voice-mute values. Those matching snapshots are starting values, not isolated menu mappings. Fifty-seven named preset tokens occur in both titles; 27 of them store different code bytes. A matching token still does not prove a code's meaning.
+
+Pending menu rows stay pending until a later capture records one isolated change. Do not treat a matching token, nearby record, screenshot caption or menu caption as proof. The editor captions only proven delay values. Archived Ping Wheel Delay `250`/`default` and controller Double Tap Delay `350` stay plain until a later isolated capture records those choices.
 
 Use copied folders only. Leave the live players folder, the December 26 archive and any private checkout unchanged. Keep `hold_melee` protected. Keep S076 and S178 read-only.
 
-1. Copy the players folder. Record the game build, input device and starting values for every linked signature.
-2. Change one in-game control to one unproven choice. Leave every other setting alone.
+1. Copy the players folder. Record the game build, input device and starting values for every linked signature, including integer and string siblings, handheld copies and native companion records.
+2. Change one in-game control to one unproven choice. Leave every other setting alone. Collect keyboard and controller rows separately.
 3. Exit the game, copy the folder again, and decode both copies. Record the exact store, section, key, kind, descriptors and stored token or number.
 4. Reverse the same control to the starting choice, exit, copy and decode again. The reversed copy must restore the original bytes for those signatures.
 5. Repeat for each remaining choice. A paired write, a second changed record, or a value the game rewrites on exit stays pending.
-6. Add a writer only after the isolated change, the reversal and the domain are all recorded. Partial lists stay shorter than the menu labels.
+6. Add a writer only after the isolated change, the reversal and the domain are all recorded. Partial lists stay shorter than the menu labels. A recovered field name is not proof of safe editability.
 
 Collect these gaps with that protocol:
 
 | Gap | Current evidence | What remains unproven |
 |---|---|---|
-| Ping Wheel Delay S093 / S196 | Short=`100`/`short`, Longest=`1000`/`longest` on the integer and string pair | Other delay choices and whether both records always move together |
-| Custom Button Layout | `GpadCustomButtonsConfigEnabled`, `GpadCustomButtonsConfigBase` and opaque `GpadCustomButtonsConfig` stay read-only | Enable token, base preset and the opaque layout bytes |
-| Gyro Behavior Weapon S141 | Weapon `C84F0EB4@0` `always_on` with camera `37E2A820@1` `ads_or_offhand` | Isolated weapon-versus-camera mapping |
-| Keybinds Preset S031 | `C207E27F@1` is a keybind role and stays read-only | Stored preset codes and their menu labels |
-| Menu Text Size S310 | `ECAD2BCF@0` `1`=Default, `1.4`=Largest | Intermediate Larger value |
-| Subtitles DMZ | `F1E25BF9@0` `SubtitlesDMZ` stays read-only and unlinked | Menu placement and Boolean mapping |
-| Voice Mute Strategy S276 | `5540EDDC` stayed `squad`; `VoiceMuteStrategy` wrote `mute_all_but_party` | Menu link; October shape lists VoiceMuteStrategy as hidden |
-| Static Reflection / Water companions S244 / S249 | Water Caustics Low Quality with wetness false; four native Import slots exist | High Quality, All, and parent quality mappings. Share still omits the native companions |
+| Ping Wheel Delay S093 / S196 | Keyboard Short=`100`/`short`. Controller Longest=`1000`/`longest`. Both archived pairs are `250`/`default`. | Other delay choices, whether the integer and string always move together, and the caption for `250`/`default` on each device |
+| Double Tap Danger Ping Delay S092 / S197 | Controller Short=`200`. Archived controller value `350` and keyboard value `1000` stay uncaptioned. | Remaining delay choices on each device |
+| Custom Button Layout | `GpadCustomButtonsConfigEnabled`=`true`, `GpadCustomButtonsConfigBase`=`buttons_default` and opaque `GpadCustomButtonsConfig` stay read-only. The archived 16-byte payload matches COD25. | Enable token, base preset and the opaque layout bytes after an isolated custom-layout change |
+| Gyro Behavior Weapon S141 | S141 links camera `37E2A820@1`. Weapon `C84F0EB4@0` `always_on` was recorded with camera `ads_or_offhand`. | Isolated weapon-versus-camera mapping |
+| Keybinds Preset S031 | `C207E27F@1`=`0` displays Default and stays a read-only keybind role | Other stored preset codes, their menu labels, and whether a preset write also rewrites the keybind file |
+| Menu Text Size S310 | `ECAD2BCF@0` `1`=Default, `1.4`=Largest. Handheld `25FB84E2@0` stores `1.4` in the same snapshot. | Intermediate Larger value, and whether the handheld copy follows the desktop row |
+| Subtitles DMZ | `F1E25BF9@0` `SubtitlesDMZ`=`false` stays read-only. Hidden extras can list the name. COD26 presets include `subtitles_dmz`. Co-Op already uses `SubtitlesOB`. | Whether MW4 shows a DMZ row, and the Boolean mapping if it does |
+| Game Chat Voice S276 / Voice Mute Strategy | S276 is Game Chat Voice. Candidate `5540EDDC` stayed `squad`. Hidden `VoiceMuteStrategy` wrote `mute_all_but_party`. | Isolated Game Chat Voice tokens, and a menu link for VoiceMuteStrategy. October shape lists VoiceMuteStrategy as hidden |
+| Static Reflection / Water companions S244 / S249 | Archived Static Reflection is relighting `4` with half-resolution false. Archived Water is caustics Off with wetness false. Water Caustics Low Quality was recorded with wetness false. Four native Import slots exist. | Parent quality mappings, High Quality, All, and whether Wave Wetness follows the wetness flag. Share still omits the native companions |
 
 ## Historical notes
 

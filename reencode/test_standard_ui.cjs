@@ -52,6 +52,20 @@ labels("S347","string",{"Text chat completly enabled":"Enabled"});
 labels("S327","i32",{0:"Fade after 10 seconds", 1:"Never Disappear"});
 // Pending rows keep plain values. No label order is assumed.
 labels("S252","f32",{"1":"1"});
+labels("S093","i32",{"100":"Short","250":"250","500":"500"});
+labels("S196","i32",{"1000":"Longest","250":"250","100":"100"});
+labels("S197","i32",{"200":"Short","350":"350","1000":"1000"});
+labels("S092","i32",{"1000":"1000","350":"350"});
+assert.equal(field("S093","string","short"),"Short");
+assert.equal(field("S196","string","longest"),"Longest");
+assert.equal(field("S093","string","default"),"Default");
+assert.equal(field("S196","string","default"),"Default");
+assert.equal(field("S196","string","short"),"Short");
+assert.notEqual(field("S093","i32","250"),"Moderate");
+assert.notEqual(field("S196","i32","250"),"Moderate");
+assert.notEqual(field("S197","i32","350"),"Moderate");
+assert.notEqual(field("S093","string","default"),"Moderate");
+labels("S310","f32",{"1":"Default","1.4":"Largest","1.2":"1.2"});
 console.log("Passed MW4 choice labels and proven token subsets");
 
 assert.deepEqual(Object.keys(Display.choices({rid:"S266"})),["0","2","4","6","8","16"]);

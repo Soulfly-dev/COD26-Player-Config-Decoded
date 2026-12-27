@@ -1,3 +1,7 @@
+# December 26, 2026 · Pending delay captions
+
+The editor now captions only proven delay values on pending rows. Keyboard Ping Wheel Delay shows Short for `100` and `short`. Controller Ping Wheel Delay shows Longest for `1000` and `longest`. Controller Double Tap Delay shows Short for `200`. Archived `250`, `default` and `350` stay plain. Coverage is unchanged: 901 of 953 named records, 533 direct, 119 copy-only and 539 read-only assignments. Dedicated melee stays read-only, and `hold_melee` stays protected.
+
 # December 26, 2026 · Menu mappings, keybind files and restore backup
 
 [Current coverage](../data/README.md) · [Editor guide](../reencode/README.md) · [Previous public tree](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/tree/4b728fd6347106d761b5225e0ad721af1e06c043)

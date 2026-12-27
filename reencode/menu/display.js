@@ -139,14 +139,13 @@ const Display = (() => {
       if (p.rid === "S238") return (Number(v)/1024).toFixed(1) + " GB";
       if (["S292","S308"].includes(p.rid)) return ({"0":"Default","1":"Larger"})[v] || number(v);
       if (p.rid === "S310") return ({"1.0":"Default","1.4":"Largest"})[Number(v).toFixed(1)] || number(v);
-      if (p.rid === "S197") return ({"200":"Short","350":"Moderate"})[v] || number(v);
-      if (p.rid === "S093") return ({"100":"Short","250":"Moderate"})[v] || number(v);
-      if (p.rid === "S196") return ({"250":"Moderate","1000":"Longest"})[v] || number(v);
+      if (p.rid === "S197" && v === "200") return "Short";
+      if (p.rid === "S093" && v === "100") return "Short";
+      if (p.rid === "S196" && v === "1000") return "Longest";
       return number(Number(v)*scale(p,c));
     }
-    if (["S093","S196"].includes(p.rid) && v === "short") return "Short";
+    if (p.rid === "S093" && v === "short") return "Short";
     if (p.rid === "S196" && v === "longest") return "Longest";
-    if (["S093","S196"].includes(p.rid) && v === "default") return "Moderate";
     if (p.rid === "S210" && v === "full") return "Native";
     if (["S033","S143","S037","S147","S163","S191"].includes(p.rid) && v === "none") return "Off";
     if (["S048","S157"].includes(p.rid)) return ({auto:"On",manual:"Off"})[v] || readable(v);
