@@ -404,7 +404,7 @@ const MenuState = (() => {
     const gyro = [...Array.from({length:8},(_,i)=>at("O"+String(7+i).padStart(3,"0"))),
       named.get("AdsGyroSensitivityMultiplier"),
       ...Array.from({length:15},(_,i)=>at("O"+String(15+i).padStart(3,"0"))),
-      named.get("GyroTurretVehicleEnabled")].filter(Boolean);
+      named.get("GyroTurretVehicleEnabled")].filter(Boolean).map(p=>({...p,advanced:true})); // the page S142 opens
     const aims = [at("S174"), ...Array.from({length:8},(_,i)=>at("S"+(114+i))),
       at("S124"),at("S122"),at("S125"),at("S126"),at("S127"),at("S123"),
       ...Array.from({length:13},(_,i)=>at("S"+(128+i))),
@@ -582,10 +582,12 @@ const MenuState = (() => {
     const known=["S029","S030","S031","S032"];
     const slug=label=>label.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
     const rows=keybindGroups.flatMap(([code,section,labels,advanced])=>{
+      // A group that ends in its own Advanced Keybinds row is an ordinary one. The rest sit behind such a row.
+      const ordinary=/ Advanced Keybinds$/.test(advanced || "");
       const actions=labels.map(label=>({
         ...placeholder("KB-"+code+"-"+slug(label),tab,subtab,section,label,"keybind",
           "The saved primary and secondary bindings are not decoded. Change this action in the game."),
-        keybindSlots:true,
+        keybindSlots:true,advanced:!ordinary,
         parent:code==="overlay" && label.startsWith("Text Chat") && label!=="Text Chat (Last Used Chat Channel)" ?
           "Text Chat (Last Used Chat Channel)" : ""
       }));
@@ -617,10 +619,10 @@ const MenuState = (() => {
     const movementRows=[
       ...["S045","S046","S047","S048","S049","S050","S051"].map(r=>row(r)),
       missing("S051-more","Movement",movement,"Movement Advanced Settings","header"),
-      ...["S053","S055","S056","S057"].map(r=>row(r,{section:moveMore})),
+      ...["S053","S055","S056","S057"].map(r=>row(r,{section:moveMore,advanced:true})),
       row("O073",{section:moveMore,parent:"Slide/Dive Behavior"}),
-      ...["S058","S059","S061"].map(r=>row(r,{section:moveMore})),
-      row("O071",{section:moveMore,label:"Combat Roll Behavior"}),
+      ...["S058","S059","S061"].map(r=>row(r,{section:moveMore,advanced:true})),
+      row("O071",{section:moveMore,advanced:true,label:"Combat Roll Behavior"}),
       ...["S062","S063","S065"].map(r=>row(r)),
       ...Array.from({length:12},(_,i)=>row("S"+String(i+33).padStart(3,"0"))),
       missing("S066-vehicle","Movement","Vehicle Behaviors","Vehicle Behaviors","header"),
@@ -695,7 +697,7 @@ const MenuState = (() => {
       row("S223",{section:global,label:"Ray Tracing"}),
       row("S224",{section:global,parent:"Ray Tracing",label:"Ray Tracing Denoiser"}),
       missing("S224-more","Quality",global,"Advanced Quality Settings","header"),
-      ...["S217","S218","S219"].map(r=>row(r,{section:advanced})),
+      ...["S217","S218","S219"].map(r=>row(r,{section:advanced,advanced:true})),
       row("S225",{section:details}),
       ...["S227","S228","S230","S231","S232","S233","S234"].map(r=>row(r)),
       missing("S234-surface","Quality",details,"Surface Quality","pending","ShadingQuality is a possible lead, but its menu association is not isolated."),
@@ -754,7 +756,7 @@ const MenuState = (() => {
       const a="Audio", v="Voice Chat", volumes="Volumes", device="Audio Device",
         global="Global", fun="Functionality", mic="Microphone";
       return [
-        ...["S268","S269","S270","S271","S272"].map(id=>r(id,a,volumes)),
+        ...["S268","S269","S270","S271","S272","S273"].map(id=>r(id,a,volumes)),
         r("S265",a,device),r("S266",a,device),
         n("ImmerseSpatialAudio",a,device,"","The native Immerse enable flag is shown under the matching historical Enhanced Headphone Mode label."),
         m("S266-config",a,device,"Enhanced Headphone Mode Configuration","action","Open the configuration in the game."),
@@ -801,7 +803,7 @@ const MenuState = (() => {
         r("O092",g,tele,{label:"Input Latency",parent:"Telemetry"}),
         ...["S339","S341","S342"].map(id=>r(id,g,tele)),
         m("S303-visual",read,read,"Visual Support Preset","preset","Apply this multi-setting preset in the game."),
-        r("S303",read,read),...["S304","S305","S306"].map(id=>r(id,read,read)),
+        r("S303",read,read),...["S304","S305","S306","S307"].map(id=>r(id,read,read)),
         n("SubtitlesDMZ",read,read,"Subtitles"),r("S308",read,read),
         m("S308-english",read,read,"English Voice-Over"),
         ...["S310","S311","S312","S313"].map(id=>r(id,read,read)),
@@ -820,7 +822,8 @@ const MenuState = (() => {
         minimap,r("O131",hud,widget,{label:"Minimap (Zombies)"}),r("O132",hud,widget,{label:"Minimap (Co-op)"}),
         m("S328-motion",hud,motion,"Motion Sickness Reduction Preset","preset","Apply the preset in the game."),
         m("S328-line",hud,motion,"Horizontal Line Preset","preset","Apply the preset in the game."),
-        m("S328-advancedmotion",hud,motion,"Advanced Motion Sickness Control","header"),
+        {...m("S328-advancedmotion",hud,motion,"Advanced Motion Sickness Control","header"),advanced:true},
+        ...Array.from({length:13},(_,i)=>r("O"+(200+i),hud,motion,{parent:"Advanced Motion Sickness Control"})),
         m("S328-achieve",hud,splash,"Achievement Messaging"),
         m("S328-callout",hud,splash,callout,"header","Individual callouts have historical record links. The combined preset mapping is unverified."),
         ...Array.from({length:8},(_,i)=>r("O"+(215+i),hud,splash,{parent:callout})),
@@ -940,8 +943,8 @@ const MenuState = (() => {
   function advancedEntryPage(tab, sub) {
     const key = tab + "|" + sub;
     return {rid: "ADV-" + key.replace(/\W+/g, "-"), tab, subtab: sub, section: "", parent: "",
-      label: ADVANCED_ENTRY_LABELS[key] || (sub + " Advanced Settings"), ids: [], variants: 0,
-      evidence: "none", role: "advancedEntry"};
+      label: ADVANCED_ENTRY_LABELS[key] || ((sub || tab) + " Advanced Settings"), ids: [], variants: 0,
+      evidence: "none", role: "advancedEntry", note: "Opens the advanced settings for " + (sub || tab) + "."};
   }
   function withAdvancedEntries(pages) {
     const out = [...pages], seen = new Set();
@@ -953,26 +956,38 @@ const MenuState = (() => {
     }
     return out;
   }
+  // Rows that open an advanced page in the game. Here the Advanced bar does that, so they are not listed.
+  const ADVANCED_LINKS = new Set(("S028 S051-more S066-vehicle S080 S088 S123 S142 S160-more S184 S194 S224-more " +
+    "KB-movement-more KB-combat-more KB-vehicle-more KB-overlay-more KB-ping-more KB-menu-more").split(" "));
+  // Placement follows the menu hierarchy, never the wording of a label: settings nested under another
+  // setting, sections of an advanced page, and rows the captured layout puts behind an advanced row.
   function isAdvancedRow(page) {
     if (page.role === "advancedEntry") return false;
-    if (page.parent || page.keybindSlots) return true;
-    if (page.role === "header") return true;
-    const section = page.section || "";
-    if (section.includes("/ More") || section.includes("/ Advanced") || section.includes("• Advanced")) return true;
-    if (/\bAdvanced\b/.test(section) && section !== page.subtab) return true;
-    if (/\bAdvanced Settings\b/i.test(page.label || "")) return true;
-    return false;
+    return !!(page.parent || page.advanced) || /(\/ (More|Advanced)|• Advanced)$/.test(page.section || "");
   }
   function subtabHasAdvanced(pages, tab, sub) {
     return pages.some(p => p.tab === tab && p.subtab === sub && isAdvancedRow(p));
   }
-  function hiddenBySectionView(page, view, counts, opened, showAll = false) {
+  // The rows that children actually follow. Another row with the same label is not their parent.
+  function groupHeads(pages) {
+    const roots = new Map(), heads = new Set();
+    for (const p of pages) {
+      const key = group(p);
+      if (!p.parent) roots.set(key, p);
+      else if (roots.has(key)) heads.add(roots.get(key));
+    }
+    return heads;
+  }
+  // On Advanced, a parent that is set on the normal page, or holds no value, only names its group.
+  function isGroupHeading(page, view, heads) {
+    return view === "advanced" && heads.has(page) && (page.role === "header" || !isAdvancedRow(page));
+  }
+  // Each setting is on the normal page or on Advanced, never both.
+  function hiddenBySectionView(page, view, heads) {
     if (page.role === "advancedEntry") return view === "advanced";
-    if (showAll) return hiddenByGroup(page, counts, opened, true);
-    // A parent row stays above its children in Advanced, even when it is also a normal row.
-    if (view === "advanced") return !isAdvancedRow(page) && !counts.has(group(page));
-    if (isAdvancedRow(page)) return true;
-    return hiddenByGroup(page, counts, opened, false);
+    if (ADVANCED_LINKS.has(page.rid)) return true;
+    if (view === "advanced") return !isAdvancedRow(page) && !heads.has(page);
+    return isAdvancedRow(page) || (page.role === "header" && heads.has(page));
   }
   function sectionChrome({query, filterActive, tab, sub, view, sectionTabsActive}) {
     const browse = !query && !filterActive;
@@ -1206,7 +1221,7 @@ const MenuState = (() => {
     dropTechnicalFilters, clearFilters,
     activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
     categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
-    keybindNote, group, isChildOf, groupCounts, hiddenByGroup, isAdvancedRow, subtabHasAdvanced, hiddenBySectionView,
+    keybindNote, group, isChildOf, groupCounts, hiddenByGroup, isAdvancedRow, subtabHasAdvanced, groupHeads, isGroupHeading, hiddenBySectionView,
     sectionChrome, subsRowHidden, withAdvancedEntries, pinKey, isPinned, pinnedPages, percent,
     panel, accountName, account, switchPrompt, importNotes,
     localNote, flow, next, busy, crc32, zip};

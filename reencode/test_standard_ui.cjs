@@ -414,37 +414,39 @@ console.log("Passed flat deduplicated Quick Settings and closed-by-default reach
   const page=(rid,label,extra={})=>({rid,tab:"Controller",subtab:"Aiming",section:"Aiming",label,parent:"",
     ids:[],variants:0,evidence:"none",role:"",...extra});
   const root=page("root","Sensitivity"), child=page("child","Multiplier",{parent:"Sensitivity"}),
-    advHeader=page("more","Aiming Advanced Settings"), advRow=page("adv","ADS Timing",{section:"Aiming / More"}),
+    advHeader=page("S123","Aiming Advanced Settings",{role:"header"}), advRow=page("adv","ADS Timing",{section:"Aiming / More"}),
     keybind=page("kb","Move Forward",{tab:"Keyboard & Mouse",subtab:"Keybinds",section:"Movement",keybindSlots:true,
-      role:"keybind"});
+      advanced:true,role:"keybind"});
   const pages=[root,child,advHeader,advRow,keybind];
   assert.ok(S.isAdvancedRow(child));
-  assert.ok(S.isAdvancedRow(advHeader));
+  assert.ok(!S.isAdvancedRow(advHeader));
   assert.ok(S.isAdvancedRow(advRow));
   assert.ok(S.isAdvancedRow(keybind));
   assert.ok(!S.isAdvancedRow(root));
   assert.ok(S.subtabHasAdvanced(pages,"Controller","Aiming"));
   assert.ok(S.subtabHasAdvanced(pages,"Keyboard & Mouse","Keybinds"));
   assert.ok(!S.subtabHasAdvanced(pages,"Controller","Movement"));
-  const groups=S.groupCounts([root,child]);
-  const opened=new Set();
-  assert.equal(S.hiddenBySectionView(root,"main",groups,opened),false);
-  assert.equal(S.hiddenBySectionView(child,"main",groups,opened),true);
-  assert.equal(S.hiddenBySectionView(child,"advanced",groups,opened),false);
-  // The parent row itself names the group in Advanced; unrelated normal rows stay out.
-  assert.equal(S.hiddenBySectionView(root,"advanced",groups,opened),false);
-  assert.equal(S.hiddenBySectionView(page("plain","Vibration"),"advanced",groups,opened),true);
+  const heads=S.groupHeads([root,child]);
+  assert.equal(S.hiddenBySectionView(root,"main",heads),false);
+  assert.equal(S.hiddenBySectionView(child,"main",heads),true);
+  assert.equal(S.hiddenBySectionView(child,"advanced",heads),false);
+  // A normal parent only names the group in Advanced; unrelated normal rows stay out.
+  assert.equal(S.hiddenBySectionView(root,"advanced",heads),false);
+  assert.equal(S.isGroupHeading(root,"advanced",heads),true);
+  assert.equal(S.isGroupHeading(root,"main",heads),false);
+  assert.equal(S.hiddenBySectionView(page("plain","Vibration"),"advanced",heads),true);
   assert.equal(S.isChildOf(child,root),true);
   assert.equal(S.isChildOf(child,advRow),false);
   assert.equal(S.isChildOf(child,null),false);
   assert.equal(S.isChildOf(root,root),false);
-  assert.equal(S.hiddenBySectionView(child, "main", groups, opened, true),false);
-  assert.equal(S.hiddenBySectionView(advRow,"main",groups,opened),true);
-  assert.equal(S.hiddenBySectionView(advHeader,"advanced",groups,opened),false);
+  assert.equal(S.hiddenBySectionView(advRow,"main",heads),true);
+  // The Advanced bar replaces the game's own link row on both views.
+  assert.equal(S.hiddenBySectionView(advHeader,"main",heads),true);
+  assert.equal(S.hiddenBySectionView(advHeader,"advanced",heads),true);
   const entry=page("entry","Advanced Input Settings",{tab:"Keyboard & Mouse",subtab:"Mouse",role:"advancedEntry"});
   assert.ok(!S.isAdvancedRow(entry));
-  assert.equal(S.hiddenBySectionView(entry,"main",groups,opened),false);
-  assert.equal(S.hiddenBySectionView(entry,"advanced",groups,opened),true);
+  assert.equal(S.hiddenBySectionView(entry,"main",heads),false);
+  assert.equal(S.hiddenBySectionView(entry,"advanced",heads),true);
 }
 console.log("Passed standard and advanced section view filtering");
 

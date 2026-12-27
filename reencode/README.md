@@ -145,7 +145,17 @@ Preset and System Key Behavior rows retain their canonical selectors.
 The current Mouse layout also exposes the native Use System Mouse Cursor and
 Constrain Mouse to Game Window controls via exact system-record signatures.
 
-Expandable settings groups start closed. The user can expand them individually;
-search and access filters can still find child settings, and a direct navigation
-shortcut to a child automatically reveals its group. Historical child rows
-without a reachable parent remain visible.
+Each setting is either on its normal page or on that page's Advanced view, never
+both. Advanced holds the settings nested under another setting, the sections of
+an advanced page, and the rows the captured layout places behind an advanced
+row. Wording such as "Advanced" in a label does not decide it. When the parent
+is on the normal page, Advanced shows its name as a plain heading above the
+indented children. One bar opens the view, so the game's own "Advanced
+Settings" link rows appear only in search and Developer details.
+
+Green marks the selected row. A thin neutral line marks a row indented under
+its parent. No other row has an accent.
+
+Groups on pages without an Advanced view start closed. Search and filters still
+find child settings, and a navigation shortcut to a child opens its page or
+group. Historical child rows without a reachable parent remain visible.

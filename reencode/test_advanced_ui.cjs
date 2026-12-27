@@ -1,0 +1,220 @@
+"use strict";
+// Optional. Run with node test_advanced_ui.cjs from reencode. Needs Python for the synthetic model.
+// Renders every page and its Advanced page with the real scripts and a small DOM stand-in.
+const assert = require("node:assert/strict");
+const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+const read = name => fs.readFileSync(path.join(__dirname, "menu", name), "utf8");
+const python = require("node:child_process").spawnSync("python", ["-B", "-c",
+  "import json,sys;sys.path[:0]=['.','../decoder'];import menu_editor;from test_transfer import synthetic;" +
+  "print(json.dumps(menu_editor.model(synthetic())))"], {cwd: __dirname, maxBuffer: 1 << 28, encoding: "utf8"});
+if (python.error) {
+  console.log("Skipped Advanced page checks: Python not found");
+  process.exit(0);
+}
+assert.equal(python.status, 0, python.stderr);
+
+class Node {
+  constructor(tag) {
+    Object.assign(this, {tag, dataset: {}, style: {}, attrs: {}, children: [], parentNode: null, className: "",
+      textContent: "", value: "", scrollTop: 0, offsetTop: 0});
+    const names = () => this.className.split(" ").filter(Boolean);
+    const has = name => names().includes(name);
+    this.classList = {contains: has, add: name => { if (!has(name)) this.className = [...names(), name].join(" "); },
+      remove: name => { this.className = names().filter(n => n !== name).join(" "); },
+      toggle: (name, on = !has(name)) => on ? this.classList.add(name) : this.classList.remove(name)};
+  }
+  append(...nodes) { for (const n of nodes) { if (n instanceof Node) n.parentNode = this; this.children.push(n); } }
+  prepend(...nodes) { for (const n of nodes) if (n instanceof Node) n.parentNode = this; this.children.unshift(...nodes); }
+  replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+  setAttribute(name, value) { this.attrs[name] = value; }
+  removeAttribute(name) { delete this.attrs[name]; }
+  addEventListener() {}
+  add(option) { this.append(option); }
+  scrollIntoView() {}
+  contains(node) { return this.all().includes(node); }
+  all() { return this.children.filter(n => n instanceof Node).flatMap(n => [n, ...n.all()]); }
+  matches(selector) {
+    return selector.split(",").some(s => {
+      const attr = /\[data-(\w+)="(.*)"\]/.exec(s), cls = /^\.(\w+)$/.exec(s);
+      return attr ? this.dataset[attr[1]] === attr[2] : cls ? this.classList.contains(cls[1]) : this.tag === s;
+    });
+  }
+  querySelectorAll(selector) { return this.all().filter(n => n.matches(selector)); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  focus() { document.activeElement = this; }
+  get text() { return this.textContent + this.children.map(n => n.text ?? n.textContent ?? "").join(""); }
+}
+const ids = new Map([...read("index.html").matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], new Node("div")]));
+for (const n of ids.values()) new Node("div").append(n);
+const document = Object.assign(new Node("document"), {body: new Node("body"), activeElement: null,
+  createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag),
+  createTextNode: text => ({textContent: text}), getElementById: id => ids.get(id) || null});
+const context = vm.createContext({document, window: new Node("window"), console, setTimeout: () => 0, clearTimeout() {},
+  fetch: () => new Promise(() => {}), location: {href: "http://127.0.0.1/"},
+  Option: function (text, value) { return Object.assign(new Node("option"), {textContent: text, value}); }});
+// The startup screen needs markup that is not parsed here, so only its first paint is left out.
+vm.runInContext(["state.js", "display.js", "portable.js", "menu.js"].map(read).join("\n;\n")
+  .replace("\n  paint({});\n", "\n"), context);
+const run = code => vm.runInContext(code, context);
+context.model = JSON.parse(python.stdout);
+run("load(model)");
+const $ = id => ids.get(id), list = $("list");
+const rows = () => list.querySelectorAll(".row"), heads = () => list.querySelectorAll(".groupHead");
+const show = (tab, sub, view) => {
+  Object.assign(context, {nextTab: tab, nextSub: sub, nextView: view});
+  run("go(nextTab, nextSub); sectionView = nextView; render()");
+};
+const press = (node, key, extra = {}) => {
+  const event = {key, target: node, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...extra};
+  node.onkeydown(event);
+  return event.prevented;
+};
+const S = run("MenuState");
+const pagesOf = () => {
+  const seen = new Map();
+  for (const p of run("mainPages()")) if (p.tab !== "Quick Settings") {
+    const key = p.tab + "|" + p.subtab;
+    if (!seen.has(key)) seen.set(key, []);
+    seen.get(key).push(p);
+  }
+  return seen;
+};
+const CONTROLS = new Set(["input", "select", "button"]);
+const checkLines = where => {
+  // The line is drawn by .child alone, and .child needs its own parent above it in the same group.
+  let parent = "";
+  for (const n of list.children) {
+    if (n.classList.contains("group")) { parent = ""; continue; }
+    if (n.classList.contains("groupHead")) { parent = n.textContent; continue; }
+    if (!n.classList.contains("row")) continue;
+    const page = run("mainPages()").find(p => p.rid === n.dataset.rid);
+    if (n.classList.contains("child")) assert.equal(page.parent, parent, where + " " + n.dataset.rid);
+    else {
+      assert.ok(!page.parent || page.parent !== parent, where + " " + n.dataset.rid + " should be indented");
+      if (!page.parent) parent = page.label;
+    }
+    assert.ok(!n.classList.contains("additional"));
+  }
+};
+
+// Every page: a setting is on the normal page or on Advanced, never both, and never on neither.
+for (const [mode, setup] of [["normal", "expanded=false; enabled=false"], ["experimental", "expanded=false; enabled=true"],
+  ["hidden", "expanded=true; enabled=false"]]) {
+  run(setup + "; render()");
+  let bars = 0;
+  for (const [key, pages] of pagesOf()) {
+    const [tab, sub] = key.split("|"), where = mode + " " + key;
+    show(tab, sub, "main");
+    const main = rows().map(n => n.dataset.rid), bar = list.querySelector(".advancedEntry");
+    checkLines(where);
+    assert.equal(heads().length, 0, where);
+    let advanced = [], named = [];
+    if (bar) {
+      bars++;
+      show(tab, sub, "advanced");
+      advanced = rows().map(n => n.dataset.rid);
+      named = heads().map(n => n.dataset.rid);
+      checkLines(where + " Advanced");
+      assert.ok(advanced.length, where + " Advanced is empty");
+      assert.equal(list.querySelectorAll(".linkRow").length, 0, where + " Advanced links to itself");
+      for (const head of heads()) {
+        assert.equal(head.all().length, 0, where + " heading holds a control");
+        assert.equal(head.onclick, undefined);
+        const next = list.children[list.children.indexOf(head) + 1];
+        assert.ok(next.classList.contains("child"), where + " " + head.textContent + " has no child below it");
+      }
+    }
+    assert.deepEqual(main.filter(rid => advanced.includes(rid)), [], where + " shows rows twice");
+    assert.equal(new Set([...main, ...advanced]).size, main.length + advanced.length, where + " repeats a row");
+    for (const p of pages) {
+      if (main.includes(p.rid) || advanced.includes(p.rid)) continue;
+      // Only rows that hold no value may be left out: group headers and links that the bar replaces.
+      assert.equal(p.ids.length, 0, where + " lost " + p.rid);
+      assert.equal(p.role, "header", where + " lost " + p.rid);
+    }
+    for (const rid of named) assert.ok(main.includes(rid) || pages.find(p => p.rid === rid).role === "header", where + " " + rid);
+  }
+  assert.ok(bars > 10);
+}
+run("expanded=false; enabled=false; render()");
+console.log("Passed one place per setting and full reachability on every page");
+
+// The example from the Mouse page, and placement that follows the hierarchy instead of a label.
+{
+  show("Keyboard & Mouse", "Mouse", "advanced");
+  const names = heads().map(n => n.textContent);
+  assert.ok(names.includes("Mouse Sensitivity") && names.includes("ADS Sensitivity Multiplier"));
+  assert.ok(!rows().some(n => ["S016", "S022", "S028"].includes(n.dataset.rid)));
+  const row = extra => ({rid: "x", tab: "T", subtab: "S", section: "", parent: "", label: "Plain", ids: [], role: "", ...extra});
+  assert.equal(S.isAdvancedRow(row({label: "Aiming Advanced Settings"})), false);
+  assert.equal(S.isAdvancedRow(row({section: "HUD • Advanced Colors"})), false);
+  for (const extra of [{section: "Aiming / More"}, {section: "Mouse / Advanced"}, {section: "Overlay • Advanced"},
+    {parent: "Other"}, {advanced: true}]) assert.equal(S.isAdvancedRow(row(extra)), true);
+  // A second row with the parent's label is not the parent.
+  const parent = row({rid: "a"}), child = row({rid: "b", parent: "Plain"}), other = row({rid: "c"});
+  assert.deepEqual([...S.groupHeads([parent, child, other])], [parent]);
+}
+console.log("Passed Advanced group headings and placement rules");
+
+// One accent rule: green for the selected row, a neutral line for an indented child, nothing else.
+{
+  const css = read("menu.css"), rules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(m => [m[1].trim(), m[2]]).filter(([s]) => /\.row\b|\.linkRow|\.groupHead/.test(s));
+  const lines = rules.filter(([, body]) => /border-left-color/.test(body)).map(([s]) => s);
+  assert.deepEqual(lines, [".row.selected", ".row.child:not(.selected)"]);
+  assert.match(rules.find(([s]) => s === ".row.selected")[1], /border-left-color:var\(--green\)/);
+  const spread = hex => { const v = hex.match(/../g).map(h => parseInt(h, 16)); return Math.max(...v) - Math.min(...v); };
+  assert.ok(spread(/border-left-color:#(\w{6})/.exec(rules.find(([s]) => s === ".row.child:not(.selected)")[1])[1]) < 24);
+  assert.ok(spread(/background:#(\w{6})/.exec(rules.find(([s]) => s === ".row:hover")[1])[1]) < 24);
+  assert.doesNotMatch(css, /\.additional/);
+  assert.doesNotMatch(read("menu.js"), /"additional"/);
+}
+// Search and filter results stand without their parent, so none is indented or carries the line.
+for (const setup of ['$("search").value="sensitivity"; render()',
+  '$("search").value=""; filterState={sets:{category:["Keyboard & Mouse|Mouse"]}}; render()']) {
+  run(setup);
+  assert.ok(rows().length > 5);
+  assert.equal(list.querySelectorAll(".child").length, 0);
+}
+run("filterState=emptyFilters(); render()");
+console.log("Passed row accent rules on pages, search and filters");
+
+// The Advanced bar is one control: no inner button, a hidden chevron, and mouse, Enter and Space.
+for (const [key] of pagesOf()) {
+  const [tab, sub] = key.split("|");
+  show(tab, sub, "main");
+  const bar = () => list.querySelector(".advancedEntry");
+  if (!bar()) continue;
+  assert.equal(bar().attrs.role, "button");
+  assert.equal(bar().tabIndex, 0);
+  assert.ok(bar().attrs["aria-label"].trim() === bar().attrs["aria-label"] && bar().attrs["aria-label"]);
+  assert.ok(!bar().all().some(n => CONTROLS.has(n.tag)), key);
+  assert.doesNotMatch(bar().text, /Open/);
+  assert.equal(bar().querySelector(".chevron").attrs["aria-hidden"], "true");
+  for (const open of [n => n.onclick({target: n, stopPropagation() {}}), n => assert.ok(press(n, "Enter")),
+    n => assert.ok(press(n, " "))]) {
+    open(bar());
+    assert.equal(run("sectionView"), "advanced");
+    assert.equal(bar(), null);
+    assert.equal(document.activeElement, $("closeAdvanced"));
+    $("closeAdvanced").onclick();
+    assert.equal(run("sectionView"), "main");
+    assert.equal(document.activeElement, bar());
+  }
+  press(bar(), "Tab");
+  press(bar(), "Enter", {repeat: true});
+  assert.equal(run("sectionView"), "main");
+}
+// A link found by search still opens its page, and headers above their own settings give no stale hint.
+run('$("search").value="mouse advanced settings"; render()');
+{
+  const link = rows().find(n => n.dataset.rid === "S028");
+  assert.ok(link.classList.contains("linkRow"));
+  link.onclick({target: link, stopPropagation() {}});
+  assert.equal(run("tab+'|'+sub+'|'+sectionView"), "Keyboard & Mouse|Mouse|advanced");
+  assert.equal($("search").value, "");
+  run('$("search").value="look inversion"; render()');
+  rows().find(n => n.dataset.rid === "S025-group").onclick();
+  assert.doesNotMatch($("inspect").text, /Open this group/);
+}
+console.log("Passed Advanced bar mouse and keyboard operation");
