@@ -351,8 +351,8 @@ const MenuState = (() => {
     return !!p.standard || observedRegistry.has(p.rid) ||
       (p.evidence==="suggested" && currentMenuNames.has(controls[p.ids[0]]?.name));
   }
-  function visible(pages, extras, developer, expanded, controls = {}) {
-    if (!expanded && developer) return pages;
+  // Developer details never changes this. It adds detail to the same rows in the same places.
+  function visible(pages, extras, expanded, controls = {}) {
     const byAnchor = new Map();
     for (const p of expanded ? extras : extras.filter(p => listedByDefault(p, controls))) {
       if (!byAnchor.has(p.after)) byAnchor.set(p.after,[]);
@@ -979,10 +979,6 @@ const MenuState = (() => {
       counts.set(group(p),(counts.get(group(p)) || 0)+1);
     return counts;
   }
-  function hiddenByGroup(page,counts,opened,showAll=false) {
-    const key=group(page);
-    return !showAll && !!page.parent && counts.has(key) && !opened.has(key);
-  }
   const ADVANCED_ENTRY_LABELS = {
     "Keyboard & Mouse|Mouse": "Advanced Input Settings",
     "Keyboard & Mouse|Movement": "Movement Advanced Settings",
@@ -1038,7 +1034,8 @@ const MenuState = (() => {
   function hiddenBySectionView(page, view, heads) {
     if (page.role === "advancedEntry") return view === "advanced";
     if (ADVANCED_LINKS.has(page.rid)) return true;
-    if (view === "advanced") return !isAdvancedRow(page) && !heads.has(page);
+    // A header with nothing listed under it would only point at another Advanced page.
+    if (view === "advanced") return !heads.has(page) && (!isAdvancedRow(page) || page.role === "header" && !page.ids?.length);
     return isAdvancedRow(page) || (page.role === "header" && heads.has(page));
   }
   function sectionChrome({query, filterActive, tab, sub, view, sectionTabsActive}) {
@@ -1279,7 +1276,7 @@ const MenuState = (() => {
     dropTechnicalFilters, clearFilters, TAGS, TAG_FILTERS, tagsOf, coversHidden,
     activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
     categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
-    keybindNote, group, isChildOf, groupCounts, hiddenByGroup, isAdvancedRow, subtabHasAdvanced, groupHeads,
+    keybindNote, group, isChildOf, groupCounts, isAdvancedRow, subtabHasAdvanced, groupHeads,
     isGroupHeading, hiddenBySectionView, sectionChrome, subsRowHidden, withAdvancedEntries, pinKey, isPinned, star,
     pinnedPages, percent,
     panel, accountName, account, switchPrompt, importNotes,

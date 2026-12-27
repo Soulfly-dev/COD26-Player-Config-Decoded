@@ -612,6 +612,10 @@ def pack(files):
 class Archive(Base):
     def test_named_backup_lists_and_imports(self):
         app = self.ready()
+        # Both saves share one second, so the second name needs its own suffix.
+        clock = mock.patch.object(live, "now", return_value=live.now())
+        clock.start()
+        self.addCleanup(clock.stop)
         saved = app.backup("  Before ranked ")
         folder = Path(saved["archive"])
         self.assertRegex(folder.name, r"^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d - account " + ACCOUNT + " - Before ranked$")

@@ -181,7 +181,7 @@ console.log("Passed current controller navigation and read-only favorites projec
     controls[name]={name,access:"EDIT"};
     extras.push({...base("H"+i,name,"Mouse • Advanced",[name]),extra:true,evidence:"suggested",after:"S028"});
   });
-  const shown=MenuState.present(MenuState.visible(pages,extras,false,false,controls),controls);
+  const shown=MenuState.present(MenuState.visible(pages,extras,false,controls),controls);
   const mouse=shown.filter(p=>p.tab==="Keyboard & Mouse");
   const inversion=mouse.filter(p=>p.parent==="Look Inversion");
   assert.deepEqual(inversion.map(p=>p.rid),["S025","O047","S025-ground","S025-air"]);
@@ -192,7 +192,7 @@ console.log("Passed current controller navigation and read-only favorites projec
   assert.ok(mouse.find(p=>p.rid==="S028-distance"));
   assert.ok(mouse.find(p=>p.rid==="O060").note);
   assert.ok(!mouse.some(p=>p.ids.includes("MouseFlightHorizontalSensibility")));
-  const expanded=MenuState.present(MenuState.visible(pages,extras,false,true,controls),controls);
+  const expanded=MenuState.present(MenuState.visible(pages,extras,true,controls),controls);
   assert.ok(expanded.some(p=>p.ids.includes("MouseFlightHorizontalSensibility")));
   assert.equal(mouse.find(p=>p.rid==="S002-mouse").ids[0],"wheel");
   assert.deepEqual(Display.bounds({rid:"S002-mouse"}),Display.bounds({rid:"S002"}));
@@ -230,7 +230,7 @@ console.log("Passed Mouse navigation and keybind envelope status");
     rows.push(page(rid,"Graphics","Quality","Global Quality"));
   for (const rid of ["S250","S251","S253","S254","S255","S256","S257","S258","S259","S262","S263"])
     rows.push(page(rid,"Graphics","View","Camera"));
-  const shown=MenuState.present(MenuState.visible(rows,extras,false,false,controls),controls);
+  const shown=MenuState.present(MenuState.visible(rows,extras,false,controls),controls);
   const one=rid=>shown.find(p=>p.rid===rid);
   assert.ok(shown.findIndex(p=>p.rid==="S045")<shown.findIndex(p=>p.rid==="S033"));
   assert.equal(one("S052").subtab,"Combat");
@@ -279,7 +279,7 @@ console.log("Passed captured keyboard and Graphics navigation, device and mappin
   });
   for (const rid of ["O092","O187","O190","O215","O216","O223","O224","O232","R316","O133"])
     extras.push({...page(rid,"Interface","HUD",rid==="O133"?["miniFloat","miniBool"]:[rid]),after:"S328",extra:true});
-  const shown=MenuState.present(MenuState.visible(rows,extras,false,false,controls),controls);
+  const shown=MenuState.present(MenuState.visible(rows,extras,false,controls),controls);
   const one=rid=>shown.find(p=>p.rid===rid);
   assert.equal(one("S268").subtab,"Audio");
   assert.equal(one("S274").subtab,"Voice Chat");
@@ -300,7 +300,7 @@ console.log("Passed captured keyboard and Graphics navigation, device and mappin
   assert.equal(one("O224").parent,"Updates & Alerts");
   assert.equal(one("S350-cloud").ids[0],cloudId);
   assert.equal(controls[cloudId].access,"READ ONLY");
-  const drift=MenuState.present(MenuState.visible(rows,extras,false,false,controls),
+  const drift=MenuState.present(MenuState.visible(rows,extras,false,controls),
     {...controls,[cloudId]:{...controls[cloudId],b:1}});
   assert.deepEqual(drift.find(p=>p.rid==="S350-cloud").ids,[]);
   assert.deepEqual(one("S347-2fa").ids,[]);
@@ -353,7 +353,6 @@ assert.equal(Display.format({rid:"O196"},{kind:"f32"},"1"),"100");
   assert.deepEqual(drift.find(p=>p.rid==="S028-os-cursor").ids,[]);
   assert.deepEqual(drift.find(p=>p.rid==="S201-mouse").ids,[]);
   assert.ok(drift.some(p=>p.rid==="S201"));
-  assert.deepEqual(MenuState.visible(pages,[],true,false,controls),pages);
 }
 console.log("Passed full keybind action catalog, context separation and native cursor signatures");
 
@@ -387,26 +386,18 @@ console.log("Passed full keybind action catalog, context separation and native c
   assert.equal(mouse.tab,"Keyboard & Mouse");
 }
 
-// Only children with reachable expandable parents are hidden on a fresh view.
+// Only children whose parent is on the same page count toward its group.
 {
   const S=require("./menu/state.js");
   const page=(rid,label,parent="",subtab="Aiming")=>({rid,label,parent,tab:"Controller",subtab});
   const root=page("root","Sensitivity"), child=page("child","Multiplier","Sensitivity"),
     orphan=page("orphan","Other","Missing parent"), other=page("other","Other sensitivity","Sensitivity","Movement");
   const groups=S.groupCounts([root,child,orphan,other]);
-  const opened=new Set();
   assert.equal(groups.get(S.group(root)),1);
-  assert.equal(S.hiddenByGroup(root,groups,opened),false);
-  assert.equal(S.hiddenByGroup(child,groups,opened),true);
-  assert.equal(S.hiddenByGroup(orphan,groups,opened),false);
-  assert.equal(S.hiddenByGroup(other,groups,opened),false);
-  assert.equal(S.hiddenByGroup(child,groups,opened,true),false);
-  opened.add(S.group(root));
-  assert.equal(S.hiddenByGroup(child,groups,opened),false);
-  opened.delete(S.group(root));
-  assert.equal(S.hiddenByGroup(child,groups,opened),true);
+  assert.equal(groups.has(S.group(orphan)),false);
+  assert.equal(groups.has(S.group(other)),false);
 }
-console.log("Passed flat deduplicated Quick Settings and closed-by-default reachable groups");
+console.log("Passed flat deduplicated Quick Settings and group counts");
 
 // Advanced rows stay off the default subpage; the Advanced tab reveals them in place.
 {

@@ -13,11 +13,12 @@ def render(state):
              "// Private reading copy. Use the offline editor for changes.",
              "// Names and menu links have separate confidence. Candidate names keep the field ID.",
              "// Quick Settings mirrors share a record. Look for their category under Also shown.",
-             "// Values and bounds use stored units. October captions do not define token order.",
+             "// Values and bounds use stored units. Registry captions do not define token order.",
              "// Container data is covered in the complete twelve-store reference."]
 
     for page in state["pages"]:
-        path = " / ".join(page[k] for k in ("tab", "subtab", "section", "parent") if page[k])
+        path = " / ".join(page[k] for k in ("tab", "subtab", "section", "parent")
+                            if page[k] and page[k] != "October menu")
         for sid in page["ids"]:
             if page["evidence"] in ("candidate", "shared"):
                 aliases[sid].append("Unresolved link [" + page["evidence"] + "]   " + path + " / " + page["label"])

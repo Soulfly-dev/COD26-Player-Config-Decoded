@@ -25,7 +25,7 @@ const icons = {
 };
 const methods = {
   suggested:"Suggested category",
-  "menu-id":"Menu ID", name:"Name match", inferred:"Inferred link", registry:"October registry",
+  "menu-id":"Menu ID", name:"Name match", inferred:"Inferred link", registry:"Game registry",
   profile:"Profile name", shared:"Shared declaration", candidate:"Candidate link", none:"Unlinked", raw:"Exact record"
 };
 const rawTab = "All records", trialTab = "Experimental";
@@ -93,7 +93,7 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
     }
     if (dev && navigation && !c) {
       details.append(el("p","empty",shortcuts[page.rid] ?
-        "Jump to the available controls from this page." : "Expand or collapse the settings in this group."));
+        "Jump to the available controls from this page." : "This heading names a group. Its settings are listed separately."));
       return;
     }
     if (dev && !c) {
@@ -179,7 +179,7 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
   }
   if (dev) {
     for (const h of c.historical) {
-      field(details, "October caption", h.caption + (h.choices.length ? " · " + h.choices.map(x => x || "?").join(" / ") : ""));
+      field(details, "Registry caption", h.caption + (h.choices.length ? " · " + h.choices.map(x => x || "?").join(" / ") : ""));
     }
     if (c.historical.length) details.append(el("p","muted","Historical labels only. Inputs use stored units and tokens."));
     if (page.evidence === "raw") {
@@ -294,8 +294,7 @@ const {blocked, group: groupKey, createFilters, cloneFilters, toggleFilter, togg
   developerFilterOptions, isAdvancedRow, isChildOf, subtabHasAdvanced, isGroupHeading, hiddenBySectionView,
   sectionChrome, subsRowHidden, withAdvancedEntries} = MenuState;
 let filterState = createFilters(), filterPanelOpen = false, hiddenMatches = 0;
-const openedGroups = new Set();
-let children = new Map(), sectionView = "main", sectionTabsActive = false, groupsShown = false;
+let children = new Map(), sectionView = "main", sectionTabsActive = false;
 // Links are navigation shortcuts only. They select no record and assign no value.
 const shortcuts = {
   S028:"O051", S080:"O074", S088:"S089", S123:"S128", S142:"O007", "S160-more":"S162",
@@ -307,17 +306,28 @@ const shortcuts = {
   "KB-ping-more":"KB-spectate-down","KB-menu-more":"KB-shortcuts-dismiss-menus"
 };
 function jump(page, id) {
-  if (expanded && !page.rid.startsWith("S") && !page.extra) page = extraPaths.get(id) || page;
-  page = mainPages().find(p => p.tab === page.tab && p.rid === page.rid && (!id || p.ids.includes(id))) ||
-    (id && mainPages().find(p => p.tab === page.tab && p.ids.includes(id))) || page;
+  const find = () => {
+    const home = expanded && !page.rid.startsWith("S") && !page.extra && extraPaths.get(id) || page;
+    return mainPages().find(p => p.tab === home.tab && p.rid === home.rid && (!id || p.ids.includes(id))) ||
+      (id && mainPages().find(p => p.tab === home.tab && p.ids.includes(id)));
+  };
+  let target = find();
+  // A link to a hidden row turns Hidden settings on rather than landing somewhere else.
+  if (!target && !expanded) {
+    expanded = true;
+    render();
+    target = find();
+    if (!target) expanded = false;
+    $("hiddenSettings").checked = expanded;
+  }
+  page = target || page;
   if (id && page.ids.includes(id)) variants.set(variantKey(page),id);
   if (isAdvancedRow(page)) sectionView = "advanced";
-  else if (page.parent) openedGroups.add(groupKey(page));
   go(page.tab,page.subtab, {keepSectionView: isAdvancedRow(page)});
-  const target = Array.from($("list").children).find(n => n.dataset.rid === page.rid &&
+  const row = Array.from($("list").children).find(n => n.dataset.rid === page.rid &&
     (!id || n.dataset.id === id));
-  target?.focus();
-  target?.scrollIntoView({block:"center"});
+  row?.focus();
+  row?.scrollIntoView({block:"center"});
 }
 const path = page => [page.tab, page.subtab, page.section, page.parent].filter(Boolean).join(" / ");
 const evidence = page => methods[page.evidence];
@@ -429,7 +439,7 @@ function control(page, id) {
     if (page.parent) context.push(page.parent);
     if ((blocked(page) || page.evidence === "inferred") && (page.variants ||
         !(children.has(groupKey(page)) || shortcuts[page.rid]))) context.push(evidence(page));
-    if (c && (page.variants > 1 || page.evidence === "raw" || page.subtab === "October menu" || blocked(page))) {
+    if (c && (page.variants > 1 || page.evidence === "raw" || blocked(page))) {
       context.push(stamp(c));
       if (page.variants > 1 && c.name !== page.label) context.push(c.name);
     }
@@ -447,18 +457,6 @@ function control(page, id) {
   if (developer && c?.trial && enabled) {
     node.classList.add("trialField");
     name.append(el("div","meta guide",[Display.rangeSource(c.trial),rangeText(c.trial)].filter(Boolean).join(" · ")));
-  }
-  if (!sectionTabsActive && !groupsShown && !page.parent && (page.variants || page.keybindSlots || destination) &&
-      children.has(groupKey(page))) {
-    const group=groupKey(page), hidden=!openedGroups.has(group);
-    const toggle=button(hidden ? "Show related settings" : "Hide related settings",event=>{
-      event.stopPropagation();
-      if (hidden) openedGroups.add(group); else openedGroups.delete(group);
-      render(true);
-      $("list").querySelector('[data-rid="' + page.rid + '"]')?.focus();
-    },"groupToggle");
-    toggle.setAttribute("aria-expanded",String(!hidden));
-    name.append(toggle);
   }
   if (id) node.append(markButtons(page, id));
   node.append(name);
@@ -501,7 +499,7 @@ function control(page, id) {
         const linked = alias || raw.find(p => p.ids[0] === id);
         if (!linked) continue;
         const next = control(linked,id).node;
-        next.classList.toggle("child", sibling.classList.contains("child"));
+        for (const name of ["child","parent"]) next.classList.toggle(name, sibling.classList.contains(name));
         sibling.replaceWith(next);
       }
     }
@@ -516,17 +514,7 @@ function control(page, id) {
     input.onchange = () => set(input.value);
     node.append(input);
   }
-  if (!sectionTabsActive && !groupsShown && !page.variants && !page.keybindSlots && !page.parent && children.has(groupKey(page))) {
-    const group = groupKey(page), hidden = !openedGroups.has(group);
-    const toggle = button((hidden ? "Show " : "Hide ") + children.get(group), event => {
-      event.stopPropagation();
-      if (hidden) openedGroups.add(group); else openedGroups.delete(group);
-      render(true);
-      $("list").querySelector('[data-rid="' + page.rid + '"]')?.focus();
-    });
-    toggle.setAttribute("aria-expanded", String(!hidden));
-    node.append(toggle);
-  } else if (!developer && page.keybindSlots) {
+  if (page.keybindSlots) {
     const slots=el("div","bindingSlots");
     for (const caption of ["Primary","Secondary"]) {
       const cell=el("span","bindingSlot");
@@ -535,11 +523,12 @@ function control(page, id) {
       slots.append(cell);
     }
     node.append(slots);
-  } else if (!developer && (!c || blocked(page))) {
+  } else if (!c || !developer && blocked(page)) {
     // A header directly above its own settings needs no status text.
     if (page.role !== "header" || !children.has(groupKey(page)))
-      node.append(el("span","value muted",Display.roles[page.role]?.[0] || "In game"));
-  } else if (!c) node.append(el("span","value muted",page.variants ? "Unavailable" : "—"));
+      node.append(el("span","value muted",Display.roles[page.role]?.[0] ||
+        (developer && page.variants ? "Unavailable" : "In game")));
+  }
   else if (blocked(page) || (!activeTrial(c) && (c.access === "READ ONLY" ||
       (c.access === "COPY ONLY" && c.donor === null && !c.incoming)))) {
     if (!developer && c.kind === "bool" && !Display.booleans.has(page.rid)) {
@@ -658,7 +647,7 @@ function renderFilterBar(shown) {
   $("filterToggle").setAttribute("aria-label", active ? "Filters, " + active + " on" : "Filters");
   const matches = $("filterPanel").querySelector(".filterMatches");
   if (matches) matches.textContent = active ? count : "";
-  hiddenMatches = active && !developer && !expanded && !MenuState.coversHidden(filterState) ?
+  hiddenMatches = active && !expanded && !MenuState.coversHidden(filterState) ?
     Math.max(0, filterRows(filterState, $("search").value.trim().toLowerCase(), true).length - shown) : 0;
   const note = $("filterPanel").querySelector(".hiddenNote");
   if (note) note.textContent = hiddenMatches ? hiddenMatches.toLocaleString("en-US") +
@@ -781,24 +770,17 @@ function render(keep = false) {
   const scroll = list.scrollTop, prev = selected;
   nav();
   $("experimental").checked = enabled;
-  currentPages = MenuState.visible(data.pages,data.extras,developer,expanded,controls)
-    .filter(p => developer || expanded || p.role !== "offmenu");
-  allPages = MenuState.visible(data.pages,data.extras,true,true,controls);
-  let homes = [...data.pages, ...data.extras];
-  if (!developer) {
-    currentPages = withAdvancedEntries(MenuState.present(currentPages,controls,enabled));
-    allPages = withAdvancedEntries(MenuState.present(MenuState.visible(data.pages,data.extras,false,true),controls,enabled));
-    homes = [...allPages, ...homes];
-  }
-  const inQuick = p => p.tab === "Quick Settings", past = currentPages.filter(inQuick);
+  const layout = all => withAdvancedEntries(MenuState.present(MenuState.visible(data.pages,data.extras,all,controls)
+    .filter(p => all || p.role !== "offmenu"),controls,enabled));
+  currentPages = layout(expanded);
+  allPages = layout(true);
+  const homes = [...allPages, ...data.pages, ...data.extras];
+  const inQuick = p => p.tab === "Quick Settings";
   currentPages = MenuState.quick(currentPages,homes,data.favorites,stars,raw);
   const quickRows = currentPages.filter(inQuick);
   quickIds = quickRows.flatMap(p => p.ids);
   const nameRaw = list => {if (!developer) for (const p of list) if (p.evidence === "raw") p.label = showName(p.ids[0]);};
   nameRaw(quickRows);
-  // Developer details also keeps the historical shortcut rows, below the user's list.
-  if (developer) currentPages.push(...past.filter(p => !quickRows.some(q => q.rid === p.rid))
-    .map(p => ({...p, section:"Historical shortcuts"})));
   // Filters that search hidden settings see the same Quick Settings page.
   allPages = [...currentPages.filter(inQuick), ...allPages.filter(p => !inQuick(p))];
   children=MenuState.groupCounts(currentPages);
@@ -814,7 +796,7 @@ function render(keep = false) {
   const showCount = query || filterActive;
   const browse = !query && !filterActive;
   const tabPages = visible.filter(p => p.tab === tab);
-  sectionTabsActive = browse && !developer && !flatQuick && subtabHasAdvanced(tabPages, tab, sub);
+  sectionTabsActive = browse && !flatQuick && subtabHasAdvanced(tabPages, tab, sub);
   const chrome = sectionChrome({query, filterActive, tab, sub, view: sectionView, sectionTabsActive});
   $("title").textContent = chrome.title;
   $("trialBar").hidden = !(pinned && browse);
@@ -829,7 +811,7 @@ function render(keep = false) {
     $("subs").append(pick);
   }
   list.replaceChildren();
-  if (!query && tab==="Keyboard & Mouse" && sub==="Keybinds" && !developer)
+  if (!query && tab==="Keyboard & Mouse" && sub==="Keybinds")
     list.append(el("p","muted footnote",MenuState.keybindNote(data.keybinds)));
   const unresolvedFavorites = !query && !developer && flatQuick ?
     (data.favorites || []).reduce((n,list)=>n+(list.unresolved || 0),0) : 0;
@@ -841,39 +823,42 @@ function render(keep = false) {
   const ctx = rowContext();
   const composed = filterActive ? filterRows(filterState, query) : composeRows({query, filters: filterState,
     sourcePages: pages, searchPages: visible, raw: developer ? raw : [], controls, ctx, pickId: picked});
-  let group, above = null, first, preferred, shown = 0;
+  let group, above = null, header = null, first, preferred, shown = 0;
   const jumpMenu = $("jumpSection"), headings = [];
   jumpMenu.replaceChildren(new Option("Jump to section",""));
-  const showAllGroups = groupsShown = !browse;
   for (const {page, id} of composed) {
     if (!browse && page.role === "advancedEntry") continue;
     if (browse && !flatQuick && page.subtab !== sub) continue;
-    const hidden = developer || !sectionTabsActive ?
-      MenuState.hiddenByGroup(page, children, openedGroups, showAllGroups) :
-      hiddenBySectionView(page, sectionView, heads);
-    if (hidden) continue;
+    if (sectionTabsActive && hiddenBySectionView(page, sectionView, heads)) continue;
     shown++;
     const heading = !browse ? path(page) : page.role === "advancedEntry" ? group : page.section;
     if (group !== heading) {
       group = heading;
-      above = null;
+      above = header = null;
       const section = el("h3","group",group || "Settings");
       list.append(section);
-      if (browse && !pinned && (expanded || tab === "Keyboard & Mouse" && sub === "Keybinds" && !developer)) {
+      if (browse && !pinned && (expanded || tab === "Keyboard & Mouse" && sub === "Keybinds")) {
         jumpMenu.add(new Option(group || "Settings", String(headings.length)));
         headings.push(section);
       }
     }
     if (!page.parent) above = page;
     if (sectionTabsActive && isGroupHeading(page, sectionView, heads)) {
+      // Developer details lists each saved version, but a header is named once.
+      if (header?.dataset.rid === page.rid) continue;
       const label = el("h4","groupHead",page.label);
       label.dataset.rid = page.rid;
       label.tabIndex = -1;
       list.append(label);
+      header = label;
       continue;
     }
     const row = control(page, id);
-    row.node.classList.toggle("child", isChildOf(page, above));
+    // The header above indented settings carries the accent. The settings themselves only step in.
+    if (isChildOf(page, above)) {
+      row.node.classList.add("child");
+      header?.classList.add("parent");
+    } else if (!page.parent) header = row.node;
     list.append(row.node);
     first ||= row.focus;
     if (keep && prev?.id === id && prev.page.rid === page.rid && prev.page.tab === page.tab &&
@@ -1249,7 +1234,6 @@ function load(next) {
   changes.clear();
   paths.clear();
   children.clear();
-  openedGroups.clear();
   sectionView = "main";
   selected = selectedNode = null;
   children=MenuState.groupCounts(data.pages);
@@ -1514,7 +1498,6 @@ function start() {
   };
   $("hiddenSettings").onchange = () => {
     expanded = $("hiddenSettings").checked;
-    if (sub === "October menu") sub = "";
     render(true);
   };
   $("dev").onchange = () => {

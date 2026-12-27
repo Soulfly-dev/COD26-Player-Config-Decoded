@@ -81,42 +81,59 @@ const pagesOf = () => {
 };
 const CONTROLS = new Set(["input", "select", "button"]);
 const checkLines = where => {
-  // The line is drawn by .child alone, and .child needs its own parent above it in the same group.
-  let parent = "";
+  // A child is indented under its own parent. The accent is on that parent and on nothing else.
+  let parent = "", header = null;
+  const accented = new Set();
   for (const n of list.children) {
-    if (n.classList.contains("group")) { parent = ""; continue; }
-    if (n.classList.contains("groupHead")) { parent = n.textContent; continue; }
+    if (n.classList.contains("group")) { parent = ""; header = null; continue; }
+    if (n.classList.contains("groupHead")) { parent = n.textContent; header = n; continue; }
     if (!n.classList.contains("row")) continue;
     const page = run("mainPages()").find(p => p.rid === n.dataset.rid);
-    if (n.classList.contains("child")) assert.equal(page.parent, parent, where + " " + n.dataset.rid);
-    else {
+    if (n.classList.contains("child")) {
+      assert.equal(page.parent, parent, where + " " + n.dataset.rid);
+      accented.add(header);
+    } else {
       assert.ok(!page.parent || page.parent !== parent, where + " " + n.dataset.rid + " should be indented");
-      if (!page.parent) parent = page.label;
+      assert.ok(!page.parent, where + " " + n.dataset.rid + " has no header above it");
+      parent = page.label;
+      header = n;
     }
     assert.ok(!n.classList.contains("additional"));
   }
+  assert.deepEqual(list.querySelectorAll(".parent").map(n => n.dataset.rid), [...accented].map(n => n.dataset.rid), where);
 };
 
 // Every page: a setting is on the normal page or on Advanced, never both, and never on neither.
+// Developer details only adds detail, so its pages must be laid out exactly like the ones without it.
+const layouts = new Map();
 for (const [mode, setup] of [["normal", "expanded=false; enabled=false"], ["experimental", "expanded=false; enabled=true"],
-  ["hidden", "expanded=true; enabled=false"]]) {
-  run(setup + "; render()");
-  let bars = 0;
+  ["hidden", "expanded=true; enabled=false"], ["all", "expanded=true; enabled=true"]]) for (const dev of [false, true]) {
+  run("developer=" + dev + ";" + setup + "; render()");
+  let bars = 0, indented = 0;
+  const layout = JSON.stringify(run("mainPages()").map(p => [p.rid, p.tab, p.subtab, p.section, p.parent, p.label]));
+  assert.doesNotMatch(layout, /october/i, mode);
+  if (dev) assert.equal(layout, layouts.get(mode), mode + " changes with Developer details");
+  else layouts.set(mode, layout);
   for (const [key, pages] of pagesOf()) {
     const [tab, sub] = key.split("|"), where = mode + " " + key;
     show(tab, sub, "main");
-    const main = rows().map(n => n.dataset.rid), bar = list.querySelector(".advancedEntry");
+    assert.doesNotMatch(list.text + $("subs").text + $("title").text, /october/i, where);
+    const main = [...new Set(rows().map(n => n.dataset.rid))], bar = list.querySelector(".advancedEntry");
     checkLines(where);
     assert.equal(heads().length, 0, where);
     let advanced = [], named = [];
     if (bar) {
       bars++;
       show(tab, sub, "advanced");
-      advanced = rows().map(n => n.dataset.rid);
+      advanced = [...new Set(rows().map(n => n.dataset.rid))];
+      indented += list.querySelectorAll(".child").length;
+      assert.equal($("subs").hidden, true, where + " Advanced keeps the page tabs");
+      for (const p of pages) if (advanced.includes(p.rid))
+        assert.ok(p.role !== "header" || p.ids.length, where + " empty header " + p.rid);
       named = heads().map(n => n.dataset.rid);
       checkLines(where + " Advanced");
       assert.ok(advanced.length, where + " Advanced is empty");
-      assert.equal(list.querySelectorAll(".linkRow").length, 0, where + " Advanced links to itself");
+      assert.equal(list.querySelectorAll(".linkRow").length, 0, where + " Advanced links to an Advanced page");
       for (const head of heads()) {
         assert.equal(head.all().length, 0, where + " heading holds a control");
         assert.equal(head.onclick, undefined);
@@ -135,8 +152,9 @@ for (const [mode, setup] of [["normal", "expanded=false; enabled=false"], ["expe
     for (const rid of named) assert.ok(main.includes(rid) || pages.find(p => p.rid === rid).role === "header", where + " " + rid);
   }
   assert.ok(bars > 10);
+  assert.ok(indented > 140, mode + " lost its indented settings");
 }
-run("expanded=false; enabled=false; render()");
+run("developer=false; expanded=false; enabled=false; render()");
 console.log("Passed one place per setting and full reachability on every page");
 
 // The example from the Mouse page, and placement that follows the hierarchy instead of a label.
@@ -156,27 +174,43 @@ console.log("Passed one place per setting and full reachability on every page");
 }
 console.log("Passed Advanced group headings and placement rules");
 
-// One accent rule: green for the selected row, a neutral line for an indented child, nothing else.
+// One accent rule: green for the selected row, blue for a header with settings indented under it, nothing else.
 {
   const css = read("menu.css"), rules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .map(m => [m[1].trim(), m[2]]).filter(([s]) => /\.row\b|\.linkRow|\.groupHead/.test(s));
   const lines = rules.filter(([, body]) => /border-left-color/.test(body)).map(([s]) => s);
-  assert.deepEqual(lines, [".row.selected", ".row.child:not(.selected)"]);
+  assert.deepEqual(lines, [".row.selected", ".row.parent:not(.selected)"]);
+  assert.match(rules.find(([s]) => s === ".row.parent:not(.selected)")[1], /border-left-color:var\(--aqua\)/);
+  assert.match(rules.find(([s]) => s === ".groupHead")[1], /border-left:3px solid var\(--aqua\)/);
+  assert.equal(rules.find(([s]) => s === ".row.child")[1].replace(/margin-left:clamp\([^)]*\)/, ""), "");
+  // The divider belongs to the list, so every page has exactly one, with or without tabs.
+  assert.match(css, /#list\{border-top:1px solid var\(--line\)/);
+  assert.doesNotMatch(/#subs\{[^}]*\}/.exec(css)[0], /border/);
   assert.match(rules.find(([s]) => s === ".row.selected")[1], /border-left-color:var\(--green\)/);
   const spread = hex => { const v = hex.match(/../g).map(h => parseInt(h, 16)); return Math.max(...v) - Math.min(...v); };
-  assert.ok(spread(/border-left-color:#(\w{6})/.exec(rules.find(([s]) => s === ".row.child:not(.selected)")[1])[1]) < 24);
   assert.ok(spread(/background:#(\w{6})/.exec(rules.find(([s]) => s === ".row:hover")[1])[1]) < 24);
   assert.doesNotMatch(css, /\.additional/);
   assert.doesNotMatch(read("menu.js"), /"additional"/);
 }
-// Search and filter results stand without their parent, so none is indented or carries the line.
+// Search and filter results stand without their parent, so none is indented or accented.
 for (const setup of ['$("search").value="sensitivity"; render()',
   '$("search").value=""; filterState={sets:{category:["Keyboard & Mouse|Mouse"]}}; render()']) {
   run(setup);
   assert.ok(rows().length > 5);
-  assert.equal(list.querySelectorAll(".child").length, 0);
+  assert.equal(list.querySelectorAll(".child,.parent").length, 0);
 }
 run("filterState=emptyFilters(); render()");
+for (const file of ["index.html", "menu.js", "state.js", "display.js", "portable.js"])
+  assert.doesNotMatch(read(file), /october/i, file);
+// A link to a hidden setting turns Hidden settings on and lands on that setting.
+{
+  const id = run("data.extras.find(p => p.ids.length && !currentPages.some(q => q.ids.includes(p.ids[0]))).ids[0]");
+  context.hiddenId = id;
+  run("jump(allPages.find(p => p.ids.includes(hiddenId)), hiddenId)");
+  assert.equal(run("expanded"), true);
+  assert.ok(rows().some(n => n.dataset.id === id));
+  run("expanded=false; render()");
+}
 console.log("Passed row accent rules on pages, search and filters");
 
 // The Advanced bar is one control: no inner button, a hidden chevron, and mouse, Enter and Space.

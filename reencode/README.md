@@ -85,7 +85,7 @@ Verification establishes what the tools wrote. Check the game separately for acc
 The standard editor view follows the observed controller tab order for aiming,
 movement, combat and motion-sensor controls. Weapon Mount Exit (Movement)
 and (View) are separate controls targeting their existing exact signatures.
-Developer details continues to expose the historical source menu rows.
+Developer details adds detail to these pages and never rearranges them.
 Unmapped game options and inferred values remain subject to the existing access rules.
 
 When a recognized, checksum-valid COD26 favorites container is present, Quick
@@ -99,8 +99,7 @@ not write the favorites container.
 The star on a setting adds it to Quick Settings or removes it. Favorites saved
 in the game still fill the page, and starred settings follow them in each
 category. Stars and removals are saved in the app's data folder and survive a
-relaunch. They never change the in-game favorites. Developer details keeps the
-older shortcut rows under Historical shortcuts.
+relaunch. They never change the in-game favorites.
 
 The Mouse page groups look inversion by context, includes the existing native
 per-zoom multipliers and mouse-calibration controls, and keeps the remainder
@@ -138,8 +137,7 @@ exposes the historical callout/update records in separate groups, and keeps
 unverified aggregate presets and game-only controls visibly pending. Account &
 Network includes in-game account and agreement navigation as informational
 rows. Cloud synchronization is always read-only; the editor never changes
-it. Historical placements and record selectors are still available under
-Developer details.
+it. Developer details lists every record selector under All records.
 
 The Keybinds page includes an action catalog from the current PC menu capture
 (157 actions across 24 action groups), with separate primary and secondary
@@ -158,11 +156,10 @@ an advanced page, and the rows the captured layout places behind an advanced
 row. Wording such as "Advanced" in a label does not decide it. When the parent
 is on the normal page, Advanced shows its name as a plain heading above the
 indented children. One bar opens the view, so the game's own "Advanced
-Settings" link rows appear only in search and Developer details.
+Settings" link rows appear only in search.
 
-Green marks the selected row. A thin neutral line marks a row indented under
-its parent. No other row has an accent.
+Green marks the selected row. Blue marks a header that has settings indented
+under it. No other row has an accent.
 
-Groups on pages without an Advanced view start closed. Search and filters still
-find child settings, and a navigation shortcut to a child opens its page or
-group. Historical child rows without a reachable parent remain visible.
+Search and filters still find child settings, and a navigation shortcut to a
+child opens its page. Historical child rows without a reachable parent remain visible.
