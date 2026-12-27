@@ -14,6 +14,7 @@ from menu_paths import signature
 from standard import PAGES
 from player_text import typed
 from transfer import transfer
+from recover import paired_tokens
 
 BLOCKED = {"candidate", "none", "shared"}
 ZIP_LIMIT = len(stage.FILES) * stage.MAX + 65536
@@ -26,6 +27,13 @@ NATIVE_IMPORT = {
     ("s.1.0.cod26.txt", 0, "ReflectionProbeHalfResolution@0", "bool", 57752, 48403),
     ("s.1.0.cod26.txt", 0, "WaterWaveWetness@0", "bool", 57752, 20945),
     ("s.1.0.cod26.txt", 0, "WaterCausticsMode@0", "enum", 41499, 11445),
+}
+
+
+# Visible by field name in the current UI but absent from the older menu registry.
+EXTRA_MENU = {
+    (stage.MAIN, 1, "C84F0EB4@0", "string", 60628, 7764): ("Controller", "Motion Sensor Function (Weapon)"),
+    (stage.MAIN, 1, "F1E25BF9@0", "bool", 57752, 48403): ("Interface", "DMZ Subtitles"),
 }
 
 
@@ -45,6 +53,9 @@ def catalog():
                 result[sig] = dict(slot=token, categories=[], label=branches.MW4.get(rid, page["label"]))
             if category not in result[sig]["categories"]:
                 result[sig]["categories"].append(category)
+    for sig, (category, label) in EXTRA_MENU.items():
+        token = "menu-" + stage.fingerprint(stage.canonical(sig).encode())[:16]
+        result.setdefault(sig, dict(slot=token, categories=[category], label=label))
     for sig in sorted(NATIVE_IMPORT):
         token = "native-" + stage.fingerprint(stage.canonical(sig).encode())[:16]
         result.setdefault(sig, dict(slot=token, categories=["Graphics"], label=sig[2].split("@")[0],
@@ -371,6 +382,7 @@ def omissions(rows, incoming, result, files, local):
 
     mine, other = index(rows), index(incoming)
     carried = {flag for group in result.get("companions", {}).values() for flag in group}
+    carried.update(paired_tokens(rows, result["values"]))
     details = []
     for key in sorted(mine.keys() | other.keys(), key=str):
         sig, tag = key

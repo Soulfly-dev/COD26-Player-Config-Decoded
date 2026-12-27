@@ -75,7 +75,7 @@ function accessibleDetail(details,page,id,c,navigation) {
     line("Range",c.domain.split(" to ").map(v => readableValue(id,v,page)).join(" – "));
   }
   details.append(group);
-  if (page.note || Display.roles[page.role]) details.append(el("p","muted footnote",page.note || Display.roles[page.role][1]));
+  if (!(activeTrial(c) && page.role === "pending") && (page.note || Display.roles[page.role])) details.append(el("p","muted footnote",page.note || Display.roles[page.role][1]));
   if (page.ids.length > 1) {
     const picker = el("select");
     picker.setAttribute("aria-label","Saved version");
@@ -91,8 +91,9 @@ function accessibleDetail(details,page,id,c,navigation) {
     details.append(el("div","label","Saved version"),picker,
       el("p","muted footnote","Each version keeps its own value. Changes apply only to the one selected."));
   }
-  if (c.trial && enabled) details.append(el("p","pending footnote","Experimental edit"));
-  else if (c.trial) {
+  if (c.trial && enabled) details.append(el("p","pending footnote",c.trial.supplement ?
+    "Experimental choices are marked in the list." : "Experimental edit · " + c.trial.note));
+  else if (c.trial && !c.trial.supplement) {
     details.append(el("p","muted footnote","This control requires experimental editing. The game may reset changes."));
     details.append(button("Enable experimental edits", confirmExperimental));
   }
@@ -112,8 +113,12 @@ function accessibleDetail(details,page,id,c,navigation) {
   }
 }
 const activeTrial = c => enabled && c?.trial;
+const needsTrial = (id,v) => {
+  if (!controls[id]?.trial) return false;
+  try { MenuState.request(controls,new Map([[id,v]]),false); return false; } catch { return true; }
+};
 function confirmExperimental() {
-  modal("Enable experimental edits?", "This unlocks experimental controls for this session. The game may reject these values. Sharing with pending changes includes them.", [
+  modal("Enable experimental edits?", "This unlocks experimental controls for this session. The game may reject these values. Experimental values are omitted from settings shares.", [
     button("Cancel", () => $("dialog").close()), button("Enable", () => {
       enabled = true;
       $("dialog").close();
@@ -122,9 +127,7 @@ function confirmExperimental() {
 }
 // Pending edits that only exist because experimental editing is on.
 function experimentalDrafts() {
-  return [...changes].filter(([id,v]) => {
-    try { MenuState.request(controls,new Map([[id,v]]),false); return false; } catch { return true; }
-  }).map(([id]) => id);
+  return [...changes].filter(([id,v]) => needsTrial(id,v)).map(([id]) => id);
 }
 function disableExperimental() {
   const ids = experimentalDrafts();
@@ -171,7 +174,7 @@ function trialDetail(details, c, id, field) {
 function trialNumber(node, c, id, set) {
   const t = c.trial, wrap = el("div","number"), input = el("input");
   input.type = "number";
-  input.step = c.kind === "i32" ? "1" : "any";
+  input.step = c.kind === "f32" ? "any" : "1";
   input.required = true;
   input.value = value(id);
   if (c.kind === "i32") { input.min = "0"; input.max = "2147483647"; }
@@ -308,7 +311,7 @@ function showDetail(page, id, node) {
   if (c.incoming) field(group,"Preset value",c.incoming.value);
   details.append(group);
   if (locked) details.append(el("p","muted","This link is unresolved. It cannot target an edit from this page."));
-  else if (c.trial) trialDetail(details,c,id,field);
+  else if (c.trial && (!c.trial.supplement || enabled)) trialDetail(details,c,id,field);
   else if (c.access === "READ ONLY") details.append(el("p","muted","No reviewed write rule for this signature."));
   else if (c.incoming) details.append(el("p","muted","Choose the imported value or keep the original."));
   else if (c.access === "COPY ONLY") details.append(el("p","muted",c.donor !== null ?
@@ -374,8 +377,8 @@ function control(page, id) {
   if (!developer) {
     context = page.parent ? [page.parent] : [];
     if (page.ids.length > 1 && id !== page.ids[0]) context.push(Display.variant(page,id,controls));
-    if (activeTrial(c)) context.push("Experimental");
-    if (c && !blocked(page) && Display.roles[page.role]) context.push(Display.roles[page.role][0]);
+    if (activeTrial(c)) context.push(c.trial.supplement ? "Extra choices" : "Experimental");
+    if (c && !activeTrial(c) && !blocked(page) && Display.roles[page.role]) context.push(Display.roles[page.role][0]);
   }
   if (context.length) name.append(el("div","meta",context.join(" · ")));
   if (developer && c?.trial && (tab === trialTab || enabled)) {
@@ -415,7 +418,10 @@ function control(page, id) {
   }
   function select(options) {
     const input = el("select");
-    for (const [token,label] of options) input.add(new Option(developer ? label : readableValue(id,token,page),token));
+    for (const [token,label,trial] of options) {
+      const text = developer ? label : readableValue(id,token,page);
+      input.add(new Option(text + (trial ? " · Experimental" : ""), token));
+    }
     input.value = value(id);
     input.onchange = () => set(input.value);
     node.append(input);
@@ -454,8 +460,11 @@ function control(page, id) {
       node.append(b);
     } else node.append(el("span","value",readableValue(id,value(id),page)));
   } else if (activeTrial(c) && c.trial.choices) {
-    const options = c.trial.choices.map(x => [x,x]);
-    if (!c.trial.choices.includes(c.current)) options.unshift([c.current, c.current + " · original"]);
+    const options = c.trial.supplement ? c.domain.slice(7).split(", ").map(x => [x,x]) : [];
+    for (const x of c.trial.choices) options.push([x,x,true]);
+    for (const x of [c.current,c.donor,c.incoming?.value]) {
+      if (x != null && !options.some(([v]) => v === x)) options.push([x,x]);
+    }
     select(options);
   } else if (activeTrial(c) && c.kind !== "bool") {
     trialNumber(node,c,id,set);
@@ -476,7 +485,7 @@ function control(page, id) {
     }
     paint();
     node.append(b);
-  } else if (["enum","string","text"].includes(c.kind) || (c.kind === "word32" && c.domain.startsWith("one of "))) {
+  } else if (["enum","string","text"].includes(c.kind) || c.domain.startsWith("one of ")) {
     const options = c.domain.slice(7).split(", ").map(t => [t,t]);
     if (!options.some(pair => pair[0] === c.current)) options.unshift([c.current, c.current]);
     if (c.incoming && !options.some(pair => pair[0] === c.incoming.value))
@@ -546,8 +555,8 @@ function render(keep = false) {
   currentPages = MenuState.visible(data.pages,data.extras,developer,expanded,controls)
     .filter(p => developer || expanded || p.role !== "offmenu");
   if (!developer) {
-    currentPages = MenuState.present(currentPages,controls);
-    const all = MenuState.present(MenuState.visible(data.pages,data.extras,false,true),controls);
+    currentPages = MenuState.present(currentPages,controls,enabled);
+    const all = MenuState.present(MenuState.visible(data.pages,data.extras,false,true),controls,enabled);
     currentPages = MenuState.quick(currentPages,all,data.favorites);
   }
   children=MenuState.groupCounts(currentPages);
@@ -623,7 +632,7 @@ function modal(title, message, buttons = []) {
 function showChange(id, before, after, removable) {
   const row = el("div","change"), label = el("div","",showName(id));
   const c = controls[id];
-  if (developer && c.trial && after !== c.donor) {
+  if (developer && needsTrial(id,after)) {
     label.replaceChildren(document.createTextNode(c.name));
     label.append(el("div","meta pending","Experimental · " + c.trial.basis +
       (c.confidence === "candidate" ? " · candidate name" : "")));
@@ -631,7 +640,7 @@ function showChange(id, before, after, removable) {
   const p = place(id);
   const context = developer ? stamp(c) : [p?.tab,p?.subtab,p?.extra && p.section,
     p?.extra && c.confidence === "candidate" && "Candidate",p?.ids.length > 1 && Display.variant(p,id,controls),
-    c.trial && after !== c.donor && "Experimental"].filter(Boolean).join(" · ");
+    needsTrial(id,after) && "Experimental"].filter(Boolean).join(" · ");
   if (context) label.append(el("div","meta",context));
   row.append(label,el("span","value",readableValue(id,before) + " → " + readableValue(id,after)));
   if (removable) row.append(button("Undo", () => {undo(id); review();}));
@@ -639,7 +648,7 @@ function showChange(id, before, after, removable) {
   return row;
 }
 function review() {
-  const hasTrial = [...changes].some(([id,v]) => controls[id].trial && v !== controls[id].donor);
+  const hasTrial = [...changes].some(([id,v]) => needsTrial(id,v));
   modal("Review changes", hasTrial ?
     "Includes experimental edits. Game acceptance is untested." : changes.size ?
     "Check your changes before generating a private copy. Your original settings stay unchanged." :

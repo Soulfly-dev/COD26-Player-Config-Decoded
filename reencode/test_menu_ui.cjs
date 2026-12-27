@@ -262,3 +262,18 @@ else {
   assert.deepEqual(JSON.parse(python.stdout),Object.fromEntries(folder.map(([n,b]) => [n,[...b]])));
 }
 console.log("Passed players folder ZIP checks");
+
+// Turning off trials must preserve the ordinary half of a partial list.
+{
+  const mixed = {curve:{access:"EDIT",trial:{supplement:true,choices:["linear"]}},
+    trial:{access:"READ ONLY",trial:{choices:["jump","none"]}},
+    donor:{access:"COPY ONLY",trial:{choices:["a","b"]},donor:"a"}};
+  const regular = new Map([["curve","dynamic"]]);
+  assert.deepEqual(request(mixed,regular,true),request(mixed,regular,false));
+  const trial = new Map([["curve","linear"],["trial","none"],["donor","b"]]);
+  assert.throws(()=>request(mixed,trial,false));
+  assert.deepEqual(request(mixed,trial,true),{edits:{},copies:[],experimental:Object.fromEntries(trial)});
+  assert.deepEqual(request(mixed,new Map([["donor","a"]]),true),{edits:{},copies:["donor"]});
+  assert.equal(Display.format({rid:"S055"},{kind:"string",trial:{choices:["none"]}},"none"),"Off");
+}
+console.log("Passed supplemental choice routing and experimental toggle checks");

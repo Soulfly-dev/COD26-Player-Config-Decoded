@@ -10,6 +10,7 @@ import experimental as exp
 import stage
 from test_stage import example, frame, item, alternate
 from transfer import differences
+from player_text import typed
 
 
 def selection(**fields):
@@ -21,13 +22,16 @@ def fixtures():
     args = []
     for (_, _, key, kind, a, b), guide in exp.CATALOG.items():
         uid, scope = key.split("@")
-        value = {"f32": 1.0, "i32": 100, "bool": False}[kind]
+        value = {"f32": 1.0, "i32": 100, "bool": False, "string": "example", "word32": 0}[kind]
         if "bounds" in guide:
             value = guide["bounds"][0]
         if "choices" in guide:
-            value = float(guide["choices"][0])
+            values = (stage.RULES[(exp.MAIN, 1, key, kind)]["domain"][7:].split(", ")
+                      if guide.get("supplement") else guide["choices"])
+            value = typed(kind, values[0])
         args.append(item(int(uid, 16), int(exp.TAGS[kind][0], 16),
                          stage.payload({"kind": kind}, value), a, b, int(scope)))
+    args.append(item(0x123E1F55, 6, bytes(4), 2139, 58861, 1))
     args.append(item(0x123E1F55, 9, b"test\0", 1, 1, 2))
     base[exp.MAIN] = frame(*args) + frame() + frame()
     return base
@@ -39,7 +43,7 @@ def alternate_trial(c):
         return "true" if c["current"] == "false" else "false"
     choices = t.get("choices") or t.get("bounds", [1, 2])[:2]
     def packed(x):
-        return stage.payload(c, float(x) if c["kind"] == "f32" else int(x))
+        return stage.payload(c, typed(c["kind"], str(x)))
     return next(str(x) for x in choices if packed(x) != packed(c["current"]))
 
 
@@ -47,10 +51,11 @@ class Trials(unittest.TestCase):
     def test_catalog_and_conversions(self):
         state = editor.model(fixtures())
         guides = {c["key"]: c["trial"] for c in state["controls"].values() if "trial" in c}
-        self.assertEqual(len(guides), 44)
+        self.assertEqual(len(guides), 333)
         self.assertEqual(Counter(g["basis"] for g in guides.values()),
                          {"Inferred range": 22, "Inferred choices": 1, "Historical choices": 1,
-                          "Older menu estimate": 5, "Boolean": 1, "Raw only": 8, "Related controls": 6})
+                          "Older menu estimate": 5, "Boolean": 153, "Raw only": 6, "Related controls": 6,
+                          "Estimated range": 29, "Packed color": 20, "Candidate choices": 90})
         for key, bounds in [("72EB9C13@0", [0.1, 1, 0.01]), ("B234EA85@0", [0.1, 1, 0.005]),
                             ("BB399740@0", [0.1, 2, 0.01]), ("EF81447C@0", [0.5, 1.5, 0.0025]),
                             ("106B7D09@0", [0.5, 5, 0.025]), ("D4261084@0", [60, 120, 1])]:
@@ -63,7 +68,7 @@ class Trials(unittest.TestCase):
         self.assertEqual(guides["C5899DFD@0"]["scale"], 300)
         self.assertNotIn("123E1F55@2", guides)
 
-    def test_all_44_isolated(self):
+    def test_all_trials_isolated(self):
         base = fixtures()
         rows = editor.records(base)
         controls = editor.model(base)["controls"]
@@ -119,27 +124,31 @@ class Trials(unittest.TestCase):
             editor.assemble(base, None, selection(**{sid: "1.25"}))
 
     @unittest.skipUnless(os.getenv("COD26_PACK"), "set COD26_PACK for private archive tests")
-    def test_44_real_and_mixed_replay(self):
+    def test_real_and_mixed_replay(self):
         path = Path(os.environ["COD26_PACK"])
         original = stage.fingerprint(path.read_bytes())
         data = stage.read_snapshot(path, "Live")[1]
         donor = stage.read_snapshot(path, "Oct", profiles_only=True)[1]
         controls = editor.model(data, donor)["controls"]
         trials = {sid: alternate_trial(c) for sid, c in controls.items() if c.get("trial")}
-        self.assertEqual(Counter(controls[k]["access"] for k in trials), {"READ ONLY": 25, "COPY ONLY": 19})
-        self.assertEqual(Counter(controls[k]["kind"] for k in trials), {"f32": 41, "bool": 1, "i32": 2})
+        self.assertEqual(len(trials), len(exp.CATALOG))
+        self.assertEqual(Counter(controls[k]["kind"] for k in trials),
+                         {"f32": 72, "bool": 153, "i32": 38, "string": 50, "word32": 20})
         direct = {editor.key(e): str(alternate(e)).lower() if e["kind"] == "bool" else str(alternate(e))
                   for e in stage.inspect(data)["controls"]}
-        copies = list(differences(data, donor))
+        copies = [sid for sid in differences(data, donor) if sid not in trials and sid not in direct]
+        manual = {sid: value for sid, value in direct.items() if sid not in trials}
+        sidecars = sum(controls[sid]["key"] in stage.PING_PAIRS for sid in manual)
         with TemporaryDirectory() as root:
-            for request, count in [(selection(**trials), 44),
-                                   (dict(edits=direct, copies=copies, experimental=trials), 564)]:
+            for request, count in [(selection(**trials), len(trials)),
+                                   (dict(edits=manual, copies=copies, experimental=trials),
+                                    len(manual) + len(copies) + len(trials) + sidecars)]:
                 trial = editor.build(data, donor, request, root)
                 self.assertEqual(len(trial["changes"]), count)
                 folder = Path(root) / trial["trial"]
                 editor.verify(data, donor, folder)
                 out = stage.read_snapshot(folder / "staged.zip")[1]
-                if count == 44:
+                if count == len(trials):
                     self.assertEqual([name for name in out if data[name] != out[name]], [exp.MAIN])
                 self.assertTrue(all(data[n] == out[n] for n in stage.EXTRA))
         self.assertEqual(stage.fingerprint(path.read_bytes()), original)

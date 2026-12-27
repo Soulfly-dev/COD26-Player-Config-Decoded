@@ -7,12 +7,17 @@ import struct
 import zipfile
 
 from stage import (PROFILES, TEXTS, RULES, VERSION, canonical, check, identity, inspect, load_sheet, parse_store,
-                   read_snapshot, replacement, save, stage, verify_zip)
+                   read_snapshot, replacement, save, stage, verify_zip, ping_sidecar, display)
 
 
 def selector(key):
     # The same key can occur in more than one file, section or type.
     return "/".join(map(str, key))
+
+
+def paired_tokens(rows, edits):
+    """Implicit writes approved by the paired delay rules, derived only from requested primary fields."""
+    return {selector(token) for sid in edits if (token := ping_sidecar(identity(rows[sid])))}
 
 
 def eligible(data, version=VERSION):
@@ -35,13 +40,16 @@ def eligible(data, version=VERSION):
 def typed(row):
     # Never round a displayed binary float or treat the string "false" as truthy.
     value = row["value"]
+    if row["kind"] == "f32" and RULES[identity(row)]["domain"].startswith("one of "):
+        # Use the displayed decimal only if it round-trips to exactly the same stored bytes.
+        return float(display(row))
     if row["kind"] != "text":
         return value
     kind = row["text_type"]
     if kind == "bool":
         check(value in ("true", "false"), "invalid text boolean")
         return value == "true"
-    if kind == "i32":
+    if kind in ("i32", "word32"):
         return int(value)
     if kind == "f32":
         return float(value)
@@ -86,7 +94,9 @@ def plan(base, donor, picks, version=VERSION):
         check(name in choices, "selection missing, unchanged or incompatible. Run list first")
         targets[name][0]["new"] = choices[name].after
     out, report = stage(base, sheet)
-    check(len(report["changes"]) == len(picks), "wrong change count")
+    paired = paired_tokens({name:targets[name][1] for name in picks}, picks)
+    check({selector(identity(change)) for change in report["changes"]} == set(picks) | paired,
+          "unexpected recovery changes")
     reverse, updated = eligible(out, version)
     for name in picks:
         check(name in updated, "control no longer eligible")

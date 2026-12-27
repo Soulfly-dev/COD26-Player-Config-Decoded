@@ -8,7 +8,10 @@ const MenuState = (() => {
     const edits = {}, copies = [], experimental = {}, choices = {}, companions = {};
     for (const [id, value] of changes) {
       const c = controls[id];
-      if (c?.access === "EDIT" && c.incoming && c.incoming.record && value === c.incoming.value) {
+      if (c?.trial?.supplement && c.trial.choices.includes(value)) {
+        if (!enabled) throw Error("Enable experimental edits for this choice.");
+        experimental[id] = value;
+      } else if (c?.access === "EDIT" && c.incoming && c.incoming.record && value === c.incoming.value) {
         choices[id] = c.incoming.record;
       } else if (c?.access === "EDIT") {
         edits[id] = value;
@@ -93,7 +96,36 @@ const MenuState = (() => {
   }
   // Presentation only. Keep the canonical menu IDs, exact selectors and writer rules intact.
   // Current in-game captures supersede the older registry's layout, not its stored-value evidence.
-  function present(pages, controls) {
+  // Preserve the canonical pages and import slots. A linked preset is not a single writable value.
+  function components(page, controls, enabled) {
+    const labels = {
+      S244:{ReflectionProbeRelighting:"Reflection Probe Relighting",ReflectionProbeHalfResolution:"Half Resolution Reflections"},
+      S249:{WaterCausticsMode:"Water Caustics",WaterWaveWetness:"Wave Wetness"},
+      S082:{ToggleQuickInventory:"Toggle Quick Inventory",ToggleQuickInventoryDynamic:"Dynamic Inventory Toggle"}
+    };
+    if (["S093","S196"].includes(page.rid)) {
+      const primary = page.ids.filter(id => controls[id]?.kind === "i32");
+      if (primary.length === 1 && controls[primary[0]].access === "EDIT")
+        return [{...page, ids:primary, variants:1, note:"The matching saved delay token updates with this choice."}];
+    }
+    if (page.rid === "S276" && enabled) {
+      const id = Object.keys(controls).find(id=>controls[id].key==="A85884AD@0" && controls[id].trial);
+      if (id) return [page,{...page,rid:"S276-mute",label:"Voice Mute Strategy",evidence:"profile",
+        ids:[id],variants:1,role:"",note:"Separate field. Its link to Game Chat Voice is unconfirmed."}];
+    }
+    const inventory = page.rid === "S082";
+    const names = labels[page.rid];
+    if (!names || (inventory && !enabled)) return [page];
+    const parts = page.ids.filter(id=>{
+      const c=controls[id];
+      return c && Object.hasOwn(names,c.name) && (inventory ? c.trial : c.portable?.native && c.access==="EDIT");
+    });
+    if (!parts.length) return [page];
+    return parts.map((id,i)=>({...page,rid:i ? page.rid+"-part" : page.rid, label:names[controls[id].name],
+      role:"",evidence:"profile",ids:[id],variants:1,
+      note:"Changes only this component. The combined "+page.label+" presets are unconfirmed."}));
+  }
+  function present(pages, controls, enabled=false) {
     const movement = "Movement Behaviors", combat = "Combat Behaviors";
     const motion = "Motion Sensor Function Aiming";
     const weapon = "Motion Sensor Function: Weapon Control", camera = "Motion Sensor Function: Camera Control";
@@ -182,7 +214,8 @@ const MenuState = (() => {
       if (!used.has(p.rid)) result.push(p);
       return result;
     });
-    return presentRemaining(presentGraphics(presentKeyboard(presentKeybinds(presentMouse(controllerPages,controls)),controls),controls),controls);
+    return presentRemaining(presentGraphics(presentKeyboard(presentKeybinds(presentMouse(controllerPages,controls)),controls),controls),controls)
+      .flatMap(page=>components(page,controls,enabled));
   }
   function presentMouse(pages, controls) {
     const mouse="Mouse", advanced="Mouse / Advanced", inversion="Look Inversion",

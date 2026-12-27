@@ -166,8 +166,8 @@ g.cod26.1.0.b	1	34D2CDCE@0	bool	57752	20945	NotificationAlertPartyRequests	regis
 g.cod26.1.0.b	1	B2209DC1@0	bool	57752	20945	notificationAlertWeaponBuilds	registry_bool	boolean	083FB8D8B7C71E04
 g.cod26.1.0.b	1	F36CA369@0	bool	57752	20945	ObitFeedOpacityPercent_Ob	registry_bool	boolean	673C881F366EEFA4
 g.cod26.1.0.b	1	009C1615@0	bool	57752	20945	ObitFeedOpacityPercent_zm	registry_bool	boolean	67169B1F364E40B0
-g.cod26.1.0.b	1	D3297631@1	string	15319	11445	ParachuteAutoDeployBehaviorGpadPremium	observed	one of disabled, safe_jump	64F29FB51AB97FEE
-g.cod26.1.0.b	1	67DCB58A@1	string	15319	11445	ParachuteAutoDeployBehaviorKBM	observed	one of disabled, safe_jump	792517085E02ECEF
+g.cod26.1.0.b	1	D3297631@1	string	15319	11445	ParachuteAutoDeployBehaviorGpadPremium	observed	one of disabled, safe_jump, once	64F29FB51AB97FEE
+g.cod26.1.0.b	1	67DCB58A@1	string	15319	11445	ParachuteAutoDeployBehaviorKBM	observed	one of disabled, safe_jump, once	792517085E02ECEF
 g.cod26.1.0.b	1	F825B90F@0	bool	57752	20945	PickUpFeedVis_OB	registry_bool	boolean	4005411AE48097A5
 g.cod26.1.0.b	1	D9415EBF@0	bool	57752	20945	PickUpFeedVis_ZM	registry_bool	boolean	402A661AE49FF2C1
 g.cod26.1.0.b	1	F823B36B@0	bool	57752	20945	PickupPromptVis	registry_bool	boolean	1932E5A68F2E0449,25C4A2E752B42A17
@@ -260,7 +260,7 @@ g.cod26.1.0.b	1	0464184A@1	bool	17649	20945	VehicleControlOptionIndexGamepad	reg
 g.cod26.1.0.b	1	47B472A5@1	bool	17649	20945	VehicleControlOptionIndexKBM	registry_bool	boolean	0152E75341B0C162
 g.cod26.1.0.b	1	6967B7E9@0	bool	57752	48403	VehicleControlOptionIndexKillstreaksGamepad	registry_bool	boolean	7C681EF55CC089B1
 g.cod26.1.0.b	1	D1B655EE@0	bool	57752	48403	VehicleControlOptionIndexKillstreaksKBM	registry_bool	boolean	34989AE6B66559A6
-g.cod26.1.0.b	1	1ECE0A6C@1	string	37173	11445	VehicleFOVScale	observed	one of wide, narrow	6447F9DEB6DB7B02
+g.cod26.1.0.b	1	1ECE0A6C@1	string	37173	11445	VehicleFOVScale	observed	one of wide, narrow, default	6447F9DEB6DB7B02
 g.cod26.1.0.b	1	10BD1EB6@1	string	16431	7764	VehicleFreeLookActivationKBM	donor	same signature only	25FD5994F09827F2
 g.cod26.1.0.b	1	0DADAC9F@0	i32	6165	7764	VehicleHudPromptsVisibility	donor	same signature only	7055823BF5E6572D
 g.cod26.1.0.b	1	94BD2C93@1	bool	17649	20945	VehicleInitialFreeLookGamepad	registry_bool	boolean	5101765C198C2BFD
@@ -346,7 +346,7 @@ g.cod26.1.0.b	1	11FA6C9A@0	bool	57752	48403	UseAnonymizationSelf	registry_bool	b
 g.cod26.1.0.b	1	B7B9D920@0	bool	57752	48403	UseAnonymization	registry_bool	boolean	30CF05ADBC34B954
 g.cod26.1.0.b	1	1AFB5471@0	bool	57752	48403	UseAnonymizationSelfLocal	registry_bool	boolean	6CB4E733103E2AAD
 g.cod26.1.0.b	1	4E472D1E@0	bool	57752	20945	ShowPlatformFirstPartyName	registry_bool	boolean	740AE0973F97203E
-g.cod26.1.0.b	1	849DEB18@1	string	15319	11445	ParachuteAutoDeployBehaviorGpad	observed	one of disabled, safe_jump	6536E7F2F7EA6F28
+g.cod26.1.0.b	1	849DEB18@1	string	15319	11445	ParachuteAutoDeployBehaviorGpad	observed	one of disabled, safe_jump, once	6536E7F2F7EA6F28
 g.cod26.1.0.b	1	11AA03C6@1	string	17298	43096	VehicleCameraAutoRecenterGamepad	observed	one of disabled, short_delay	5C766AAED84D1B9D
 g.cod26.1.0.b	1	30B3622F@0	string	12966	11445	ArmorPlateApplyGamepad	observed	one of tap_all, tap_single	3174B9CA63D53D88
 g.cod26.1.0.b	1	3C6BFC3A@1	string	37804	39783	GpadButtonsConfig	observed	one of buttons_default, buttons_nomad_lefty_alt	756D26179E032620

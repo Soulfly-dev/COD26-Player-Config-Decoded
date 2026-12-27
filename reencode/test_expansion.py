@@ -32,10 +32,12 @@ def generated(alternate):
 class Expansion(unittest.TestCase):
     def test_partitions(self):
         self.assertEqual(Counter(r["basis"] for r in stage.RULES.values()),
-                         {"native": 199, "type": 23, "peer": 39, "trial": 13, "registry_bool": 194, "observed": 65})
-        self.assertEqual(Counter(k[3] for k in stage.DONOR_RULES), {"string": 40, "i32": 46, "f32": 33})
+                         {"native": 199, "type": 23, "peer": 39, "trial": 13, "registry_bool": 194, "observed": 72, "paired": 2})
+        self.assertEqual(Counter(k[3] for k in stage.DONOR_RULES), {"string": 38, "i32": 44, "f32": 33})
         self.assertFalse(stage.RULES.keys() & stage.DONOR_RULES.keys())
-        self.assertEqual(stage.RESTORE_RULES.keys(), set(stage.PROVEN_DONOR))
+        self.assertEqual(stage.RESTORE_RULES.keys(), set(stage.PROVEN_DONOR) | {
+            (stage.MAIN, 1, "13A2530E@1", "i32"), (stage.MAIN, 1, "505AA796@0", "i32"),
+            (stage.MAIN, 1, "AD3D5351@1", "string"), (stage.MAIN, 1, "37E2A820@1", "string")})
         self.assertFalse(stage.RESTORE_RULES.keys() & stage.DONOR_RULES.keys())
         self.assertTrue(stage.RESTORE_RULES.keys() <= stage.RULES.keys())
         for key in list(stage.RULES) + list(stage.DONOR_RULES):
@@ -85,7 +87,7 @@ class Expansion(unittest.TestCase):
     def test_all_donor_signatures(self):
         a, b = generated(0), generated(1)
         picks = list(differences(a, b))
-        self.assertEqual(len(picks), 119)
+        self.assertEqual(len(picks), 115)
         out, audit = transfer(a, b, picks)
         self.assertEqual(out, b)
         self.assertEqual(audit["selections"], sorted(picks))
@@ -143,7 +145,7 @@ class ArchiveExpansion(unittest.TestCase):
 
     def test_original_sheets(self):
         for data in (self.current, self.previous):
-            self.assertEqual(len(stage.inspect(data)["controls"]), 507)
+            self.assertEqual(len(stage.inspect(data)["controls"]), 542)
             self.assertEqual(len(stage.inspect(data, stage.LEGACY)["controls"]), 166)
             self.assertEqual(len(profiles(data)), 139)
         key = "g.cod26.1.0.b/1/09853B86@0/f32"

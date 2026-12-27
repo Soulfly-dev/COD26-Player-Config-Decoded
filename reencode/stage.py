@@ -144,6 +144,56 @@ def apply_proven(rules, donors):
 
 apply_proven(RULES,DONOR_RULES)
 
+# Main-profile captures reconciled with the player's December 26 menu transcript.
+# Numeric choices are discrete stored values, never continuously editable ranges.
+MAIN = "g.cod26.1.0.b"
+PING_PAIRS = {
+    "68573C1D@1": {250: "default", 100: "short"},
+    "123E1F55@1": {250: "default", 1000: "longest"},
+}
+
+
+def add_captures():
+    from identifiers import lookup
+    for key, kind, a, b, label, domain in (
+        ("AD3D5351@1", "string", 53916, 7764, "TacticalADSResetBehaviorGpad", "one of disabled, upon death"),
+        ("13A2530E@1", "i32", 5024, 51152, "DoubleTapPingDelayGpad", "one of 350, 200"),
+        ("505AA796@0", "i32", 60079, 7764, "SubtitlesFontSize", "one of 0, 1"),
+        ("ECAD2BCF@0", "f32", 22435, 21371, "TextScaling", "one of 1, 1.4"),
+        ("37E2A820@1", "string", 2720, 7764, "GyroBehavior", "one of disabled, ads_or_offhand"),
+        ("C84F0EB4@0", "string", 60628, 7764, "GyroBehaviorWeapon", "one of disabled, always_on"),
+        ("F1E25BF9@0", "bool", 57752, 48403, "SubtitlesDMZ", "boolean"),
+        ("68573C1D@1", "i32", 33351, 58861, "PingWheelDelayKBM", "one of 250, 100"),
+        ("123E1F55@1", "i32", 2139, 58861, "PingWheelDelayGpad", "one of 250, 1000"),
+    ):
+        ident = MAIN, 1, key, kind
+        entry = lookup(*ident)
+        check(ident not in RULES and entry and entry["name"] == label, "capture identity changed")
+        if key in PING_PAIRS:
+            check(domain == "one of " + ", ".join(map(str, PING_PAIRS[key])), "delay domain drift")
+        old = DONOR_RULES.pop(ident, None)
+        if old:
+            check((int(old["A"]), int(old["B"])) == (a, b), "donor descriptors changed")
+            RESTORE_RULES[ident] = old
+        RULES[ident] = dict(file=MAIN, section=1, key=key, kind=kind, A=str(a), B=str(b),
+                            label=label, domain=domain, basis="paired" if key in PING_PAIRS else "observed",
+                            tokens=old["tokens"] if old else "")
+
+
+add_captures()
+
+
+def ping_sidecar(ident):
+    file, section, key, kind = ident
+    if (file, section, kind) == (MAIN, 1, "i32") and key in PING_PAIRS:
+        return MAIN, 1, key[:8] + "@2", "string"
+
+
+def consistent_ping(rows, row, sidecar):
+    matches = [r for r in rows if identity(r) == sidecar]
+    return (len(matches) == 1 and (matches[0]["A"], matches[0]["B"]) == (18516, 43096)
+            and PING_PAIRS[row["key"]].get(row["value"]) == matches[0]["value"])
+
 
 def copy_rule(ident):
     """Exact-signature copy rule. Waiting donors and restore-only identities only."""
@@ -183,6 +233,9 @@ def inspect(data,version=VERSION):
             rule=rules.get(ident)
             if not rule or (r["A"],r["B"])!=(int(rule["A"]),int(rule["B"])):
                 continue
+            sidecar = ping_sidecar(ident)
+            if sidecar and not consistent_ping(rows, r, sidecar):
+                continue
             # An observed text rule supplies the whole list, so the row must carry no engine comment.
             if name in TEXTS and ((r["hint"] if rule["basis"]=="observed" else rule["domain"]!=(r["hint"] or "boolean"))
                                   or "DO NOT MODIFY" in r["note"].upper()):
@@ -199,6 +252,9 @@ def payload(r,v):
     if k=="bool":
         check(type(v) is bool,"expected true or false")
         return bytes([int(v)])
+    if k=="word32":
+        check(type(v) is int and 0 <= v <= 0xffffffff, "expected unsigned 32-bit integer")
+        return struct.pack("<I", v)
     if k=="i32":
         check(type(v) is int and -2147483648<=v<2147483648,"expected signed 32-bit integer")
         return struct.pack("<i",v)
@@ -228,8 +284,11 @@ def replacement(r,v):
     else:
         check(k in ("f32","i32") and type(v) in (float,int) and math.isfinite(v),"invalid scalar")
         check(k!="i32" or type(v) is int,"expected integer")
-        lo,hi=map(float,spec["domain"].split(" to "))
-        check(lo<=v<=hi,"outside declared test bounds for "+r["key"])
+        if spec["domain"].startswith("one of "):
+            check(v in map(float, spec["domain"][7:].split(", ")), "unlisted choice for "+r["key"])
+        else:
+            lo,hi=map(float,spec["domain"].split(" to "))
+            check(lo<=v<=hi,"outside declared test bounds for "+r["key"])
     if not text:
         return payload(r,v)
     if k=="f32":
@@ -321,7 +380,12 @@ def stage(data,sheet):
             k=identity(r)
             if k not in changed:
                 continue
-            encoded=replacement(r,changed.pop(k))
+            value = changed.pop(k)
+            encoded = replacement(r, value)
+            sidecar = ping_sidecar(k)
+            if sidecar:
+                check(consistent_ping(rows, r, sidecar), "unrecognized ping delay pair")
+                changes[sidecar] = payload({"kind": "string"}, PING_PAIRS[r["key"]][value])
             check(encoded!=bytes.fromhex(r["raw_le"]),"edit has no stored change for "+r["key"])
             changes[k]=encoded
         out[n]=patch_store(n,data[n],changes) if changes else data[n]

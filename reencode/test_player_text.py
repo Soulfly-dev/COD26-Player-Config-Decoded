@@ -99,8 +99,8 @@ class ArchiveWorkflow(unittest.TestCase):
             with redirect_stdout(StringIO()):
                 init(root/"copy.zip", work)
             original, slots, sheet = render(data)
-            self.assertEqual(len(sheet["controls"]), 507)
-            self.assertEqual(sum(e["file"] in PROFILES for e in sheet["controls"]), 307)
+            self.assertEqual(len(sheet["controls"]), 542)
+            self.assertEqual(sum(e["file"] in PROFILES for e in sheet["controls"]), 341)
             out = read_snapshot(work/"control"/"staged.zip")[1]
             self.assertEqual(out, data)
             for (p, i), (prefix, suffix, e, _) in slots.items():
@@ -109,7 +109,7 @@ class ArchiveWorkflow(unittest.TestCase):
             for p, lines in original.items():
                 (work/"player.26"/p).write_bytes(("\r\n".join(lines)+"\r\n").encode())
             report = trial(work, root/"all", True)
-            self.assertEqual(len(report["changes"]), 507)
+            self.assertEqual(len(report["changes"]), 544)
             trial(work, root/"all", False)
             main = work/"player.26"/view(PROFILES[0])
             lines = main.read_text(encoding="utf-8").splitlines()

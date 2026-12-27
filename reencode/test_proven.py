@@ -158,6 +158,9 @@ class Recorded(unittest.TestCase):
             editor.assemble(src, None, {"edits": {SPRINT_KBM: "double_tap"}, "copies": []})
         with self.assertRaises(ValueError):
             editor.assemble(src, None, {"edits": {SPRINT_PAD: "single_tap_run"}, "copies": []})
+        sprint, _ = editor.assemble(src, None, {"edits": {}, "copies": [],
+                                                "experimental": {SPRINT_PAD:"single_tap_run"}})
+        self.assertEqual(editor.records(sprint)[SPRINT_PAD]["value"], "single_tap_run")
         with self.assertRaises(ValueError):
             editor.assemble(src, None, {"edits": {ANGLE: "medium"}, "copies": []})
         self.assertEqual(state["controls"][VEHICLE]["access"], "EDIT")
@@ -166,8 +169,9 @@ class Recorded(unittest.TestCase):
         out, _ = editor.assemble(src, None, {"edits": {VEHICLE: "wide"}, "copies": []})
         self.assertEqual(editor.model(out)["controls"][VEHICLE]["current"], "wide")
         self.assertEqual(editor.records(out)[VEHICLE_F32]["raw_le"], fov_before)
-        with self.assertRaises(ValueError):
-            editor.assemble(src, None, {"edits": {VEHICLE: "default"}, "copies": []})
+        reset, _ = editor.assemble(src, None, {"edits": {VEHICLE: "default"}, "copies": []})
+        self.assertEqual(editor.records(reset)[VEHICLE]["value"], "default")
+        self.assertEqual(editor.records(reset)[VEHICLE_F32]["raw_le"], fov_before)
 
     def test_mouse_wheel_delay_writes_500_inside_0_to_500(self):
         src = proven()
@@ -197,7 +201,7 @@ class Recorded(unittest.TestCase):
         control = state["controls"][LIMIT]
         self.assertEqual(control["access"], "EDIT")
         self.assertEqual(control["kind"], "word32")
-        self.assertEqual(control["domain"], "one of 1024, 65536")
+        self.assertEqual(control["domain"], "one of " + ", ".join(str(n*1024) for n in range(1,65)))
         with TemporaryDirectory() as folder:
             trial = editor.build(src, None, {"edits": {LIMIT: "65536"}, "copies": []}, folder)
             written = stage.read_snapshot(Path(folder) / trial["trial"] / "staged.zip")[1]
@@ -205,7 +209,7 @@ class Recorded(unittest.TestCase):
         self.assertEqual(editor.model(written)["controls"][LIMIT]["current"], "65536")
         back, _ = editor.assemble(written, None, {"edits": {LIMIT: "1024"}, "copies": []})
         self.assertEqual(back[LOCAL], src[LOCAL])
-        for value in ("2048", "0", "1024.0"):
+        for value in ("2049", "0", "1024.0"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 editor.assemble(src, None, {"edits": {LIMIT: value}, "copies": []})
 
@@ -303,8 +307,8 @@ class Restore(unittest.TestCase):
         self.assertEqual(editor.model(move_only)["controls"][MOUNT_VIEW]["current"], "off")
         self.assertEqual(editor.model(view_only)["controls"][MOUNT_VIEW]["current"], "medium")
         self.assertEqual(editor.model(view_only)["controls"][MOUNT_MOVE]["current"], "off")
-        for sid, value in ((MOUNT_MOVE, "slow"), (VEHICLE, "default"), (LAYOUT, "buttons_charlie"),
-                           (LIMIT, "2048"), (DELAY_PAD, "short"), (DELAY_KBM, "long")):
+        for sid, value in ((MOUNT_MOVE, "slow"), (VEHICLE, "narrower"), (LAYOUT, "buttons_charlie"),
+                           (LIMIT, "2049"), (DELAY_PAD, "short"), (DELAY_KBM, "long")):
             with self.subTest(sid=sid, value=value), self.assertRaises(ValueError):
                 editor.assemble(src, None, {"edits": {sid: value}, "copies": []})
 

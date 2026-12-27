@@ -5,6 +5,7 @@ from pathlib import Path
 
 import menu_editor as editor
 import branches
+import presets
 import stage
 from menu_paths import PAGES
 from test_stage import example
@@ -55,6 +56,10 @@ class Placement(unittest.TestCase):
         self.assertFalse(set(extras) & regular)
         self.assertGreaterEqual(len(extras),673)
         linked = regular | set(extras)
+        extra_signatures = presets.NATIVE_IMPORT | presets.EXTRA_MENU.keys()
+        extra_slots = {sid for sid,c in state["controls"].items() if
+                       tuple(c[k] for k in ("file","section","key","kind","a","b")) in extra_signatures}
+        self.assertEqual(len(extra_slots), 6)
         standard = {s for p in state["extras"] if p["standard"] for s in p["ids"]}
         for sid,c in state["controls"].items():
             if c["access"] != "READ ONLY" or "trial" in c:
@@ -62,7 +67,7 @@ class Placement(unittest.TestCase):
             if c["confidence"] == "unidentified":
                 self.assertNotIn(sid,linked)
             if "portable" in c:
-                self.assertIn(sid,regular | standard)
+                self.assertIn(sid,regular | standard | extra_slots)
         for p in state["extras"]:
             anchor = PAGES[p["after"]][0]
             self.assertEqual((p["tab"],p["subtab"]),(anchor["tab"],anchor["subtab"]))

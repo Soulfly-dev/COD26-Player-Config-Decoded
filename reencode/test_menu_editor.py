@@ -77,7 +77,7 @@ class MenuTests(unittest.TestCase):
     def test_donor_only_is_not_free_form(self):
         base, donor = generated(0), generated(1)
         picks = list(differences(base, donor))
-        self.assertEqual(len(picks), 119)
+        self.assertEqual(len(picks), 115)
         with self.assertRaises(ValueError):
             editor.assemble(base, donor, request(picks[0], "other"))
         for source, selection in [(None, picks), (base, picks), (donor, picks * 2)]:
@@ -129,18 +129,20 @@ class MenuTests(unittest.TestCase):
         src = stage.read_snapshot(path, "Live")[1]
         donor = stage.read_snapshot(path, "Oct", profiles_only=True)[1]
         state = editor.model(src, donor)
-        self.assertEqual(state["counts"], {"EDIT": 507, "COPY ONLY": 139, "READ ONLY": 545})
+        self.assertEqual(state["counts"], {"EDIT": 542, "COPY ONLY": 115, "READ ONLY": 534})
         self.assertEqual(state["alternatives"], 13)
         self.assertTrue(all(len(p["ids"]) == p["variants"] for p in state["pages"]))
         ids = {sid for p in state["pages"] if p["evidence"] not in ("candidate", "shared")
                for sid in p["ids"]}
-        self.assertEqual(len(ids), 591)
+        self.assertEqual(len(ids), 589)
         edits = {editor.key(e): str(alternate(e)).lower() if e["kind"] == "bool" else str(alternate(e))
                  for e in stage.inspect(src)["controls"]}
-        copies = list(differences(src, donor))
+        # A promoted field can still be restorable. Exercise only one path per ID.
+        copies = [sid for sid in differences(src, donor) if sid not in edits]
+        self.assertEqual(len(copies), 11)
         with TemporaryDirectory() as root:
             trial = editor.build(src, donor, dict(edits=edits, copies=copies), root)
-            self.assertEqual(len(trial["changes"]), 520)
+            self.assertEqual(len(trial["changes"]), 555)
             editor.verify(src, donor, Path(root) / trial["trial"])
 
 

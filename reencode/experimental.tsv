@@ -1,45 +1,334 @@
-group	key	kind	A	B	label
-View and input	E48A0995@1	f32	32953	50711	ViewHorzCustomSensitivity
-View and input	9850A44B@1	f32	32953	50711	ViewVertCustomSensitivity
-View and input	C68F23E3@0	bool	57752	20945	ThirdPersonADSCorrectionLockOnGpad
-View and input	A3C1877A@0	f32	55232	7764	WeaponFOVScale
-View and input	49979C29@1	f32	55725	19055	WalkMoveScale
-View and input	123E1F55@1	i32	2139	58861	PingWheelDelayGpad
-View and input	68573C1D@1	i32	33351	58861	PingWheelDelayKBM
-Touch	08795F01@0	f32	14695	9383	ViewTouchHorzSensitivity
-Touch	521F5D27@0	f32	14695	46990	ViewTouchVertSensitivity
-Touch	BBCDCF4C@0	f32	25547	41052	AdsTouchSensitivityMultiplier
-Touch	403318CB@0	f32	25547	41052	AdsLowZoomTouchSensitivityMultiplier
-Touch	DBE38AF7@0	f32	25547	21371	AdsHighZoomTouchSensitivityMultiplier
-Touch	4EC7915B@0	f32	2795	21371	HoldBreathTouchSensitivityMultiplier
-Camera and aerial	4D934C4D@0	f32	14695	62110	Camera_smooth_factor
-Camera and aerial	68C5EF59@0	f32	14695	65063	Aerialcam_animation_min_duration
-Camera and aerial	7CB39C17@0	f32	14695	65063	Aerialcam_animation_max_duration
-Camera and aerial	EAE62352@0	f32	14695	7764	Aerialcam_yaw
-Camera and aerial	FC537D8A@0	f32	14695	47578	Aerialcam_horizontal_smooth_modifier
-Camera and aerial	8554DCBC@0	f32	14695	47578	Aerialcam_vertical_smooth_modifier
-Camera and aerial	EF81447C@0	f32	14695	21371	Aerialcam_rotation_smooth_modifier
-Camera and aerial	8EAF5B13@0	f32	14695	34145	Aerialcam_horizontal_speed
-Camera and aerial	D72CD185@0	f32	14695	19455	Aerialcam_vertical_speed
-Freecam	084E1D42@0	f32	14695	13783	Freecam_gamepad_sensitivity
-Freecam	7807F632@0	f32	14695	13783	Freecam_mouse_sensitivity
-Freecam	106B7D09@0	f32	14695	34240	Freecam_gamepad_smooth_factor
-Freecam	3EE8D0D9@0	f32	14695	34240	Freecam_mouse_smooth_factor
-Freecam	D4261084@0	f32	14695	5108	Freecam_default_fov
-Freecam	1FD0468A@0	f32	14695	40397	Freecam_horizontal_smooth_modifier
-Freecam	EE383DBC@0	f32	14695	40397	Freecam_vertical_smooth_modifier
-Freecam	72EB9C13@0	f32	14695	37288	Freecam_horizontal_speed
-Freecam	B234EA85@0	f32	14695	9847	Freecam_vertical_speed
-Freecam	AABE3BFD@0	f32	14695	38787	Freecam_speed_fast_factor
-Freecam	8C4603CC@0	f32	14695	19455	Freecam_speed_slow_factor
-Freecam BR	BB399740@0	f32	14695	595	Freecam_br_horizontal_speed
-Freecam BR	17279162@0	f32	14695	21371	Freecam_br_vertical_speed
-Freecam BR	1A44AD98@0	f32	14695	43496	Freecam_br_speed_fast_factor
-Freecam BR	0222A38D@0	f32	14695	47620	Freecam_br_speed_slow_factor
-Orbital	C5899DFD@0	f32	14695	53301	Orbitalcam_gamepad_sensitivity
-Orbital	FEA83719@0	f32	14695	53301	Orbitalcam_mouse_sensitivity
-Orbital	8E0FDC5E@0	f32	14695	46350	Orbitalcam_gamepad_smooth_factor
-Orbital	61B1BFE2@0	f32	14695	34240	Orbitalcam_mouse_smooth_factor
-Orbital	1BC54D72@0	f32	14695	53301	Orbitalcam_player_movement_smooth_factor
-Orbital	A4108446@0	f32	14695	56539	Orbitalcam_fixed_base_distance
-Orbital	34A5A7BB@0	f32	14695	6692	Orbitalcam_fixed_vertical_offset
+group	key	kind	A	B	label	mode	spec
+View and input	E48A0995@1	f32	32953	50711	ViewHorzCustomSensitivity	legacy	-
+View and input	9850A44B@1	f32	32953	50711	ViewVertCustomSensitivity	legacy	-
+View and input	C68F23E3@0	bool	57752	20945	ThirdPersonADSCorrectionLockOnGpad	legacy	-
+View and input	A3C1877A@0	f32	55232	7764	WeaponFOVScale	legacy	-
+View and input	49979C29@1	f32	55725	19055	WalkMoveScale	legacy	-
+Touch	08795F01@0	f32	14695	9383	ViewTouchHorzSensitivity	legacy	-
+Touch	521F5D27@0	f32	14695	46990	ViewTouchVertSensitivity	legacy	-
+Touch	BBCDCF4C@0	f32	25547	41052	AdsTouchSensitivityMultiplier	legacy	-
+Touch	403318CB@0	f32	25547	41052	AdsLowZoomTouchSensitivityMultiplier	legacy	-
+Touch	DBE38AF7@0	f32	25547	21371	AdsHighZoomTouchSensitivityMultiplier	legacy	-
+Touch	4EC7915B@0	f32	2795	21371	HoldBreathTouchSensitivityMultiplier	legacy	-
+Camera and aerial	4D934C4D@0	f32	14695	62110	Camera_smooth_factor	legacy	-
+Camera and aerial	68C5EF59@0	f32	14695	65063	Aerialcam_animation_min_duration	legacy	-
+Camera and aerial	7CB39C17@0	f32	14695	65063	Aerialcam_animation_max_duration	legacy	-
+Camera and aerial	EAE62352@0	f32	14695	7764	Aerialcam_yaw	legacy	-
+Camera and aerial	FC537D8A@0	f32	14695	47578	Aerialcam_horizontal_smooth_modifier	legacy	-
+Camera and aerial	8554DCBC@0	f32	14695	47578	Aerialcam_vertical_smooth_modifier	legacy	-
+Camera and aerial	EF81447C@0	f32	14695	21371	Aerialcam_rotation_smooth_modifier	legacy	-
+Camera and aerial	8EAF5B13@0	f32	14695	34145	Aerialcam_horizontal_speed	legacy	-
+Camera and aerial	D72CD185@0	f32	14695	19455	Aerialcam_vertical_speed	legacy	-
+Freecam	084E1D42@0	f32	14695	13783	Freecam_gamepad_sensitivity	legacy	-
+Freecam	7807F632@0	f32	14695	13783	Freecam_mouse_sensitivity	legacy	-
+Freecam	106B7D09@0	f32	14695	34240	Freecam_gamepad_smooth_factor	legacy	-
+Freecam	3EE8D0D9@0	f32	14695	34240	Freecam_mouse_smooth_factor	legacy	-
+Freecam	D4261084@0	f32	14695	5108	Freecam_default_fov	legacy	-
+Freecam	1FD0468A@0	f32	14695	40397	Freecam_horizontal_smooth_modifier	legacy	-
+Freecam	EE383DBC@0	f32	14695	40397	Freecam_vertical_smooth_modifier	legacy	-
+Freecam	72EB9C13@0	f32	14695	37288	Freecam_horizontal_speed	legacy	-
+Freecam	B234EA85@0	f32	14695	9847	Freecam_vertical_speed	legacy	-
+Freecam	AABE3BFD@0	f32	14695	38787	Freecam_speed_fast_factor	legacy	-
+Freecam	8C4603CC@0	f32	14695	19455	Freecam_speed_slow_factor	legacy	-
+Freecam BR	BB399740@0	f32	14695	595	Freecam_br_horizontal_speed	legacy	-
+Freecam BR	17279162@0	f32	14695	21371	Freecam_br_vertical_speed	legacy	-
+Freecam BR	1A44AD98@0	f32	14695	43496	Freecam_br_speed_fast_factor	legacy	-
+Freecam BR	0222A38D@0	f32	14695	47620	Freecam_br_speed_slow_factor	legacy	-
+Orbital	C5899DFD@0	f32	14695	53301	Orbitalcam_gamepad_sensitivity	legacy	-
+Orbital	FEA83719@0	f32	14695	53301	Orbitalcam_mouse_sensitivity	legacy	-
+Orbital	8E0FDC5E@0	f32	14695	46350	Orbitalcam_gamepad_smooth_factor	legacy	-
+Orbital	61B1BFE2@0	f32	14695	34240	Orbitalcam_mouse_smooth_factor	legacy	-
+Orbital	1BC54D72@0	f32	14695	53301	Orbitalcam_player_movement_smooth_factor	legacy	-
+Orbital	A4108446@0	f32	14695	56539	Orbitalcam_fixed_base_distance	legacy	-
+Orbital	34A5A7BB@0	f32	14695	6692	Orbitalcam_fixed_vertical_offset	legacy	-
+Additional controls	10CF77F5@0	string	54236	7764	ActiveRollAssistGpad	options	off|partial|always
+Additional controls	4762653D@0	string	54236	7764	ActiveRollAssistKBM	options	off|partial|always
+Additional controls	FD7AF77E@0	string	54236	43096	ActiveRollAutoMountaineerGpad	options	off|partial|always
+Additional controls	1D452990@0	string	54236	43096	ActiveRollAutoMountaineerKBM	options	off|partial|always
+Additional controls	C6AC825D@0	string	27883	7764	ActiveRollCameraGpad	options	third_person|first_person
+Additional controls	3A6382B5@0	string	27883	7764	ActiveRollCameraKBM	options	third_person|first_person
+Additional controls	E7067785@0	string	59871	7764	ActiveRollVignetting	options	off|on
+Touch	DF0E6111@0	f32	25547	21371	Ads2xZoomTouchSensitivityMultiplier	range	0.1 4 0.05
+Touch	35BFA553@0	f32	25547	21371	Ads4xZoomTouchSensitivityMultiplier	range	0.1 4 0.05
+Touch	4139878D@0	f32	25547	21371	Ads6xZoomTouchSensitivityMultiplier	range	0.1 4 0.05
+Touch	06E0AD2F@0	f32	25547	21371	Ads8xZoomTouchSensitivityMultiplier	range	0.1 4 0.05
+Additional controls	D25E9DBC@0	bool	57752	48403	ADSAutoFireGpad	switch	-
+Additional controls	E70A8BCE@0	bool	57752	48403	ADSAutoFireKBM	switch	-
+Additional choices	802B84C4@1	string	47039	7764	ADSStickSwap	supplement	after_zoom
+Additional controls	52570F22@0	bool	57752	20945	AimAssistFOVScale	switch	-
+Touch	43A7B8FC@0	bool	57752	20945	AimAssistTouch	switch	-
+Additional choices	8F3AF2B0@1	string	16020	11445	AimResponseCurveType	supplement	linear
+Touch	6722E088@0	f32	14695	21371	AirVehicleTouchSensitivityMultiplier	range	0.1 4 0.05
+Additional controls	6AE0B504@0	bool	57752	48403	AllowDeathVoiceChat	switch	-
+Additional controls	C2549714@0	bool	57752	20945	AltFirePullsTriggerKBM	switch	-
+Additional controls	B8841649@0	bool	57752	48403	AlwaysBlockClanInvites	switch	-
+Additional controls	1D21AA4B@0	f32	27912	56539	AmmoCounterOpacityPercent	range	0 100 1
+Touch	7ADE724B@1	string	21699	7764	ArmorPlateApplyTouch	options	tap_single|tap_all
+Touch	3B1F7E23@0	bool	57752	20945	AutoCrouchTouch	switch	-
+Touch	AB21D597@1	bool	17649	20945	AutoDoorBashTouch	switch	-
+Touch	C0212788@0	bool	57752	48403	AutoDoorPeekTouch	switch	-
+Additional controls	D5E7CBAD@0	bool	57752	20945	AutoFireAtEnemyEquipmentGpad	switch	-
+Additional controls	31AE0BC5@0	bool	57752	20945	AutoFireAtEnemyEquipmentKBM	switch	-
+Additional controls	EDE6DC3C@0	bool	57752	48403	AutoFireAtEnemyVehicles	switch	-
+Additional controls	341407A6@0	bool	57752	20945	AutoFireAtEnemyVehiclesGpad	switch	-
+Additional controls	54F4A708@0	bool	57752	20945	AutoFireAtEnemyVehiclesKBM	switch	-
+Additional controls	879B3623@0	bool	57752	48403	AutoFireAtNeutralVehicles	switch	-
+Additional controls	446A3182@0	bool	57752	48403	AutoFireCrosshair	switch	-
+Additional controls	EE379CD8@0	bool	57752	20945	AutoFireEnableSniperGpad	switch	-
+Additional controls	39A97E4A@0	bool	57752	20945	AutoFireEnableSniperKBM	switch	-
+Additional controls	5AB83BC6@0	bool	57752	48403	AutofireLimitRange	switch	-
+Additional controls	C2283BAC@0	bool	57752	48403	AutoFireOnlyADSGpad	switch	-
+Additional controls	929F0B3E@0	bool	57752	48403	AutoFireOnlyADSKBM	switch	-
+Touch	26EA314B@0	bool	57752	20945	AutoForwardCancelsADSTouch	switch	-
+Additional choices	9AF06424@1	string	18044	7764	AutoForwardInputSequence	supplement	double_tap
+Additional controls	83CDEB59@0	bool	57752	20945	AutoGrabWeapons	switch	-
+Additional controls	B1FECC5F@0	bool	57752	20945	AutoGrabWeaponsFirstFilter	switch	-
+Additional controls	892736D6@0	bool	57752	20945	AutoJoinPartyVoiceChat	switch	-
+Touch	0450B461@0	bool	57752	20945	AutoLadderTouch	switch	-
+Additional controls	4873C381@0	bool	57752	48403	AutoLootAllGpad	switch	-
+Additional controls	4F8CC5A9@0	bool	57752	48403	AutoLootAllKBM	switch	-
+Touch	B1AEA0A0@0	bool	57752	20945	AutoMantleAllSpeedZoneTouch	switch	-
+Touch	4740E535@0	bool	57752	48403	AutoMantleAnyDirectionTouch	switch	-
+Additional controls	16BC5DEF@0	bool	57752	48403	AutoMantleKBM	switch	-
+Touch	28088C98@0	bool	57752	20945	AutoMantleTouch	switch	-
+Touch	2F42B6F1@0	bool	57752	20945	AutoMeleeTouch	switch	-
+Additional controls	AAB81B30@0	bool	57752	48403	AutoTriggerHoldBreathEnabledGpad	switch	-
+Additional controls	524D4952@0	bool	57752	48403	AutoTriggerHoldBreathEnabledKbm	switch	-
+Touch	B4A2CE75@0	bool	57752	48403	AutoTriggerHoldBreathEnabledTouch	switch	-
+Touch	57468764@0	bool	57752	20945	AutoTurnCornersTouch	switch	-
+Additional controls	7068A5A7@1	bool	17649	20945	BackpackDragAndDrop	switch	-
+Additional controls	EB5B4A31@0	i32	60079	7764	BodyFontSize	options	0|1|2
+Additional controls	D1BADC9A@0	bool	57752	20945	BRSquadmateOutline	switch	-
+Additional controls	BB87574C@0	bool	57752	20945	callout_splash_callout_messaging_toggle	switch	-
+Additional controls	5002CB52@0	bool	57752	20945	callout_splash_category_down_toggle	switch	-
+Additional controls	C52E0613@0	i32	60079	7764	CalloutFontSize	options	0|1|2
+Additional controls	D5A709D6@0	bool	57752	48403	canAutoToggleGasMaskGamepad	switch	-
+Additional controls	45D49299@1	bool	17649	48403	canAutoToggleGasMaskKBM	switch	-
+Additional controls	972F0E83@2	string	34190	7764	CenterDotScale	options	small|large
+Spectator	7723081A@0	bool	57752	20945	CoDCaster_Announcements	switch	-
+Spectator	8F251367@0	bool	57752	48403	Codcaster_dataview	switch	-
+Spectator	9FCDE85A@0	bool	57752	48403	Codcaster_fieldupgrade_view	switch	-
+Spectator	E3472373@0	bool	57752	20945	Codcaster_fieldupgrades_notification	switch	-
+Spectator	D2609A6A@0	bool	57752	48403	Codcaster_fullscreen_map	switch	-
+Spectator	6843CC5B@0	bool	57752	48403	Codcaster_hidelayer	switch	-
+Spectator	7BD92934@0	bool	57752	48403	CoDCaster_JerseyNumbers	switch	-
+Spectator	6A729DE2@0	bool	57752	20945	CoDCaster_Killfeed	switch	-
+Spectator	0A4D4E40@0	bool	57752	48403	Codcaster_killstreak_view	switch	-
+Spectator	4A8CBDB1@0	bool	57752	20945	Codcaster_killstreaks_notification	switch	-
+Spectator	62B5CE8D@0	bool	57752	20945	CoDCaster_Minimap	switch	-
+Spectator	D2BCB4A0@0	bool	57752	20945	Codcaster_nameplates	switch	-
+Spectator	7DCD096E@0	bool	57752	20945	Codcaster_nameplates_name	switch	-
+Spectator	B9F8DB28@0	bool	57752	20945	Codcaster_nameplates_number	switch	-
+Spectator	8B9EF4BB@0	bool	57752	20945	CoDCaster_ObjectiveStatus	switch	-
+Spectator	25097CF9@0	bool	57752	20945	Codcaster_playercard	switch	-
+Spectator	9B963CA2@0	bool	57752	20945	Codcaster_playercard_equipment	switch	-
+Spectator	819BED49@0	bool	57752	48403	Codcaster_playercard_portrait	switch	-
+Spectator	E1670871@0	bool	57752	20945	Codcaster_playercard_streaks	switch	-
+Spectator	FAE4B932@0	bool	57752	20945	Codcaster_playercard_weapon	switch	-
+Spectator	AECFD687@0	bool	57752	48403	CoDCaster_PlayerList	switch	-
+Spectator	8BE854B7@0	bool	57752	20945	CoDCaster_PlayerNumbers	switch	-
+Spectator	55793F07@0	bool	57752	20945	Codcaster_playernumbers_minimap	switch	-
+Spectator	97AA8187@0	bool	57752	48403	Codcaster_playernumbers_playercard	switch	-
+Spectator	059D3B2D@0	bool	57752	20945	Codcaster_playernumbers_teamlist	switch	-
+Spectator	F6A97421@0	bool	57752	20945	Codcaster_scoreheader	switch	-
+Spectator	57DFCB03@0	bool	57752	48403	Codcaster_seriesscore	switch	-
+Spectator	4DB98D5B@0	bool	57752	48403	Codcaster_socialshortcut	switch	-
+Spectator	A63E7781@0	bool	57752	48403	Codcaster_sponsors	switch	-
+Spectator	5EED34E9@0	bool	57752	20945	Codcaster_statuseffect	switch	-
+Spectator	CDFBEDC2@0	bool	57752	48403	Codcaster_team_identity	switch	-
+Spectator	9F8CF8A7@0	bool	57752	20945	CoDCaster_TeamList	switch	-
+Spectator	28C5A171@0	bool	57752	20945	Codcaster_waypoint_markers	switch	-
+Spectator	B437F9B6@0	bool	57752	20945	CoDCaster_XRAY	switch	-
+Spectator	A16F17BD@0	bool	57752	20945	Codcaster_xray_loadout	switch	-
+Spectator	9C5E456F@0	bool	57752	48403	Codcaster_xray_objectives	switch	-
+Additional controls	DAAD86FF@0	bool	57752	20945	CompassTacmapRetainZoomLevel	switch	-
+Additional controls	D41582FB@0	bool	57752	20945	CompassVis_sp	switch	-
+Additional controls	C3418FC7@1	string	46197	7764	ControllerHapticsLevel	options	off|full
+Additional controls	1BDFFD65@1	f32	6996	21371	CrosshairAlpha	range	0 1 0.01
+Additional choices	22AD4813@1	string	4429	11445	CrouchType	supplement	hold
+Touch	34B87D28@0	bool	57752	48403	CustomZoomSensitivityEnabledTouch	switch	-
+Additional controls	DBF30F9E@0	i32	6165	11445	CutParachuteInputSharedKBMEnabled	options	0|1
+Additional controls	CD2C37EA@0	string	52259	43096	DangerPingBehaviorGpad	options	double_tap|single_tap
+Additional controls	E4B51550@0	i32	60079	7764	DetailFontSize	options	0|1|2
+Additional controls	A5CDF37E@0	bool	57752	48403	DisplayConnectionMeter	switch	-
+Additional controls	D2DCA45F@0	bool	57752	20945	DisplayInviteNotification	switch	-
+Additional controls	3A2BFCC6@0	bool	57752	48403	DisplayNameTag	switch	-
+Additional controls	8A47A271@0	bool	57752	48403	DisplayTelemetryBandwidth	switch	-
+Additional controls	42E4AE47@0	bool	57752	48403	DisplayTelemetryBatteryStatus	switch	-
+Additional controls	FA2811FA@0	bool	57752	20945	DisplayTelemetryBatteryStatus_Handheld	switch	-
+Additional choices	13A2530E@1	i32	5024	51152	DoubleTapPingDelayGpad	supplement	1000
+Additional controls	95012260@1	i32	40676	51152	DoubleTapPingDelayKBM	options	200|350|1000
+Additional controls	15717993@1	bool	17649	20945	DynamicCrosshairEnabled	switch	-
+Additional controls	F904261A@0	i32	6165	7764	emoteWheelPositionGpd	options	0|1
+Additional controls	18FF3277@0	i32	6165	7764	emoteWheelPositionKbm	options	0|1
+Additional controls	7ECE64DC@0	bool	57752	48403	EnableKillstreakMinimalMode	switch	-
+Additional controls	F4BB84E5@0	f32	27912	56539	EquipmentPanelOpacityPercent	range	0 100 1
+Additional controls	0CCCD0A3@0	bool	57752	20945	FireAimInterpolationEnabledKBM	switch	-
+Touch	0A652CF5@0	bool	57752	48403	FixedMovementJoystickTouch	switch	-
+Spectator	67FF65AB@0	bool	57752	48403	Freecam_clipping_enabled	switch	-
+Spectator	A815DB51@0	bool	57752	48403	Freecam_pucks_enabled	switch	-
+Additional controls	5C5152DD@0	i32	6165	11445	FreeLookParachuteInputSharedKBMEnabled	options	0|1
+Additional controls	1DA9A0AA@0	f32	27912	56539	GlobalPlayerSplashOpacityPercent	range	0 100 1
+Additional choices	3C6BFC3A@1	string	37804	39783	GpadButtonsConfig	supplement	buttons_tactical|buttons_lefty|buttons_nomad|buttons_nomad_tactical|buttons_bumper_jumper|buttons_bumper_jumper_tactical|buttons_stick_and_move|buttons_brawler|buttons_beast
+Additional controls	FF2CE2EF@1	string	24537	11445	GroundMantleBehavior	options	jump|none
+Motion sensor	37E2A820@1	string	2720	7764	GyroBehavior	supplement	always_on|ads_only|hip_only
+Motion sensor	C84F0EB4@0	string	60628	7764	GyroBehaviorWeapon	supplement	ads_only|hip_only
+Motion sensor	F219A5F3@0	f32	14695	21371	GyroBehaviorWeaponSensitivityADS	range	0.1 4 0.05
+Motion sensor	DA7755F4@0	f32	14695	21371	GyroBehaviorWeaponSensitivityHip	range	0.1 4 0.05
+Motion sensor	5E0CDFE7@1	string	56083	7764	GyroFlickStickActivation	options	disabled|always_on
+Motion sensor	537C0362@1	f32	13780	7707	GyroFlickStickThreshold	range	0.1 0.95 0.01
+Motion sensor	6D34D3C6@1	f32	51067	47620	GyroFlickStickTime	range	0.1 5 0.05
+Motion sensor	B3E42582@1	f32	6996	7764	GyroInputSteadyingInitialScale	range	0 1 0.01
+Motion sensor	E3ED959F@1	f32	8568	7764	GyroInputSteadyingThreshold	range	0 180 0.5
+Motion sensor	0204AEAF@1	string	17630	7764	GyroRatchetingAction	options	disabled|melee|sprint
+Motion sensor	886A7671@1	f32	43999	21371	GyroSensitivityHorizontal	range	0 40 0.05
+Motion sensor	EA196973@1	f32	43999	21371	GyroSensitivityVertical	range	0 40 0.05
+Motion sensor	7AAE70F1@0	bool	57752	48403	GyroTurretVehicleEnabled	switch	-
+Touch	D883DABF@0	bool	57752	48403	HighPriorityArmorTouch	switch	-
+Additional controls	251A5F15@0	bool	57752	20945	HighVisibilityModeInteractables	switch	-
+Additional controls	6AB6C6F4@0	f32	54363	21371	HitmarkerAlpha	range	0 1 0.01
+Additional controls	6B5142CE@0	bool	57752	20945	HitMarkerDisplay	switch	-
+Additional controls	B5175F16@0	bool	57752	20945	HoldAutomaticFireGamepad	switch	-
+Additional controls	7DB37DD9@0	bool	57752	20945	HoldAutomaticFireKBM	switch	-
+Additional controls	9A9CA046@0	bool	57752	20945	HUDInfoVisibility	switch	-
+Additional controls	35223E04@0	bool	57752	20945	HUDMotion	switch	-
+Additional controls	7FD0F016@0	bool	57752	20945	HudVisibility	switch	-
+Additional controls	93E6170D@0	i32	6165	7764	InputRelatedPrompts	options	0|1|2
+Touch	1EDC9B60@0	bool	57752	48403	InvertPitchTouch	switch	-
+Touch	8F7C962B@0	bool	57752	48403	InvertYawTouch	switch	-
+Additional controls	3E06CA33@0	bool	57752	20945	JuggMusicEnableDefault	switch	-
+Additional controls	1D17B712@0	string	53420	11445	JukeBehaviorSetting	options	double_tap|single_tap
+Additional controls	9E97F97D@0	f32	27912	56539	KilledMessageOpacityPercent	range	0 100 1
+Touch	7CC13F59@0	f32	14695	21371	LandVehicleTouchSensitivityMultiplier	range	0.1 4 0.05
+Additional controls	61EBF476@0	bool	57752	20945	LeanEnabled	switch	-
+Additional controls	1967B75D@1	string	44291	11445	LedgeHangMantleBehaviorGpad	options	movement_based|mantle_only
+Additional controls	57D099B5@1	string	44291	11445	LedgeHangMantleBehaviorKBM	options	movement_based|mantle_only
+Touch	C609B064@0	bool	57752	48403	MantleAssistBackwardsTouch	switch	-
+Additional choices	4FC49A3D@0	string	7350	7764	MantleAssistCheckAngleGamepad	supplement	medium
+Additional controls	75C4214A@0	string	7350	7764	MantleAssistCheckAngleKBM	options	extra_tight|medium|loose
+Touch	2F5F4431@0	bool	57752	48403	MantleAssistSidewaysTouch	switch	-
+Touch	346B17CC@0	bool	57752	48403	MantleAssistTacSprintOnlyTouch	switch	-
+Additional controls	F50462A1@0	bool	57752	20945	MantleStanceQueueingGpad	switch	-
+Additional controls	CF5C0649@0	bool	57752	20945	MantleStanceQueueingKBM	switch	-
+Additional controls	BE4C5DBE@0	f32	61588	56539	MinimapIconScalePercent	range	75 125 1
+Additional controls	3B3FE214@0	string	23300	7764	MinimapInfoVisibility	options	all|players_only|objectives_only
+Additional controls	7C623EDE@0	f32	27912	56539	MinimapOpacityPercent	range	0 100 1
+Additional controls	B4C88037@0	f32	31164	56539	MinimapScalePercent	range	75 150 1
+Additional controls	CFF36C76@0	string	7975	7764	MotionControlBorder	options	border_off|border_thin|border_thick
+Additional controls	73201359@0	string	47285	7764	MotionControlBorderColor	options	border_black|border_dark_blue|border_gray
+Additional controls	2A61A1FF@0	f32	27912	44294	MotionControlBorderOpacity	range	0 100 1
+Additional controls	5C1A2EB3@0	string	38258	7764	MotionControlDotGrid	options	dot_grid_off|dot_grid_standard|dot_grid_sparse|dot_grid_dense
+Additional controls	3E3997CB@0	i32	6165	11445	MotionControlDotGridThickness	options	0|1|2|3|4
+Additional controls	4C4765A2@0	string	6647	7764	MotionControlHorizontalLine	options	horizontal_line_off|horizontal_line_standard|horizontal_line_extended|horizontal_line_largest
+Additional controls	2EA5F49C@0	i32	6165	11445	MotionControlHorizontalLineThickness	options	0|1|2|3|4
+Additional controls	A58C087D@0	string	8395	7764	MotionControlVignettageColor	options	vignette_black|vignette_dark_blue|vignette_gray
+Additional controls	3920F1FB@0	f32	27912	44294	MotionControlVignettageOpacity	range	0 100 1
+Additional controls	C1FF4C53@0	f32	27912	56539	MotionControlVisualAnchorsOpacity	range	0 100 1
+Additional choices	6C92030C@1	string	63988	58629	MountButtonConfig	supplement	double_ads|disabled
+Additional choices	D7061878@1	string	63988	55471	MountButtonConfigKBM	supplement	ads|disabled|ads_interact
+Additional controls	3703FE0F@0	bool	57752	20945	MountPullAwayEnabledGamepad	switch	-
+Additional controls	649D6630@0	i32	53673	11445	MountPullAwayEnabledKBM	options	0|1
+Touch	A39A782B@0	bool	57752	20945	MountPullAwayEnabledTouch	switch	-
+Additional controls	A7504DDA@0	bool	57752	20945	MPTeammateOutline	switch	-
+Additional controls	46978AAC@0	bool	57752	48403	MuteSquadmatePings	switch	-
+Additional choices	47568AFC@0	string	16321	7764	NameplateDisplay	supplement	icon_only
+Additional controls	6ADF5FDC@0	f32	27912	56539	NotificationFeedOpacityPercent	range	0 100 1
+Additional controls	ACA74AB3@0	f32	27912	56539	ObitFeedOpacityPercent	range	0 100 1
+Additional controls	6EFA9ED0@1	i32	1101	11445	OpenParachuteInputSharedKBMEnabled	options	0|1
+Additional controls	E5A922AB@1	string	15319	11445	ParachuteAutoDeployBehaviorKBMPremium	options	once|disabled|safe_jump
+Additional controls	0FC9E144@0	bool	57752	20945	ParallaxEffects	switch	-
+Additional controls	60F71709@0	bool	57752	20945	PickUpFeedVis	switch	-
+Touch	9245B21C@0	bool	57752	48403	PrimaryFireButtonSnapTouch	switch	-
+Additional controls	71ABE9AD@1	string	4429	11445	ProneType	options	toggle|goto|hold
+Additional controls	0BCF8911@0	bool	57752	48403	PushToTalkEnabledOnMatchStart	switch	-
+Additional controls	C22C6423@0	bool	57752	20945	ReceiveCustomChannelInviteNotifications	switch	-
+Additional controls	02556C3B@0	bool	57752	20945	ReceiveCustomChannelNewMembersNotifications	switch	-
+Additional controls	EBF6F51E@0	bool	57752	20945	ReceiveCustomChannelNewMessagesNotifications	switch	-
+Additional controls	643E367D@0	bool	57752	20945	ReceiveFriendRequestNotifications	switch	-
+Additional controls	C210C024@0	bool	57752	20945	ReceiveGroupInviteNotifications	switch	-
+Additional controls	B6E1CD8B@0	bool	57752	48403	ReceiveGroupNewMessagesNotifications	switch	-
+Additional controls	EA9AD2F2@0	bool	57752	20945	ReceiveOnlineFriendsNotifications	switch	-
+Additional controls	2692DB28@0	bool	57752	20945	ReceivePartyNewMessagesNotifications	switch	-
+Additional controls	5E09AA95@0	bool	57752	20945	ReceiveVoiceChatStartedNotifications	switch	-
+Additional controls	D6370BF2@0	bool	57752	20945	ReceiveWhisperNewMessagesNotifications	switch	-
+Additional controls	CF9A2BAF@0	f32	27912	56539	ScoreFeedOpacityPercent	range	0 100 1
+Additional choices	1E790B0B@0	string	21780	11445	slideAndDtpHoldTimeGpad	supplement	short
+Additional choices	70A09DA3@0	string	21780	11445	slideAndDtpHoldTimeKBM	supplement	long
+Additional choices	E10F75D9@1	string	78	7764	SlideDiveBehaviorGamepad	supplement	dive_tap|slide_only|dive_only
+Additional controls	E1187E50@0	bool	57752	48403	SlideDiveInvertHoldGamepad	switch	-
+Additional controls	40EA8D9E@1	bool	17649	48403	SortKillstreaksByEarned	switch	-
+Additional controls	67BBC2FE@0	bool	57752	20945	SoundControllerSpeakerEnabled	switch	-
+Additional controls	FDEB806F@1	bool	17649	48403	SprintCancelsReloadGpad	switch	-
+Additional controls	FDEB806F@2	string	56896	7764	SprintCancelsReloadGpad	options	off|on
+Additional controls	F01DD007@1	bool	17649	48403	SprintCancelsReloadKBM	switch	-
+Additional controls	F01DD007@2	string	56896	7764	SprintCancelsReloadKBM	options	off|on
+Additional choices	505AA796@0	i32	60079	7764	SubtitlesFontSize	supplement	2
+Additional controls	FF332529@0	i32	60079	11445	SubtitlesFontSize_Handheld	options	0|1|2
+Additional controls	80D53CC3@0	i32	60079	7764	SubtitleSpeakerDirection	options	0|1
+Additional controls	250FD1FD@0	i32	60079	7764	SubtitleSpeakerName	options	0|1
+Additional controls	34130DE5@0	bool	57752	20945	SubtitlesUV	switch	-
+Additional controls	52D965B9@1	string	53916	7764	TacticalADSResetBehaviorKBM	options	disabled|upon death
+Additional choices	71618A92@1	string	31582	11445	TacticalSprintGpad	supplement	single_tap_run
+Additional choices	FE942404@1	string	31582	11445	TacticalSprintKBM	supplement	double_tap
+Additional controls	31739CC1@0	bool	57752	20945	TextChatEnabled	switch	-
+Additional controls	8338F2E0@0	i32	60079	7764	TextChatFontSizeIndex	options	0|1|2
+Additional controls	F05DFAB7@0	i32	60079	11445	TextChatFontSizeIndex_Handheld	options	0|1|2
+Additional choices	ECAD2BCF@0	f32	22435	21371	TextScaling	supplement	1.2
+Additional controls	25FB84E2@0	f32	22435	41424	TextScaling_Handheld	options	1|1.2|1.4
+Additional controls	01DD01AD@1	bool	17649	20945	ThirdPersonADSCorrectionGpad	switch	-
+Additional choices	F2F42EAD@0	string	17928	7764	ThirdPersonParachuteCamActivation	supplement	on
+Touch	AE3E465D@1	bool	17649	20945	ToggleADSEnabledTouch	switch	-
+Additional controls	7F14D62D@1	bool	17649	20945	ToggleADSInterruptionGamepad	switch	-
+Additional controls	92D4B7DF@1	bool	17649	48403	ToggleADSInterruptionKeyboard	switch	-
+Touch	A7AB04BE@1	bool	17649	48403	ToggleHoldBreathEnabledTouch	switch	-
+Additional controls	CF0E1667@0	bool	57752	48403	ToggleKeybindVisibility	switch	-
+Additional controls	B531D428@1	bool	17649	20945	ToggleQuickInventory	switch	-
+Additional controls	F2056CD9@0	bool	57752	48403	ToggleQuickInventoryDynamic	switch	-
+Additional controls	9C5B4265@1	bool	17649	48403	ToggleRadialWidgetGamepad	switch	-
+Additional controls	B2584B85@0	bool	57752	20945	ToggleSquadMission	switch	-
+Additional controls	ABCFC7CF@0	bool	57752	20945	ToggleSquadMissionCursor	switch	-
+Additional choices	D32022A0@1	string	5663	63380	ToggleTacticalADSConfig	supplement	disabled|ads_sprint
+Additional choices	A7138DEC@1	string	5663	43096	ToggleTacticalADSConfigKBM	supplement	double_ads|ads_armor|ads_alt_fire
+Additional controls	623576FB@0	bool	57752	48403	ToggleUseInteractEnableGpad	switch	-
+Additional choices	10BD1EB6@1	string	16431	7764	VehicleFreeLookActivationKBM	supplement	toggle
+Additional controls	A85884AD@0	string	58381	7764	VoiceMuteStrategy	options	unmute|mute_all_but_party
+Additional controls	4B501694@1	bool	17649	20945	WeaponSwitchWrapAround	switch	-
+Additional controls	96645C63@0	bool	57752	20945	zmHealthbarVisible	switch	-
+Colors	47FD51D1@0	word32	29045	25938	Codcaster_team_allies_color1	color	0 16777215 1
+Colors	44FD4D18@0	word32	29045	32545	Codcaster_team_allies_color2	color	0 16777215 1
+Colors	45FD4EAB@0	word32	29045	33202	Codcaster_team_allies_color3	color	0 16777215 1
+Colors	D2E433B4@0	word32	29045	1047	Codcaster_team_axis_color1	color	0 16777215 1
+Colors	D5E4386D@0	word32	29045	32545	Codcaster_team_axis_color2	color	0 16777215 1
+Colors	D4E436DA@0	word32	29045	19707	Codcaster_team_axis_color3	color	0 16777215 1
+Colors	1B733458@0	word32	29045	7764	ColorCustomizationAllyAdvancedColor	color	0 16777215 1
+Colors	F760470F@0	word32	29045	7764	ColorCustomizationContestedAdvancedColor	color	0 16777215 1
+Colors	D366581C@0	word32	29045	7764	ColorCustomizationEnemyAdvancedColor	color	0 16777215 1
+Colors	FE3F0259@0	word32	29045	7764	ColorCustomizationNeutralAdvancedColor	color	0 16777215 1
+Colors	0F391D68@0	word32	29045	7764	ColorCustomizationPartyAdvancedColor	color	0 16777215 1
+Colors	61AA1011@0	word32	29045	7764	ColorCustomizationSquad1AdvancedColor	color	0 16777215 1
+Colors	36738742@0	word32	29045	7764	ColorCustomizationSquad2AdvancedColor	color	0 16777215 1
+Colors	EC506F87@0	word32	29045	7764	ColorCustomizationSquad3AdvancedColor	color	0 16777215 1
+Colors	4A7C9AD8@0	word32	29045	7764	ColorCustomizationSquad4AdvancedColor	color	0 16777215 1
+Colors	E7036D7D@0	word32	29045	7764	ColorCustomizationSquad5AdvancedColor	color	0 16777215 1
+Colors	72DA943E@0	word32	29045	7764	ColorCustomizationSquad6AdvancedColor	color	0 16777215 1
+Colors	292969CD@0	word32	29045	7764	ColorCustomizationYouAdvancedColor	color	0 16777215 1
+Colors	DDB1C55F@1	word32	26497	32545	CrosshairColorCustomization	color	0 16777215 1
+Colors	B22E6875@1	word32	29045	32545	MotionControlVisualAnchorsColor	color	0 16777215 1
+Notifications	05F62D27@0	i32	60079	7764	splashes_callout_body_shield_setting_wz	options	0|1|2
+Notifications	676200AE@0	i32	60079	7764	splashes_callout_contracts_setting_wz	options	0|1|2
+Notifications	A32BBA64@0	i32	53673	7764	splashes_callout_downs_setting_mp	options	0|1
+Notifications	951E2CD0@0	i32	60079	7764	splashes_callout_downs_setting_wz	options	0|1|2
+Notifications	AEE0BA25@0	i32	60079	7764	splashes_callout_eliminations_setting_wz	options	0|1|2
+Notifications	FC6B16B3@0	i32	60079	7764	splashes_callout_gulag_setting_wz	options	0|1|2
+Notifications	67C1A225@0	i32	60079	7764	splashes_callout_killstreak_use_setting_wz	options	0|1|2
+Notifications	B41025AD@0	i32	60079	7764	splashes_callout_redeployment_setting_wz	options	0|1|2
+Notifications	FAA983D1@0	i32	60079	7764	splashes_callout_revives_setting_wz	options	0|1|2
+Notifications	BD75F75C@0	i32	60079	7764	splashes_callout_special_pickups_setting_wz	options	0|1|2
+Notifications	9F69147A@0	i32	60079	7764	splashes_update_circle_movement_setting	options	0|1|2
+Notifications	41942AA7@0	i32	60079	7764	splashes_update_contracts_setting_wz	options	0|1|2
+Notifications	2AF2833E@0	i32	60079	7764	splashes_update_gulag_setting_wz	options	0|1|2
+Notifications	EEC8D140@0	i32	60079	7764	splashes_update_killstreak_warnings_setting_wz	options	0|1|2
+Notifications	8F2560A0@0	i32	60079	7764	splashes_update_plunder_setting_wz	options	0|1|2
+Notifications	51F40F5B@0	i32	60079	7764	splashes_update_public_events_setting_wz	options	0|1|2
+Notifications	D3935AB6@0	i32	60079	7764	splashes_update_redeployment_setting_wz	options	0|1|2
+Notifications	7554043F@0	i32	60079	7764	splashes_update_resurgence_setting_wz	options	0|1|2

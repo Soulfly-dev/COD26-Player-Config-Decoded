@@ -106,12 +106,12 @@ class Files(unittest.TestCase):
         incoming = presets.recorded(editor.model(other), editor.records(other))
         rows = editor.records(base)
         result = presets.preview(target, rows, incoming)
-        self.assertEqual(len(result["choices"]), 26)
+        self.assertEqual(len(result["choices"]), 22)
         plan = dict(edits={},copies=[],choices=result["choices"])
         actual, audit = editor.assemble(base,None,plan)
         expected, _ = editor.transfer(base,other,list(result["choices"]))
         self.assertEqual(actual,expected)
-        self.assertEqual(len(audit["changes"]), 26)
+        self.assertEqual(len(audit["changes"]), 22)
         one, two = list(result["choices"])[:2]
         slot = target["controls"][one]["portable"]["slot"]
         original = result["choices"][one]["choice"]
@@ -141,7 +141,7 @@ class Files(unittest.TestCase):
         self.assertGreaterEqual(sum(c.get("vendor") is not None for _, c in allowed.values()),4)
         rows = editor.records(data)
         out, report = editor.assemble(data,None,dict(edits=edits,copies=[]))
-        self.assertEqual(len(report["changes"]), len(edits))
+        self.assertEqual(len(report["changes"]), len(edits) + 2)
         self.assertEqual(presets.read_backup(presets.backup(out)),out)
         values = presets.recorded(editor.model(out), editor.records(out))
         accepted = presets.preview(model, rows, values)

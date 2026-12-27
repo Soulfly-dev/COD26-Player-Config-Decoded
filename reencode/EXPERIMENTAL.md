@@ -10,9 +10,21 @@ Pinning a setting does not change its write access. Direct, copy-only and read-o
 
 ## Trial write guides
 
-Some camera and input records have inferred offline limits when a trial write is allowed. Those notes are write guidance for trial edits. The Experimental panel remains the user's saved list.
+The checkbox affects 333 main-profile signatures. It adds inputs on 235 read-only and 75 copy-only records, plus extra choices on 23 standard controls. A standard selection still takes the normal path when the checkbox is on. Switching it off identifies drafts that require trial permission. Share includes only approved standard values. A backup retains the original files.
 
-In the [editor](README.md), turn on **Experimental edits** and confirm before a trial write. Review one change at a time. Enter stored units in the numeric fields. Use Undo to remove a draft. Check the generated readback before considering a swap. Changed descriptors, suffixes, tags or widths can disqualify a record. The two ping delay integers at `@1` are distinct from the strings at `@2`. An accepted numeric input can still be reset by the game.
+| Storage | Trial rules | How to interpret them |
+|---|---:|---|
+| Boolean | 153 | Stored true or false. A switch may be one part of a combined menu setting |
+| Float | 72 | Includes the six motion and flick sliders, camera limits, touch and HUD controls |
+| Integer | 38 | Fixed candidate indices or captured values from related controls |
+| String | 50 | Listed tokens only. Peer tokens and spellings inferred from menu labels can be wrong |
+| Packed color | 20 | Integer 0 through 16777215. The hex display shows the stored number. Channel order is unverified |
+
+[experimental.tsv](experimental.tsv) pins each record by key, type and descriptors within main section 1. A supplement adds choices to a partial writer. An options row lists candidate tokens separated by vertical bars. Range and color rows specify a minimum, maximum and slider increment. Older camera guides retain their own rules. No arbitrary strings, protected melee edits, opaque bindings, layout bytes or device identifiers are accepted.
+
+The six motion guides are horizontal and vertical sensitivity (0–40), steadying threshold (0–180), initial scale (0–1), flick threshold (0.1–0.95) and flick time (0.1–5). Historical menus and related fields inform these estimates. They do not prove current endpoints or precision. Game Chat Voice still lacks a confirmed link. Its separately named Voice Mute Strategy control is available for an isolated trial.
+
+Turn on **Experimental edits** and confirm. Use **Hidden settings** for additional rows. Dropdowns mark trial options. Enter numeric values in stored units. Review changes and check the generated copy before any swap. A changed descriptor, scope, tag or width can disqualify a field. Ping Wheel Delay now uses the [paired standard rules](STANDARD.md).
 
 ## How to read the guides
 
@@ -44,8 +56,8 @@ Five historical actions each write two fields. The pairs are freecam mouse/gamep
 - Vertical touch sensitivity uses a tentative 0.1–1 guide, step 0.001, from older mobile settings.
 - Horizontal and vertical custom sensitivity plus four touch multipliers borrow 0.1–4 in steps of 0.05 from related stick and ADS controls. The descriptors differ. There is no demonstrated link to active controller aiming.
 
-**Eight number boxes without sliders**  
- The two ping delays, horizontal touch sensitivity, aerial yaw, camera smoothing, orbital base distance, vertical offset and player movement smoothing lack reliable paired bounds. Camera_smooth_factor and Aerialcam_yaw remain candidate spellings. The ping wheel dropdown indices are unsuitable as raw delays. Double-tap ping has separate keys. Signed trial values are allowed for yaw, vertical offset and the Weapon FOV choices. Other numbers must be nonnegative. These are limits enforced by the editor.
+**Six number boxes without sliders**
+Horizontal touch sensitivity, aerial yaw, camera smoothing, orbital base distance, vertical offset and player movement smoothing lack reliable paired bounds. Camera_smooth_factor and Aerialcam_yaw remain candidate spellings. Signed trials are allowed for yaw, vertical offset and Weapon FOV. Other numbers must be nonnegative.
 
 ## Evidence and limits
 

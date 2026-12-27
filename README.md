@@ -30,7 +30,9 @@ Use Python 3.12 and run these commands from the extracted root. The editor uses 
 
 **901 of 953 binary profile records have a matching name (94.54%).** There are 52 open records across 51 IDs. A matching spelling helps identify a field. It cannot establish what the game does with that field.
 
-The editor also reads 238 native text assignments. On the reference layout, **533** of the combined 1,191 assignments support direct editing, **119** support copying from a compatible donor and **539** are read-only under standard rules. Counts vary by build and file signatures.
+The editor also reads 238 native text assignments. On the reference layout, **542** of the combined 1,191 assignments support direct editing, **115** support copying from a compatible donor and **534** are read-only under standard rules. Counts vary by build and file signatures.
+
+**Experimental edits** adds 310 editable assignments, bringing the total to **852 of 1,191**. Another 23 standard controls gain extra choices marked Experimental. Use **Hidden settings** for additional rows under each category. The [trial guide](reencode/EXPERIMENTAL.md) explains the estimates and which values stay out of shared ZIPs.
 
 **Experimental** is the panel for settings you save while you try them. Use the flask on a setting to add or remove it. The banner reads "Track settings you're experimenting with in this panel for quick access." Pins stay in this app's local storage. There is no fixed Experimental catalog. [Quick Settings](reencode/README.md) is a separate favorites list. See the [Experimental panel](reencode/EXPERIMENTAL.md).
 

@@ -1,3 +1,7 @@
+# December 26, 2026 · Expanded editor access
+
+The [standard rules](../reencode/STANDARD.md) add nine editable records, paired delay tokens, more archived choices and the whole-GB download range. The [experimental guides](../reencode/EXPERIMENTAL.md) add 310 inputs beyond the standard 542, plus supplemental choices for 23 controls. Generate, Verify, selective recovery and Import account for the two matching delay tokens. The normal graphics menu exposes reflection and water components separately. Archive provenance requirements remain unchanged.
+
 # December 26, 2026 · Pending delay captions
 
 The editor now captions only proven delay values on pending rows. Keyboard Ping Wheel Delay shows Short for `100` and `short`. Controller Ping Wheel Delay shows Longest for `1000` and `longest`. Controller Double Tap Delay shows Short for `200`. Archived `250`, `default` and `350` stay plain. Coverage is unchanged: 901 of 953 named records, 533 direct, 119 copy-only and 539 read-only assignments. Dedicated melee stays read-only, and `hold_melee` stays protected.

@@ -75,12 +75,12 @@ def validate_text(key, rule):
 
 
 def validate_word32(key, rule):
-    """Proven Daily Download Limit values only. Other word32 rows stay unwritable."""
+    """Only the captured HTTP limit accepts whole GB steps in the confirmed 1–64 GB interval."""
     check(key == ("g.cod26.1.0.l.txt", 0, "HTTPStreamLimitMBytes@0", "word32") and not rule["tokens"]
           and rule["label"] == "HTTPStreamLimitMBytes" and rule["basis"] == "observed",
           "invalid word32 signature")
     tokens = choices(rule["domain"])
-    check(tokens == ["1024", "65536"], "invalid word32 choices")
+    check(tokens in (["1024", "65536"], [str(1024*i) for i in range(1,65)]), "invalid word32 choices")
 
 
 def load_extra(original, path=HERE / "expanded.tsv"):
@@ -98,6 +98,8 @@ def load_extra(original, path=HERE / "expanded.tsv"):
             elif key[0] in TEXTS:
                 if key[3] == "word32":
                     validate_word32(key, rule)
+                    # The TSV retains the two captures. Offer whole GB steps inside the player-reported interval.
+                    rule = dict(rule, domain="one of " + ", ".join(str(1024*i) for i in range(1,65)))
                 else:
                     validate_text(key, rule)
             else:

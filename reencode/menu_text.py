@@ -46,6 +46,14 @@ def render(state):
             value = json.dumps(value, ensure_ascii=False)
         constraints = ("   /   " + c["domain"]) if c["domain"] else ""
         lines.append(f'{key} = {value}   // [{c["confidence"]}]   {c["access"]}{constraints}')
+        trial = c.get("trial")
+        if trial:
+            info = trial["basis"]
+            if "choices" in trial:
+                info += " · " + ", ".join(trial["choices"])
+            elif "bounds" in trial:
+                info += " · %g to %g (step %g)" % tuple(trial["bounds"])
+            lines.append("//   Experimental only · " + info)
         section = f'   section {c["section"]}' if c["section"] else ""
         lines.append(f'//   {c["file"]}{section}   {c["key"]}   {c["kind"]}   A={c["a"]}   B={c["b"]}')
         lines.extend("//   " + alias for alias in aliases[sid])

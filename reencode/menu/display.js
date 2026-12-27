@@ -47,13 +47,13 @@ const Display = (() => {
     S033:{none:"Off", sprint:"On", super_sprint:"Tactical Sprint Assist"},
     S041:{extra_tight:"Tight"},
     S045:{toggle:"Toggle", goto:"Go To"},
-    S046:{toggle:"Toggle"},
+    S046:{toggle:"Toggle",goto:"Go To"},
     S049:{disabled:"Off", safe_jump:"Free Fall"},
     S055:{jump:"On"},
     S058:{single_tap_sprint:"Single Tap Sprint", single_tap_run:"Single Tap Run"},
     S068:{always:"Always Enabled", hold:"Hold"},
     S073:{ads_melee:"ADS + Melee", disabled:"Off"},
-    S074:{disabled:"On Toggle"},
+    S074:{disabled:"On Toggle","upon death":"On Respawn"},
     S079:{ads_melee:"ADS + Melee", mount_binding:"Weapon Mount (Toggle)"},
     S087:{double_tap:"Double Tap", single_tap:"Single Tap"},
     S096:{buttons_default:"Default", buttons_nomad_lefty_alt:"Nomad/Charlie L3F7Y"},
@@ -77,7 +77,7 @@ const Display = (() => {
     S230:{"Low Quality":"Low", "Medium Quality":"Normal", "High Quality":"High"},
     S249:{Off:"Off", "Low Quality":"Water Caustics"},
     S254:{wide:"Wide", narrow:"Narrow"},
-    S263:{off:"1st Person", infill_only:"3rd Person (Infill Only)"},
+    S263:{off:"1st Person", infill_only:"3rd Person (Infill Only)",on:"3rd Person"},
     S264:{"":"Home Theater", headphones_rex:"Headphones"},
     S316:{style:"Square", none:"Round"}, "S316-mp":{style:"Square", none:"Round"},
     S317:{none:"On", rotation_disabled:"Off"},
@@ -92,6 +92,7 @@ const Display = (() => {
     "3704E632":{off:"Off", instant:"Instant", medium:"Short Delay"},
   };
   const named = {
+    VoiceMuteStrategy:{unmute:"Unmute",mute_all_but_party:"Mute All but Party"},
     GyroBehaviorWeapon:{disabled:"Off", always_on:"Weapon On"},
     MountPullAwayDelayMovementTypeGamepad:fields["28B0BF82"],
     MountPullAwayDelayViewTypeGamepad:fields["3704E632"],
@@ -125,6 +126,13 @@ const Display = (() => {
     p.rid.startsWith("S") && hundreds.has(p.rid.slice(1))) ? 100 : 1;
   const number = n => String(+Number(n).toPrecision(10));
   function format(p,c,v) {
+    if (c.trial?.choices?.includes(v)) {
+      const candidates = {S055:{none:"Off"},S310:{"1.2":"Larger"},S308:{"2":"Largest"},
+        S292:{"2":"Largest"},S311:{"0":"Default","1":"Larger","2":"Largest"},
+        S346:{"0":"Automatic","1":"Controller","2":"Keyboard & Mouse"},
+        S197:{"1000":"Longest"},S092:{"200":"Short","350":"Moderate","1000":"Longest"}};
+      if (Object.hasOwn(candidates[p.rid] || {},v)) return candidates[p.rid][v];
+    }
     const field = (c.key || "").split("@")[0];
     if (Object.hasOwn(fields[field] || {},v)) return fields[field][v];
     if (Object.hasOwn(named[c.name] || {},v)) return named[c.name][v];
@@ -132,7 +140,7 @@ const Display = (() => {
     if (Object.hasOwn(listed[p.rid] || {},v)) return listed[p.rid][v];
     if (v === "") return "Enter a value";
     if (c.kind === "bool") return (booleans.get(p.rid) || ["Off","On"])[Number(v === "true")];
-    if (c.kind === "word32" && /color/i.test(c.name)) return "Custom";
+    if (c.kind === "word32" && /color/i.test(c.name)) return c.trial ? "0x" + Number(v).toString(16).padStart(6,"0").toUpperCase() : "Custom";
     if (c.kind.startsWith("opaque")) return "Custom";
     if (c.kind === "text") {
       if (["RefreshRate","Resolution"].includes(c.name) && /^[0-9 xX.]+$/.test(v)) return v;
@@ -144,7 +152,8 @@ const Display = (() => {
       if (p.rid === "S031" && v === "0") return "Default";
       if (p.rid === "S238") return (Number(v)/1024).toFixed(1) + " GB";
       if (["S292","S308"].includes(p.rid)) return ({"0":"Default","1":"Larger"})[v] || number(v);
-      if (p.rid === "S310") return ({"1.0":"Default","1.4":"Largest"})[Number(v).toFixed(1)] || number(v);
+      if (p.rid === "S310") return ({"1":"Default","1.4":"Largest"})[number(v)] || number(v);
+      if ((p.rid === "S197" && v === "350") || (["S093","S196"].includes(p.rid) && v === "250")) return "Moderate";
       if (p.rid === "S197" && v === "200") return "Short";
       if (p.rid === "S093" && v === "100") return "Short";
       if (p.rid === "S196" && v === "1000") return "Longest";

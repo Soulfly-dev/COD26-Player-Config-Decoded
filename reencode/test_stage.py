@@ -46,7 +46,10 @@ def find(sheet,n,k):
 def alternate(r):
     if r["kind"]=="bool":
         return r["current"]=="false"
-    if r["kind"] in ("string","enum","text") or (r["kind"]=="word32" and str(r.get("domain","")).startswith("one of ")):
+    if r["kind"] in ("i32","f32","word32") and r["domain"].startswith("one of "):
+        cast = float if r["kind"] == "f32" else int
+        return next(cast(c) for c in r["domain"][7:].split(", ") if cast(c)!=cast(r["current"]))
+    if r["kind"] in ("string","enum","text"):
         return next(c for c in r["domain"][7:].split(", ") if c!=r["current"])
     lo,hi=map(float,r["domain"].split(" to "))
     x=lo if float(r["current"])!=lo else hi
@@ -182,14 +185,17 @@ class PrivateArchive(unittest.TestCase):
     def test_every_edit_separately(self):
         src=self.current
         spec=inspect(src)
-        self.assertEqual(len(spec["controls"]),507)
+        self.assertEqual(len(spec["controls"]),542)
         for e in spec["controls"]:
             with self.subTest(file=e["file"],key=e["key"]):
                 e["new"]=alternate(e)
                 out,log=stage(src,spec)
                 e["new"]=None
                 self.assertEqual([n for n in FILES if src[n]!=out[n]],[e["file"]])
-                self.assertEqual([item["key"] for item in log["changes"]],[e["key"]])
+                expected = {e["key"]}
+                if e["key"] in ("68573C1D@1", "123E1F55@1"):
+                    expected.add(e["key"][:8]+"@2")
+                self.assertEqual({item["key"] for item in log["changes"]}, expected)
                 self.assertTrue(log["reverse_verified"])
 
     def test_combined_and_reread(self):
@@ -198,7 +204,7 @@ class PrivateArchive(unittest.TestCase):
         for r in plan["controls"]:
             r["new"]=alternate(r)
         data,report=stage(src,plan)
-        self.assertEqual(len(report["changes"]),len(plan["controls"]))
+        self.assertEqual(len(report["changes"]),len(plan["controls"])+2)
         self.assertTrue(all(data[n]==src[n] for n in EXTRA))
         with TemporaryDirectory() as tmp:
             bundle=Path(tmp)/"test.zip"

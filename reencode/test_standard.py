@@ -57,10 +57,10 @@ class Rules(unittest.TestCase):
         self.assertFalse([d for d in observed.values() if "_cer" in d])
         self.assertEqual(observed["811E5D7A@0"], "one of double_tap, hold")
         self.assertEqual(observed["63AD4E8C@1"], "0 to 1")
-        self.assertEqual(observed["HTTPStreamLimitMBytes@0"], "one of 1024, 65536")
+        self.assertEqual(observed["HTTPStreamLimitMBytes@0"], "one of " + ", ".join(str(n*1024) for n in range(1,65)))
         self.assertEqual(observed["28B0BF82@0"], "one of off, instant, medium")
         self.assertEqual(observed["8B30C52A@1"], "one of jump, none")
-        self.assertEqual(observed["1ECE0A6C@1"], "one of wide, narrow")
+        self.assertEqual(observed["1ECE0A6C@1"], "one of wide, narrow, default")
 
     def test_catalog_rejects_unproven_lists(self):
         roll, grenade, dot = ((MAIN, 1, "811E5D7A@0", "string"), (MAIN, 1, "63AD4E8C@1", "i32"),

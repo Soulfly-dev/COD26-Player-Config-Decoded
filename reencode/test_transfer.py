@@ -44,6 +44,8 @@ def synthetic():
             value = domain.split(" to ")[0]
         else:
             value = dict(bool="false", string="sample", text="PRIVATE_DEVICE", enum="A").get(kind, "0")
+        if key in ("123E1F55@2", "68573C1D@2"):
+            value = "default"
         if not section:
             hint = domain if rule.get("basis") == "native" else {
                 "i32": "0 to 1", "f32": "0.0 to 1.0", "enum": "one of A, B"}.get(kind, "")
@@ -117,15 +119,15 @@ class Coverage(unittest.TestCase):
         self.assertEqual({signature(r) for r in rows.values()}, set(expected))
         self.assertEqual(len(rows), 1191)
         self.assertEqual(Counter(c["access"] for c in controls.values()),
-                         {"EDIT": 533, "COPY ONLY": 119, "READ ONLY": 539})
-        self.assertEqual(sum(bool(c.get("trial")) for c in controls.values()), 44)
+                         {"EDIT": 542, "COPY ONLY": 115, "READ ONLY": 534})
+        self.assertEqual(sum(bool(c.get("trial")) for c in controls.values()), 333)
         self.assertEqual((len(pages), len(visible)), (413, 395))
         self.assertEqual(sum(bool(p["ids"]) for p in visible), 361)
-        self.assertEqual(sum("portable" in c for c in controls.values()), 367)
-        self.assertEqual(sum(presets.shareable(c) for c in controls.values()), 332)
-        self.assertEqual(sum(p.get("role") == "pending" for p in visible), 37)
+        self.assertEqual(sum("portable" in c for c in controls.values()), 372)
+        self.assertEqual(sum(presets.shareable(c) for c in controls.values()), 341)
+        self.assertEqual(sum(p.get("role") == "pending" for p in visible), 29)
         editable = [p for p in visible if not p.get("role")]
-        self.assertEqual(len(editable), 323)
+        self.assertEqual(len(editable), 331)
         for p in editable:
             self.assertEqual(controls[p["ids"][0]]["access"], "EDIT", p["rid"])
             self.assertNotIn(p["evidence"], {"candidate", "shared", "none"})
@@ -142,7 +144,7 @@ class Coverage(unittest.TestCase):
             self.assertEqual(c["access"], {"direct":"EDIT", "copy only":"COPY ONLY",
                                            "read only":"READ ONLY"}[expected[signature(r)]["mode"]])
             if c.get("portable"):
-                self.assertTrue(signature(r) in presets.NATIVE_IMPORT or any(
+                self.assertTrue(signature(r) in presets.NATIVE_IMPORT or signature(r) in presets.EXTRA_MENU or any(
                     sid in p["ids"] and p["evidence"] not in {"candidate", "none", "shared"}
                     for p in pages), sid)
         out = io.StringIO()
@@ -153,9 +155,9 @@ class Coverage(unittest.TestCase):
         data = synthetic()
         edits = {editor.key(e): str(alternate(e)).lower() if e["kind"] == "bool" else str(alternate(e))
                  for e in stage.inspect(data)["controls"]}
-        self.assertEqual(len(edits), 533)
+        self.assertEqual(len(edits), 542)
         source, report = editor.assemble(data, None, dict(edits=edits, copies=[]))
-        self.assertEqual(len(report["changes"]), 533)
+        self.assertEqual(len(report["changes"]), 544)
         state, rows = editor.model(data), editor.records(data)
         values = presets.read_share(live.shared_zip(source))
         result = presets.preview_share(state, rows, values)
@@ -167,6 +169,9 @@ class Coverage(unittest.TestCase):
         before, donor, after = map(raw_map, (data, source, out))
         self.assertEqual(before.keys(), donor.keys())
         changed = {(signature(rows[s]), rows[s].get("tag")) for s in included}
+        # Importing either standard delay must reproduce the paired string too.
+        changed.update((signature(row), row["tag"]) for row in rows.values()
+                       if row["key"] in ("123E1F55@2", "68573C1D@2"))
         self.assertEqual(after, {k: donor[k] if k in changed else v for k, v in before.items()})
         self.assertTrue(all(out[n] == data[n] for n in stage.EXTRA))
 
@@ -227,8 +232,8 @@ class Restrictions(unittest.TestCase):
         for c in melee:
             self.assertEqual(c["access"], "READ ONLY")
             self.assertFalse(c.get("portable") or c.get("trial"))
-        keys = {"123E1F55@1", "123E1F55@2", "68573C1D@1", "68573C1D@2", "2ADC37B0@1",
-                "C84F0EB4@0", "C207E27F@1", "ECAD2BCF@0", "F1E25BF9@0", "A85884AD@0",
+        keys = {"123E1F55@2", "68573C1D@2", "2ADC37B0@1",
+                "C207E27F@1", "A85884AD@0",
                 "ConfigCloudStorageEnabled@0"}
         found = {c["key"] for c in controls.values() if c["key"] in keys and c["access"] == "READ ONLY"
                  and not c.get("portable")}

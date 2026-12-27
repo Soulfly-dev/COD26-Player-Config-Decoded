@@ -18,8 +18,8 @@ python -B menu_editor.py $zip $out
 
 Use a [single-account copy](../decoder/README.md#input-files) with the original binary stores. The public research ZIP contains decoded text in their place. ZIP mode writes a fresh workspace and leaves the input ZIP alone. Add `--donor OTHER.zip` for compatible copied profile values, or `--no-browser` to open the printed address yourself.
 
-1. Search for a setting or browse its category. **Saved version** selects one stored variant. Changing one variant leaves its siblings alone.
-2. **Hidden settings** adds entries to the categories. **Developer details** shows record IDs, access filters and the All records view. Use the flask to save a setting on the [Experimental panel](EXPERIMENTAL.md). **Experimental edits** unlocks optional trial writes after confirmation. Visibility alone grants no write access.
+1. Search for a setting or browse its category. **Saved version** selects one stored variant. Most variants write independently. The two Ping Wheel Delay controls each update a matching delay token automatically.
+2. **Hidden settings** adds entries to the categories. **Developer details** shows record IDs, access filters and the All records view. Use the flask to save a setting on the [Experimental panel](EXPERIMENTAL.md). **Experimental edits** enables trial writes after confirmation. Extra dropdown choices are marked Experimental. Turning the switch off offers to discard trial changes and keeps ordinary drafts. Visibility alone grants no write access.
 3. Open **Review changes**, check the destination and undo any unwanted edits. Choose **Generate config** and confirm. Each build creates a new `trial-*` folder under the output path printed at launch.
 4. Find the result in `trial-*/staged.zip`. The same folder holds `plan.json` and `readback/`. The session and readback each have a menu-ordered `COD26-Menu-Reference.txt`.
 

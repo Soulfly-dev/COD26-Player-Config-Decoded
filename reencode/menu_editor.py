@@ -26,7 +26,7 @@ from menu_paths import signature
 from menu_text import render as menu_text
 from option_registry import BY_ID
 from player_text import typed, save_bytes
-from recover import selector
+from recover import selector, paired_tokens
 from reference import classify, export
 from transfer import profiles, differences, transfer
 from validate_export import validate
@@ -168,7 +168,8 @@ def assemble(data, donor, request):
         check(signature(new) == signature(old), "record signature drift")
         if old["raw_le"] != new["raw_le"]:
             changed.append(dict(id=sid, before=stage.display(old), stored=stage.display(new)))
-    check({e["id"] for e in changed} == set(edits).union(copies, trials, choices, companions),
+    paired = paired_tokens(before, edits)
+    check({e["id"] for e in changed} == set(edits).union(copies, trials, choices, companions, paired),
           "unexpected changed records")
     check(all(data[n] == out[n] for n in stage.EXTRA), "unexpected container change")
     report = dict(format=VERSION, source=sheet["source"], output={n: stage.fingerprint(out[n]) for n in out},
@@ -309,6 +310,7 @@ def server(data=None, donor=None, root=None, app=None):
             result = presets.preview(session.model, rows, presets.recorded(donor, original), private=True, found=found,
                                      theirs=original)
             carried = {flag for flags in result.get("companions", {}).values() for flag in flags}
+            carried.update(paired_tokens(rows, result["values"]))
             left = presets.kept(rows, original, donor, found, carried)
             for scope, names in left.pop("kept").items():
                 result["held"][scope] = sorted(set(result["held"][scope]) | set(names))

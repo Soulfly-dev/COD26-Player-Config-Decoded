@@ -52,20 +52,20 @@ labels("S347","string",{"Text chat completly enabled":"Enabled"});
 labels("S327","i32",{0:"Fade after 10 seconds", 1:"Never Disappear"});
 // Pending rows keep plain values. No label order is assumed.
 labels("S252","f32",{"1":"1"});
-labels("S093","i32",{"100":"Short","250":"250","500":"500"});
-labels("S196","i32",{"1000":"Longest","250":"250","100":"100"});
-labels("S197","i32",{"200":"Short","350":"350","1000":"1000"});
+labels("S093","i32",{"100":"Short","250":"Moderate","500":"500"});
+labels("S196","i32",{"1000":"Longest","250":"Moderate","100":"100"});
+labels("S197","i32",{"200":"Short","350":"Moderate","1000":"1000"});
 labels("S092","i32",{"1000":"1000","350":"350"});
 assert.equal(field("S093","string","short"),"Short");
 assert.equal(field("S196","string","longest"),"Longest");
 assert.equal(field("S093","string","default"),"Default");
 assert.equal(field("S196","string","default"),"Default");
 assert.equal(field("S196","string","short"),"Short");
-assert.notEqual(field("S093","i32","250"),"Moderate");
-assert.notEqual(field("S196","i32","250"),"Moderate");
-assert.notEqual(field("S197","i32","350"),"Moderate");
+assert.equal(field("S093","i32","250"),"Moderate");
+assert.equal(field("S196","i32","250"),"Moderate");
+assert.equal(field("S197","i32","350"),"Moderate");
 assert.notEqual(field("S093","string","default"),"Moderate");
-labels("S310","f32",{"1":"Default","1.4":"Largest","1.2":"1.2"});
+labels("S310","f32",{"1":"Default","1.4":"Largest","1.2":"1.2","1.38":"1.38"});
 console.log("Passed MW4 choice labels and proven token subsets");
 
 assert.deepEqual(Object.keys(Display.choices({rid:"S266"})),["0","2","4","6","8","16"]);
@@ -404,3 +404,31 @@ console.log("Passed full keybind action catalog, context separation and native c
   assert.equal(S.hiddenByGroup(child,groups,opened),true);
 }
 console.log("Passed flat deduplicated Quick Settings and closed-by-default reachable groups");
+
+// Project the individual stored values without claiming the combined presets are known.
+{
+  const M = require("./menu/state.js");
+  const page = (rid,ids) => ({rid,ids,tab:"Quick Settings",section:"Test",label:rid,
+    variants:ids.length,role:"pending",evidence:"candidate"});
+  const source = [page("S244",["relight","half"]),page("S249",["water","wet"]),
+    page("S082",["toggle","dynamic"]),page("S276",["chat"]),
+    {...page("S093",["duration","token"]),evidence:"menu-id",role:""}];
+  const native = name=>({name,portable:{native:true},access:"EDIT"});
+  const c = {
+    relight:native("ReflectionProbeRelighting"),half:native("ReflectionProbeHalfResolution"),
+    water:native("WaterCausticsMode"),wet:native("WaterWaveWetness"),
+    toggle:{name:"ToggleQuickInventory",trial:{}},dynamic:{name:"ToggleQuickInventoryDynamic",trial:{}},
+    chat:{name:"AutoJoinVoiceChatAtMatchStart"},mute:{name:"VoiceMuteStrategy",key:"A85884AD@0",trial:{}},
+    duration:{kind:"i32",access:"EDIT"},token:{kind:"string",access:"READ ONLY"}
+  };
+  const plain=M.present(source,c), trial=M.present(source,c,true);
+  assert.deepEqual(plain.filter(p=>!M.blocked(p)).map(p=>p.ids),
+    [["relight"],["half"],["water"],["wet"],["duration"]]);
+  assert.deepEqual(trial.filter(p=>!M.blocked(p)).map(p=>p.ids),
+    [["relight"],["half"],["water"],["wet"],["toggle"],["dynamic"],["mute"],["duration"]]);
+  assert(M.blocked(trial.find(p=>p.rid==="S276")));
+  assert(!M.present(source,{...c,wet:{name:"WaterWaveWetness",access:"READ ONLY"}})
+    .some(p=>p.ids.includes("wet")&&!M.blocked(p)));
+  assert.equal(source[0].ids.length,2);
+}
+console.log("Passed independent graphics, paired delay, inventory and voice controls");

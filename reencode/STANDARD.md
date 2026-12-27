@@ -22,11 +22,31 @@ A menu row, a stored assignment and a writable control are different units. Quic
 
 The `observed` basis limits tokens to a reviewed set. A menu caption alone cannot establish enum order. The `peer` basis borrows a range or choices from a related control. Such inferences need testing. Cloud rows and protected melee choices retain their restrictions.
 
-Write access still comes only from `stage.RULES`. `standard.py` changes links, roles and notes. It never grants access. Daily Download Limit is the only writable `word32`. The list is the proven values `1024` and `65536`, shown as GB. When a waiting donor is promoted onto a partial `RULES` list, the original donor identity stays in `RESTORE_RULES` for Import choices and exact-signature copy. Manual edits stay on the partial proven list.
+Standard writes require a matching rule in `stage.RULES`. Import retains the original donor signatures for promoted rows. The matching record must also pass the donor value checks. Experimental choices have a separate allowlist. The editor excludes them from settings shares even after generation.
 
-December 26, 2026 mapping evidence made these rows writable for the proven tokens or range only: Mouse Wheel Delay (S002, 0 to 500), Crouch Behavior (S045), Tactical Sprint Activation (S058, S166), Free Look Activation (S068), Tactical Stance Activation on keyboard (S073), Weapon Mount Activation (S079, S177), Danger Ping Behavior (S087), Aim Response Curve Type (S130), controller Mantle Assist Angle (S151), Slide/Dive Behavior (S155), Slide/Dive Activation Delay (S156, O073), Auto Move Forward (S163), ADS Stick Swap (S191), Parachute Camera Perspective (S263), Player Names (S325), Vehicle HUD Prompts (S327, 0 to 1), Telemetry Label Size (S339), Weapon Mount Exit split records (S001, S187: `off`, `instant`, `medium`), Controller Grounded Mantle (S165: `jump`, `none`), Vehicle Field of View (S254: `wide`, `narrow`; Default stays unoffered), Button Layout Preset (S096: `buttons_default`, `buttons_nomad_lefty_alt`) and Daily Download Limit (S238: `1024`, `65536`). Weapon Mount Exit now links the split records `28B0BF82@0` and `3704E632@0`. The older menu-id copies remain copy-only. Editing Vehicle Field of View changes `1ECE0A6C@1` and leaves the sibling `1ECE0A6C@0` float unchanged. Opening S254 selects the string first. O031, O032 and O264 stay off the standard menu. S076 and S178 stay read-only, and `hold_melee` stays protected.
+## December 26 menu captures
 
-On the synthetic reference layout, 367 assignments have Import slots and 332 qualify for Share. Pending rows stay pending until a later collection records a single isolated change and its reversal. Delay rows caption only the proven values: keyboard Ping Wheel Delay Short=`100`/`short`, controller Ping Wheel Delay Longest=`1000`/`longest`, and controller Double Tap Delay Short=`200`. Unproven numbers and the archived `default` token stay plain. The [collection protocol](../docs/RESEARCH.md#collection-protocol-for-pending-mappings) lists the remaining gaps.
+The earlier mapping pass covered Mouse Wheel Delay, crouch, Tactical Sprint, vehicle free look, Tactical Stance activation, Weapon Mount activation and exit, Danger Ping, aim response curve, controller mantle and slide controls, Auto Move Forward, ADS Stick Swap, Button Layout, vehicle FOV, parachute camera, names, vehicle HUD prompts, download limit and telemetry. Partial lists remain intentional.
+
+| Control | Ordinary choices added or reviewed | Evidence and scope |
+|---|---|---|
+| Keyboard Ping Wheel Delay S093 | Moderate `250/default`, Short `100/short` | `68573C1D` at scopes 1 and 2 |
+| Controller Ping Wheel Delay S196 | Moderate `250/default`, Longest `1000/longest` | `123E1F55` at scopes 1 and 2 |
+| Controller Double Tap Danger Ping Delay S197 | Moderate 350, Short 200 | Separate integer `13A2530E@1` |
+| Controller Tactical Stance Behavior S175 | Toggle, On Respawn | `disabled` and `upon death` including the space |
+| Subtitles Size S292 and S308 | Default 0, Larger 1 | One shared record `505AA796@0` |
+| Menu Text Size S310 | Default 1, Largest 1.4 | Desktop float only. The handheld record remains independent |
+| Motion Sensor Function Behavior | Camera Off or ADS/Equipment, Weapon Off or On | Two named records changed in the same capture. Each writes independently. Verify isolation in a future capture |
+| DMZ Subtitles | Off or On | Player reported the separate submenu switch. The matching field is Boolean |
+| Daily Download Limit S238 | 1 through 64 GB in whole GB | Inferred step. Only the endpoints were captured. Each GB maps to 1024 stored MB |
+| Vehicle FOV S254 | Wide, Narrow, Default | October supplies `default` on the same string signature. The sibling float stays unchanged |
+| Parachute Auto Deploy | Adds `once` to three existing lists | Exact October tokens on `849DEB18@1`, `D3297631@1` and `67DCB58A@1`. No inferred caption |
+
+The Moderate captions combine reported starting labels with earlier saves. The delay pairs require a recognized starting combination and matching descriptors. Missing, mismatched or unfamiliar pairs have no writer. Zero is excluded. Both records appear in the generated audit and both are verified during recovery. The editor never writes the string separately.
+
+Weapon Mount Exit uses `28B0BF82@0` and `3704E632@0`. The four legacy delays are under hidden combat controls. S244 and S249 expose the four independent native assignments. Their combined quality presets remain unresolved. O031, O032 and O264 stay outside the standard menu. Dedicated melee and `hold_melee` remain protected.
+
+On the reference layout, 372 assignments have Import slots and 341 qualify for Share. The four native graphics components are Import-only for transfer purposes. The [collection protocol](../docs/RESEARCH.md#collection-protocol-for-pending-mappings) lists the remaining gaps.
 
 ## Labels and badges
 

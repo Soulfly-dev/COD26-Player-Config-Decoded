@@ -1,4 +1,4 @@
-"""Opt-in offline scalar trials. No extension to the standard edit or donor catalogs."""
+"""Signature-pinned offline trials. Trial choices never enlarge standard writer domains."""
 import csv
 from decimal import Decimal, InvalidOperation
 import math
@@ -13,7 +13,7 @@ from option_registry import BY_ID
 from player_text import typed
 
 MAIN = "g.cod26.1.0.b"
-TAGS = {"f32": ("0x08", 4), "i32": ("0x06", 4), "bool": ("0x01", 1)}
+TAGS = {"word32": ("0x07", 4), "string": ("0x09", None), "f32": ("0x08", 4), "i32": ("0x06", 4), "bool": ("0x01", 1)}
 # Linked in historical menu actions. Only the explicitly requested IDs are written.
 PAIRS = (("68C5EF59", "7CB39C17"), ("3EE8D0D9", "106B7D09"),
          ("61B1BFE2", "8E0FDC5E"), ("7807F632", "084E1D42"), ("FEA83719", "C5899DFD"))
@@ -30,8 +30,6 @@ SOURCE = {b: a for a, b in PAIRS}
 NOTES = {
     "4D934C4D": "Candidate name. No slider or scale established.",
     "EAE62352": "Candidate name. Angle units and limits are unknown.",
-    "123E1F55": "Integer only. Zero reverted in a player trial. The @2 token stayed unchanged. No confirmed duration list.",
-    "68573C1D": "Integer only. Zero reverted in a player trial. The @2 token stayed unchanged. UI indices are not durations.",
     "08795F01": "An older touch menu suggests a lower limit of 30. Its upper bound is unreliable.",
     "34A5A7BB": "A prior mouse label conflicts with this camera name. No confirmed limits.",
 }
@@ -76,6 +74,39 @@ def guide(row, rank):
     return g
 
 
+def trial_guide(row, rank, direct):
+    kind, mode, spec = row["kind"], row["mode"], row["spec"]
+    check((mode == "supplement") == bool(direct), "unexpected standard rule for " + row["key"])
+    if mode == "legacy":
+        return guide(row, rank)
+    result = dict(group=row["group"], rank=rank, scale=1)
+    if mode == "switch":
+        check(kind == "bool" and spec == "-", "invalid experimental switch")
+        return guide(row, rank)
+    if mode == "color":
+        check(kind == "word32" and "color" in row["label"].lower() and spec == "0 16777215 1", "invalid color")
+        return dict(result, bounds=[0, 16777215, 1], limit=True, basis="Packed color",
+                    note="Enter the stored 24-bit number. Channel order and palette behavior are unconfirmed.")
+    if mode == "range":
+        low, high, step = map(float, spec.split())
+        check(kind == "f32" and 0 <= low < high and 0 < step <= high-low, "invalid slider")
+        return dict(result, bounds=[low, high, step], limit=True, basis="Estimated range",
+                    note="Estimated from historical sliders or related settings. Stored units. Game limits unconfirmed.")
+    check(mode in ("options", "supplement") and kind in ("string", "i32", "f32"), "invalid trial mode")
+    values = spec.split("|")
+    check(len(values) == len(set(values)) and len(values) >= (1 if direct else 2), "invalid choice count")
+    for value in values:
+        check(0 < len(value) <= 64 and value.isascii() and value.isprintable()
+              and "hold_melee" not in value.lower(), "invalid trial choice")
+        stage.payload({"kind": kind}, typed(kind, value))
+    if direct:
+        check(direct["domain"].startswith("one of ") and
+              not set(values).intersection(direct["domain"][7:].split(", ")), "trial overlaps normal option")
+    return dict(result, choices=values, supplement=bool(direct), basis="Candidate choices",
+                note="Trial choices are inferred from related fields, menu labels or earlier profiles. "
+                     "The game may reject them. Only standard choices can be shared.")
+
+
 def load():
     catalog = {}
     with Path(__file__).with_name("experimental.tsv").open(encoding="utf-8", newline="") as f:
@@ -83,8 +114,12 @@ def load():
             sig = MAIN, 1, r["key"], r["kind"], int(r["A"]), int(r["B"])
             entry = lookup(*sig[:4])
             check(entry and entry["name"] == r["label"] and r["kind"] in TAGS and sig not in catalog
-                  and sig[:4] not in stage.RULES, "invalid experimental signature " + r["key"])
-            catalog[sig] = guide(r, rank)
+                  and not any(t in r["label"].lower() for t in ("cloud", "dedicatedmelee")),
+                  "invalid experimental signature " + r["key"])
+            direct = stage.RULES.get(sig[:4])
+            if direct:
+                check((int(direct["A"]), int(direct["B"])) == sig[4:], "standard signature changed")
+            catalog[sig] = trial_guide(r, rank, direct)
     return catalog
 
 
@@ -93,15 +128,29 @@ CATALOG = load()
 
 def match(row):
     spec = CATALOG.get(signature(row))
-    if spec and (row.get("tag"), len(bytes.fromhex(row["raw_le"]))) == TAGS[row["kind"]]:
-        return spec
+    if not spec:
+        return None
+    tag, width = TAGS[row["kind"]]
+    raw = bytes.fromhex(row["raw_le"])
+    if row.get("tag") != tag:
+        return None
+    if row["kind"] == "word32" and row["value"] > 0xffffff:
+        return None
+    if width is None:
+        if not raw.endswith(b"\0") or b"\0" in raw[:-1] or b"hold_melee" in raw.lower():
+            return None
+    elif len(raw) != width:
+        return None
+    return spec
 
 
 def encode(row, raw, spec):
     key, kind = row["key"], row["kind"]
     check(isinstance(raw, str) and 0 < len(raw) <= 64, "enter a value for " + key)
     value = typed(kind, raw)
-    if kind != "bool":
+    if spec.get("basis") == "Candidate choices":
+        check(raw in spec["choices"], "unlisted choice for " + key)
+    if kind not in ("bool", "string"):
         check(math.isfinite(value), "non-finite value for " + key)
         if spec.get("limit"):
             lo, hi, _ = spec["bounds"]
@@ -109,7 +158,7 @@ def encode(row, raw, spec):
         if "choices" in spec:
             check(value in map(float, spec["choices"]), "unlisted choice for " + key)
         if kind == "i32":
-            check(0 <= value <= 2147483647, "use a nonnegative i32 delay for " + key)
+            check(0 <= value <= 2147483647, "use a nonnegative i32 value for " + key)
         elif key not in ("A3C1877A@0", "EAE62352@0", "34A5A7BB@0"):
             check(value >= 0, "use a nonnegative trial value for " + key)
     try:

@@ -1174,6 +1174,7 @@ def verification(session, folder):
         before, after = editor.records(session.data), editor.records(out)
         check(before.keys() == after.keys(), "record list changed")
         changed = {sid for sid, row in before.items() if row["raw_le"] != after[sid]["raw_le"]}
+        wanted.update(editor.paired_tokens(before, request.get("edits", {})))
         check(changed == wanted, "%d records changed but %d were requested" % (len(changed), len(wanted)))
         check(all(session.data[n] == out[n] for n in stage.EXTRA), "a container store changed")
 
