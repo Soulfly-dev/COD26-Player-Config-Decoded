@@ -38,10 +38,14 @@
   <section class="middle">
     <div class="title"><h1 id="title">Settings</h1>
     <select hidden id="jumpSection" aria-label="Jump to section"></select>
-    <select hidden id="filter" aria-label="Filter access">
-      <option>All access</option><option>Editable</option><option>Copy only</option>
-      <option>Donor available</option><option>Read only</option><option>Unresolved</option>
-    </select></div>
+    <div id="filterBar" class="filterBar">
+      <button id="filterToggle" type="button" aria-expanded="false" aria-controls="filterPanel">Filters<span id="filterActive" class="filterActive" hidden></span></button>
+      <div id="filterChips" class="filterChips" aria-live="polite"></div>
+      <output id="resultCount" class="resultCount" for="search filterBar" hidden></output>
+      <button id="clearFilters" type="button" class="filterClear" hidden>Clear filters</button>
+    </div></div>
+    <h2 id="filterPanelTitle" class="srOnly">Filter settings</h2>
+    <div id="filterPanel" class="filterPanel" hidden role="region" aria-labelledby="filterPanelTitle"></div>
     <div id="subs" aria-label="Subpages"></div>
     <div id="trialBar" hidden>
       <div><strong id="trialTitle"></strong><span id="trialHelp"></span></div>

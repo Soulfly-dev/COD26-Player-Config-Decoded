@@ -42,73 +42,128 @@ const place = id => mainPages().find(p => p.tab !== "Quick Settings" && !blocked
 const readableValue = (id, v, p = place(id)) => developer ? v : Display.format(p || {rid:""},controls[id],v);
 const showName = id => developer ? pageName(id) : place(id)?.label ||
   (controls[id].confidence === "unidentified" ? "Unidentified setting" : Display.readable(controls[id].name));
-function accessibleDetail(details,page,id,c,navigation) {
-  details.replaceChildren(el("div","eyebrow",page.tab), el("h2","",page.label),
-    el("p","muted",[page.subtab,page.section,page.parent].filter(Boolean).join(" / ")));
+function renderInspector(details, {page, id, c, locked, navigation, developer: dev}) {
+  const crumb = [page.subtab, page.section, page.parent].filter(Boolean).join(" / ");
+  if (!dev) {
+    details.replaceChildren(el("div","eyebrow",page.tab), el("h2","",page.label), el("p","muted",crumb));
+  } else {
+    const text = navigation ? "Menu group" : !c ? (page.variants ? "Signature missing" : "Unlinked") :
+      locked ? evidence(page) : activeTrial(c) ? "Experimental" : c.access;
+    const tone = locked || activeTrial(c) ? "pending" : c?.access === "EDIT" ? "edit" : c?.access === "COPY ONLY" ? "copy" : "";
+    const heading = page.evidence === "raw" && c?.trial ?
+      page.label.replaceAll("_"," ").replace(/([a-z])([A-Z])/g,"$1 $2") : page.label;
+    details.replaceChildren(el("span","badge " + tone,text), el("h2","",heading), el("p","muted",path(page)));
+  }
   if (page.extra) {
     details.append(el("p","muted footnote",c?.confidence === "candidate" ?
       "Candidate name. This setting and its location are unconfirmed." : "Additional setting · Suggested location"));
   }
-  if (!c || blocked(page)) {
+  if (!c || (!dev && locked)) {
     const shortcut = mainPages().find(p => p.rid === shortcuts[page.rid]) || data.extras.find(p => p.rid === shortcuts[page.rid]);
-    if (shortcut && !mainPages().includes(shortcut) && !expanded) {
+    if (!dev && shortcut && !mainPages().includes(shortcut) && !expanded) {
       details.append(button("Show related settings", () => {
         $("hiddenSettings").checked = expanded = true;
         jump(shortcut);
       }));
       return;
     }
+    if (dev && navigation && !c) {
+      details.append(el("p","empty",shortcuts[page.rid] ?
+        "Jump to the available controls from this page." : "Expand or collapse the settings in this group."));
+      return;
+    }
+    if (dev && !c) {
+      details.append(el("p","empty",page.variants ? "No matching record in this copy. Check its type and descriptors." :
+        "This historical menu item has no linked record. It may open another page or depend on account state."));
+      return;
+    }
     details.append(el("p","empty",page.note || (navigation ? "Open this group to see its settings." :
       Display.roles[page.role]?.[1] || "This option is available in the game only.")));
     return;
   }
-  const group = el("div","details simple");
-  function line(label,text) {
+  const block = el("div","details" + (dev ? "" : " simple"));
+  function line(label, text) {
     const row = el("div","detailLine");
-    row.append(el("span","muted",label),el("strong","",text));
-    group.append(row);
+    row.append(el("span","muted",label), el("strong","",text));
+    block.append(row);
   }
-  line("Saved",readableValue(id,c.current,page));
-  if (changed(id)) line("Pending",readableValue(id,value(id),page));
-  if (Display.bounds(page)) line("Range",Display.bounds(page).join(" – "));
-  else if (!Display.choices(page) && c.domain.includes(" to ") && !c.domain.startsWith("one of ")) {
-    line("Range",c.domain.split(" to ").map(v => readableValue(id,v,page)).join(" – "));
+  function field(parent, title, content) {
+    parent.append(el("div","label",title), el("div","datum",content));
   }
-  details.append(group);
-  if (!(activeTrial(c) && page.role === "pending") && (page.note || Display.roles[page.role])) details.append(el("p","muted footnote",page.note || Display.roles[page.role][1]));
+  if (dev) {
+    field(block, "Stored value", c.current);
+    if (changed(id)) field(block, "Requested value", value(id));
+    if (c.domain) field(block, "Stored domain", c.domain);
+    if (c.access === "COPY ONLY" && c.donor !== null) field(block, "Donor value", c.donor);
+    if (c.incoming) field(block, "Preset value", c.incoming.value);
+  } else {
+    line("Saved", readableValue(id, c.current, page));
+    if (changed(id)) line("Pending", readableValue(id, value(id), page));
+    if (Display.bounds(page)) line("Range", Display.bounds(page).join(" – "));
+    else if (!Display.choices(page) && c.domain.includes(" to ") && !c.domain.startsWith("one of ")) {
+      line("Range", c.domain.split(" to ").map(v => readableValue(id, v, page)).join(" – "));
+    }
+  }
+  details.append(block);
+  if (dev && locked) details.append(el("p","muted","This link is unresolved. It cannot target an edit from this page."));
+  if (dev) {
+    if (c.trial && (!c.trial.supplement || enabled)) trialDetail(details, c, id, field);
+    else if (c.access === "READ ONLY") details.append(el("p","muted","No reviewed write rule for this signature."));
+    else if (c.incoming) details.append(el("p","muted","Choose the imported value or keep the original."));
+    else if (c.access === "COPY ONLY") details.append(el("p","muted",c.donor !== null ?
+      "Choose the matching donor value or leave the original." : data.donor ?
+      "No compatible different value in this donor." : "Open with a donor ZIP to compare exact matches."));
+    if (page.variants > 1) details.append(el("p","muted",page.variants + " linked records. Each selection targets one store and scope."));
+  }
+  if (!(activeTrial(c) && page.role === "pending") && (page.note || Display.roles[page.role])) {
+    details.append(el("p","muted footnote",page.note || Display.roles[page.role][1]));
+  }
   if (page.ids.length > 1) {
     const picker = el("select");
     picker.setAttribute("aria-label","Saved version");
-    for (const sid of page.ids) picker.add(new Option(Display.variant(page,sid,controls) +
-      " · " + readableValue(sid,value(sid),page) + (changed(sid) ? " *" : ""),sid));
+    for (const sid of page.ids) picker.add(new Option(Display.variant(page, sid, controls) +
+      " · " + readableValue(sid, value(sid), page) + (changed(sid) ? " *" : ""), sid));
     picker.value = id;
     picker.onchange = () => {
-      variants.set(variantKey(page),picker.value);
+      variants.set(variantKey(page), picker.value);
       selected.id = picker.value;
       render(true);
       $("inspect").querySelector("select")?.focus({preventScroll:true});
     };
-    details.append(el("div","label","Saved version"),picker,
+    details.append(el("div","label","Saved version"), picker,
       el("p","muted footnote","Each version keeps its own value. Changes apply only to the one selected."));
   }
   if (c.trial && enabled) details.append(el("p","pending footnote",c.trial.supplement ?
     "Experimental choices are marked in the list." : "Experimental edit · " + c.trial.note));
-  else if (c.trial && !c.trial.supplement) {
+  else if (c.trial && !c.trial.supplement && !dev) {
     details.append(el("p","muted footnote","This control requires experimental editing. The game may reset changes."));
     details.append(button("Enable experimental edits", confirmExperimental));
-  }
-  else if (c.access === "COPY ONLY" && c.portable) {
+  } else if (!dev && c.access === "COPY ONLY" && c.portable) {
     details.append(el("p","muted footnote", c.incoming || c.donor != null ?
       "Choose the original or a saved value." : "Import a backup or shared players folder to use a saved value for this setting."));
-  } else if (c.access !== "EDIT" && c.donor == null && !c.incoming) {
+  } else if (!dev && c.access !== "EDIT" && c.donor == null && !c.incoming) {
     details.append(el("p","muted footnote","View only · Adjust this setting in the game."));
   }
   if (c.risky) details.append(el("p","pending footnote","Risky · " + Display.risky));
-  if (c.local) details.append(el("p","muted footnote",MenuState.localNote(c)));
-  if (changed(id)) details.append(button("Undo change", () => undo(id)));
+  if (c.local) details.append(el("p","muted footnote", MenuState.localNote(c)));
+  if (changed(id)) details.append(button(dev ? "Restore original" : "Undo change", () => undo(id)));
   for (const p of paths.get(id) || []) {
     if (p !== page && p.rid.startsWith("S") && !blocked(p) && p.tab !== page.tab) {
-      details.append(button("Go to " + p.tab,() => jump(p,id),"jump"));
+      details.append(button((dev ? p.tab + " / " + p.label : "Go to " + p.tab), () => jump(p, id), dev ? "" : "jump"));
+    }
+  }
+  if (dev) {
+    field(details, "Field · " + c.confidence, c.name);
+    field(details, "Source", c.file + (c.section ? " / section " + c.section : ""));
+    field(details, "Key and type", c.key + " · " + c.kind);
+    field(details, "Descriptors", "A " + c.a + "    /    B " + c.b);
+    field(details, "Menu evidence", evidence(page) + (page.rid ? " · " + page.rid : ""));
+    for (const h of c.historical) {
+      field(details, "October caption", h.caption + (h.choices.length ? " · " + h.choices.map(x => x || "?").join(" / ") : ""));
+    }
+    if (c.historical.length) details.append(el("p","muted","Historical labels only. Inputs use stored units and tokens."));
+    if (page.evidence === "raw") {
+      for (const p of paths.get(id) || []) details.append(button(p.tab + " / " + p.label, () => jump(p, id)));
     }
   }
 }
@@ -215,7 +270,10 @@ const paths = new Map();
 let data, controls, raw, tab = "Quick Settings", sub = "", selected, selectedNode;
 const changed = id => changes.has(id);
 const value = id => changes.get(id) ?? controls[id].current;
-const {blocked, group: groupKey} = MenuState;
+const {blocked, group: groupKey, createFilters, cloneFilters, toggleFilter, clearFilters: emptyFilters,
+  activeFilterCount, filterChipLabel, FILTER_LABELS, searchContext, composeRows, normalFilterOptions,
+  developerFilterOptions} = MenuState;
+let filterState = createFilters(), filterPanelOpen = false;
 const openedGroups = new Set();
 let children = new Map();
 // Links are navigation shortcuts only. They select no record and assign no value.
@@ -254,7 +312,6 @@ function go(next, nextSub = "") {
   tab = next;
   sub = nextSub;
   $("search").value = "";
-  $("filter").selectedIndex = 0;
   render();
 }
 function nav() {
@@ -281,58 +338,9 @@ function showDetail(page, id, node) {
   node.classList.add("selected");
   selectedNode = node;
   selected = {page, id, node};
-  const details = $("inspect"), c = controls[id], locked = blocked(page);
+  const c = controls[id], locked = blocked(page);
   const navigation = !page.variants && (children.has(groupKey(page)) || shortcuts[page.rid]);
-  if (!developer) return accessibleDetail(details,page,id,c,navigation);
-  const text = navigation ? "Menu group" : !c ? (page.variants ? "Signature missing" : "Unlinked") :
-    locked ? evidence(page) : activeTrial(c) ? "Experimental" : c.access;
-  const tone = locked || activeTrial(c) ? "pending" : c?.access === "EDIT" ? "edit" : c?.access === "COPY ONLY" ? "copy" : "";
-  const heading = page.evidence === "raw" && c?.trial ?
-    page.label.replaceAll("_"," ").replace(/([a-z])([A-Z])/g,"$1 $2") : page.label;
-  details.replaceChildren(el("span","badge " + tone,text), el("h2","",heading),el("p","muted",path(page)));
-  if (!c) {
-    if (navigation) {
-      details.append(el("p","empty",shortcuts[page.rid] ?
-        "Jump to the available controls from this page." : "Expand or collapse the settings in this group."));
-      return;
-    }
-    details.append(el("p","empty",page.variants ? "No matching record in this copy. Check its type and descriptors." :
-      "This historical menu item has no linked record. It may open another page or depend on account state."));
-    return;
-  }
-  const group = el("div","details");
-  function field(parent, title, content) {
-    parent.append(el("div","label",title), el("div","datum",content));
-  }
-  field(group,"Stored value", c.current);
-  if (changed(id)) field(group,"Requested value",value(id));
-  if (c.domain) field(group,"Stored domain", c.domain);
-  if (c.access === "COPY ONLY" && c.donor !== null) field(group,"Donor value",c.donor);
-  if (c.incoming) field(group,"Preset value",c.incoming.value);
-  details.append(group);
-  if (locked) details.append(el("p","muted","This link is unresolved. It cannot target an edit from this page."));
-  else if (c.trial && (!c.trial.supplement || enabled)) trialDetail(details,c,id,field);
-  else if (c.access === "READ ONLY") details.append(el("p","muted","No reviewed write rule for this signature."));
-  else if (c.incoming) details.append(el("p","muted","Choose the imported value or keep the original."));
-  else if (c.access === "COPY ONLY") details.append(el("p","muted",c.donor !== null ?
-    "Choose the matching donor value or leave the original." : data.donor ?
-    "No compatible different value in this donor." : "Open with a donor ZIP to compare exact matches."));
-  if (page.variants > 1) details.append(el("p","muted",page.variants + " linked records. Each selection targets one store and scope."));
-  if (changed(id)) details.append(button("Restore original", () => undo(id)));
-  field(details, "Field · " + c.confidence, c.name);
-  field(details, "Source", c.file + (c.section ? " / section " + c.section : ""));
-  field(details, "Key and type", c.key + " · " + c.kind);
-  field(details, "Descriptors", "A " + c.a + "    /    B " + c.b);
-  field(details, "Menu evidence", evidence(page) + (page.rid ? " · " + page.rid : ""));
-  for (const h of c.historical) {
-    field(details,"October caption",h.caption + (h.choices.length ? " · " + h.choices.map(x => x || "?").join(" / ") : ""));
-  }
-  if (c.historical.length) details.append(el("p","muted","Historical labels only. Inputs use stored units and tokens."));
-  if (page.evidence === "raw") {
-    for (const p of paths.get(id) || []) {
-      details.append(button(p.tab + " / " + p.label, () => jump(p, id)));
-    }
-  }
+  renderInspector($("inspect"), {page, id, c, locked, navigation, developer});
 }
 const live = () => data?.live?.mode === "live";
 function update() {
@@ -535,12 +543,89 @@ function control(page, id) {
   node.classList.toggle("dirty", changed(id));
   return {node, focus};
 }
-function matches(page, id) {
-  const c = controls[id], locked = blocked(page);
-  const unresolved = locked || !c || ["candidate","unidentified"].includes(c.confidence);
-  return [true,!locked && (activeTrial(c) || c?.access === "EDIT"),
-    !locked && !activeTrial(c) && c?.access === "COPY ONLY",!locked && c?.donor != null,
-    !locked && !activeTrial(c) && c?.access === "READ ONLY",unresolved][$("filter").selectedIndex];
+function currentFilterOptions() {
+  const pages = currentPages.length ? currentPages : (data?.pages || []);
+  return developer ? developerFilterOptions(pages, controls || {}) : normalFilterOptions(pages);
+}
+function renderFilterChips() {
+  const host = $("filterChips");
+  host.replaceChildren();
+  for (const [group, values] of Object.entries(filterState.sets || {})) {
+    for (const value of values) {
+      const chip = el("span","filterChip",filterChipLabel(group, value) + " ");
+      const remove = button("×", () => setFilters(toggleFilter(filterState, group, value)), "filterChipRemove");
+      remove.setAttribute("aria-label", "Remove " + filterChipLabel(group, value));
+      chip.append(remove);
+      host.append(chip);
+    }
+  }
+  const active = activeFilterCount(filterState);
+  $("filterActive").hidden = !active;
+  $("filterActive").textContent = active ? String(active) : "";
+  $("clearFilters").hidden = !active;
+}
+function renderFilterPanel() {
+  const panel = $("filterPanel"), options = currentFilterOptions();
+  const grouped = new Map();
+  for (const opt of options) {
+    if (!grouped.has(opt.group)) grouped.set(opt.group, []);
+    grouped.get(opt.group).push(opt);
+  }
+  const wrap = el("div","filterGroups");
+  for (const [group, values] of grouped) {
+    const box = document.createElement("fieldset");
+    box.className = "filterGroup";
+    box.append(el("legend","",FILTER_LABELS[group] || group));
+    const list = el("div","filterOptions");
+    for (const opt of values) {
+      const label = el("label","filterOption");
+      const input = el("input");
+      input.type = "checkbox";
+      input.checked = (filterState.sets[group] || []).includes(opt.value);
+      input.onchange = () => setFilters(toggleFilter(filterState, group, opt.value));
+      label.append(input, document.createTextNode(opt.label));
+      list.append(label);
+    }
+    box.append(list);
+    wrap.append(box);
+  }
+  if (developer) {
+    const exact = el("div","filterGroup");
+    exact.append(el("legend","",FILTER_LABELS.record + " / " + FILTER_LABELS.descriptor));
+    for (const [group, label] of [["record", "Exact record ID"], ["descriptor", "Key or descriptor"]]) {
+      const row = el("label","filterText");
+      row.append(el("span","meta",label));
+      const input = el("input");
+      input.type = "search";
+      input.className = "textInput";
+      input.value = (filterState.sets[group] || [])[0] || "";
+      input.onchange = () => {
+        const next = cloneFilters(filterState);
+        delete next.sets[group];
+        const text = input.value.trim();
+        if (text) next.sets[group] = [text];
+        setFilters(next);
+      };
+      row.append(input);
+      exact.append(row);
+    }
+    wrap.append(exact);
+  }
+  panel.replaceChildren(wrap);
+  panel.hidden = !filterPanelOpen;
+  $("filterToggle").setAttribute("aria-expanded", String(filterPanelOpen));
+}
+function setFilters(next, {rerender = true} = {}) {
+  filterState = next;
+  renderFilterChips();
+  if (filterPanelOpen) renderFilterPanel();
+  if (rerender) render(true);
+}
+function clearAllFilters() {
+  filterState = emptyFilters();
+  renderFilterChips();
+  if (filterPanelOpen) renderFilterPanel();
+  render(true);
 }
 function render(keep = false) {
   const query = $("search").value.trim().toLowerCase(), list = $("list");
@@ -562,12 +647,13 @@ function render(keep = false) {
   children=MenuState.groupCounts(currentPages);
   const visible = mainPages();
   const pages = tab === trialTab ? trialPages : tab === rawTab ? raw : visible.filter(p => p.tab === tab);
+  const filterActive = activeFilterCount(filterState);
   const flatQuick=tab==="Quick Settings";
   const subs = flatQuick ? [""] : [...new Set(pages.map(p => p.subtab))];
   if (!subs.includes(sub)) sub = subs[0];
-  $("title").textContent = query ? "Search results" : tab;
+  $("title").textContent = query ? "Search results" : filterActive ? "Filtered settings" : tab;
   $("subs").replaceChildren();
-  $("subs").hidden=!!query || subs.length<2;
+  $("subs").hidden=!!query || filterActive > 0 || subs.length<2;
   if (!query && subs.length > 1) for (const t of subs) {
     $("subs").append(button(t || "General", () => {sub=t; render();}, t === sub ? "active" : ""));
   }
@@ -579,32 +665,39 @@ function render(keep = false) {
   if (unresolvedFavorites) list.append(el("p","muted footnote",
     unresolvedFavorites + " saved favorite" + (unresolvedFavorites===1 ? "" : "s") +
     " could not be linked to a verified record."));
-  let group, first, preferred;
+  const browse = !query && !filterActive;
+  const ctx = searchContext({developer, expanded, experimentalEnabled: enabled, favorites: data.favorites, changes});
+  const composed = composeRows({query, filters: filterState, sourcePages: pages, searchPages: visible,
+    raw: developer ? raw : [], controls, ctx, pickId: picked});
+  let group, first, preferred, shown = 0;
   const jumpMenu = $("jumpSection"), headings = [];
   jumpMenu.replaceChildren(new Option("Jump to section",""));
-  const results = query ? MenuState.search(query,visible,developer ? raw : []) : [];
-  for (const page of query ? results : pages) {
-    if (!query && !flatQuick && page.subtab !== sub) continue;
-    if (MenuState.hiddenByGroup(page,children,openedGroups,!!query || !!$("filter").selectedIndex)) continue;
-    for (const id of page.ids.length ? (developer ? page.ids : [picked(page)]) : [null]) {
-
-      if (!matches(page, id)) continue;
-      const heading = query ? path(page) : page.section;
-      if (group !== heading) {
-        group = heading;
-        const section = el("h3","group",group || "Settings");
-        list.append(section);
-        if (!query && (expanded || tab==="Keyboard & Mouse" && sub==="Keybinds" && !developer)) {
-          jumpMenu.add(new Option(group || "Settings", String(headings.length)));
-          headings.push(section);
-        }
+  const showAllGroups = !!query || filterActive > 0;
+  for (const {page, id} of composed) {
+    if (browse && !flatQuick && page.subtab !== sub) continue;
+    if (MenuState.hiddenByGroup(page, children, openedGroups, showAllGroups)) continue;
+    shown++;
+    const heading = query || filterActive ? path(page) : page.section;
+    if (group !== heading) {
+      group = heading;
+      const section = el("h3","group",group || "Settings");
+      list.append(section);
+      if (browse && (expanded || tab === "Keyboard & Mouse" && sub === "Keybinds" && !developer)) {
+        jumpMenu.add(new Option(group || "Settings", String(headings.length)));
+        headings.push(section);
       }
-      const row = control(page, id);
-      list.append(row.node);
-      first ||= row.focus;
-      if (keep && prev?.id === id && prev.page.rid === page.rid && prev.page.tab === page.tab && prev.page.subtab === page.subtab) preferred = row.focus;
     }
+    const row = control(page, id);
+    list.append(row.node);
+    first ||= row.focus;
+    if (keep && prev?.id === id && prev.page.rid === page.rid && prev.page.tab === page.tab &&
+        prev.page.subtab === page.subtab) preferred = row.focus;
   }
+  const showCount = query || filterActive;
+  $("resultCount").hidden = !showCount;
+  if (showCount) $("resultCount").textContent = shown + " shown";
+  if (filterPanelOpen) renderFilterPanel();
+  else renderFilterChips();
   jumpMenu.hidden = headings.length < 4;
   jumpMenu.onchange = () => {
     if (jumpMenu.value === "") return;
@@ -1234,15 +1327,20 @@ function start() {
   };
   $("dev").onchange = () => {
     developer = $("dev").checked;
-    $("scope").hidden = $("filter").hidden = !developer;
-    $("filter").selectedIndex = 0;
+    $("scope").hidden = !developer;
     $("search").placeholder = developer ? "Search settings or field IDs" : "Search settings";
+    if (filterPanelOpen) renderFilterPanel();
     if (!developer && [rawTab,trialTab].includes(tab)) tab = "Quick Settings";
     render(true);
   };
+  $("filterToggle").onclick = () => {
+    filterPanelOpen = !filterPanelOpen;
+    renderFilterPanel();
+    if (filterPanelOpen) $("filterPanel").querySelector("input")?.focus({preventScroll:true});
+  };
+  $("clearFilters").onclick = clearAllFilters;
   $("enableTrials").onclick = () => {
     enabled = true;
-    $("filter").selectedIndex = 0;
     render(true);
     selected?.node.focus({preventScroll:true});
   };
@@ -1278,6 +1376,11 @@ function start() {
     if (e.key === "Escape" && locked()) {
       e.preventDefault();
       if (flow.view === "verifying") send({type:"close"});
+    }
+    if (e.key === "Escape" && filterPanelOpen && !e.target.matches("input,select,textarea")) {
+      filterPanelOpen = false;
+      renderFilterPanel();
+      $("filterToggle").focus();
     }
     if (e.key === "/" && !e.target.matches("input,select") && !$("dialog").open && $("boot").hidden) {
       e.preventDefault(); $("search").focus();

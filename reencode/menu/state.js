@@ -28,10 +28,27 @@ const MenuState = (() => {
     if (Object.keys(companions).length) result.companions = companions;
     return result;
   }
-  function search(query, pages, raw) {
+  function pageMatchesQuery(page, query, controls) {
+    if (page.label.toLowerCase().includes(query)) return true;
+    if (page.parent && page.parent.toLowerCase().includes(query)) return true;
+    const crumb = [page.tab, page.subtab, page.section, page.parent].filter(Boolean).join(" ").toLowerCase();
+    if (crumb.includes(query)) return true;
+    for (const id of page.ids || []) {
+      if (id.toLowerCase().includes(query)) return true;
+      for (const part of id.split("/")) if (part.toLowerCase().includes(query)) return true;
+      const c = controls?.[id];
+      if (c?.name && c.name.toLowerCase().includes(query)) return true;
+      if (c?.key && String(c.key).toLowerCase().includes(query)) return true;
+    }
+    return false;
+  }
+  function rawMatchesQuery(entry, query) {
+    return entry.terms.includes(query) || entry.ids[0].toLowerCase().includes(query);
+  }
+  function search(query, pages, raw, controls) {
     const seen = new Set(), matched = new Set();
     const results = pages.filter(p => {
-      if (!p.label.toLowerCase().includes(query)) return false;
+      if (!pageMatchesQuery(p, query, controls)) return false;
       const key = [p.label, p.evidence, ...p.ids].join("|");
       if (!p.ids.length) return true;
       if (seen.has(key)) return false;
@@ -39,7 +56,182 @@ const MenuState = (() => {
       if (!blocked(p)) for (const id of p.ids) matched.add(id);
       return true;
     });
-    return results.concat(raw.filter(p => !matched.has(p.ids[0]) && p.terms.includes(query)));
+    return results.concat(raw.filter(p => !matched.has(p.ids[0]) && rawMatchesQuery(p, query)));
+  }
+  function createFilters() { return {sets: {}}; }
+  function cloneFilters(filters) {
+    return {sets: Object.fromEntries(Object.entries(filters.sets || {}).map(([k, v]) => [k, [...v]]))};
+  }
+  function toggleFilter(filters, group, value) {
+    const next = cloneFilters(filters);
+    const pick = new Set(next.sets[group] || []);
+    if (pick.has(value)) pick.delete(value); else pick.add(value);
+    if (pick.size) next.sets[group] = [...pick]; else delete next.sets[group];
+    return next;
+  }
+  function clearFilters() { return createFilters(); }
+  function activeFilterCount(filters) {
+    return Object.values(filters.sets || {}).reduce((n, values) => n + values.length, 0);
+  }
+  const FILTER_LABELS = {
+    category: "Category", device: "Input device", status: "Status",
+    store: "Store", scope: "Scope", type: "Type", confidence: "Confidence",
+    record: "Record", descriptor: "Descriptor", access: "Access"
+  };
+  const STATUS_LABELS = {
+    editable: "Editable", experimental: "Experimental eligible", copy: "Copy only", readonly: "Read only",
+    hidden: "Hidden", modified: "Modified", favorite: "Favorite", pinned: "Pinned",
+    donor: "Donor available", unresolved: "Unresolved"
+  };
+  const DEVICE_LABELS = {keyboard: "Keyboard & mouse", controller: "Controller"};
+  function filterChipLabel(group, value) {
+    if (group === "status") return STATUS_LABELS[value] || value;
+    if (group === "device") return DEVICE_LABELS[value] || value;
+    if (group === "category") return value.replace("|", " · ");
+    return value;
+  }
+  function shortStore(file) {
+    return ({"g.cod26.1.0.b": "Main", "g.cod26.pm.1.0.b": "PM", "g.cod26.1.0.l.b": "Local",
+      "g.cod26.pm.1.0.l.b": "PM local", "g.cod26.1.0.txt": "Account", "g.cod26.1.0.l.txt": "Local text",
+      "g.cod26.pm.1.0.l.txt": "PM local text", "s.1.0.cod26.txt": "System"})[file] || file;
+  }
+  function searchContext({developer, expanded, experimentalEnabled, favorites, changes}) {
+    const favoriteIds = new Set(), pinnedIds = new Set();
+    for (const list of (favorites || []).filter(list => list.occupied)) {
+      for (const id of list.ids) {
+        favoriteIds.add(id);
+        pinnedIds.add(id);
+      }
+    }
+    return {developer, expanded, experimentalEnabled: !!experimentalEnabled,
+      favoriteIds, pinnedIds, modifiedIds: new Set(changes ? [...changes.keys()] : [])};
+  }
+  function rowIsHidden(page, ctx) {
+    return page.role === "offmenu" || !!page.extra || page.role === "pending";
+  }
+  function statusMatches(value, page, id, controls, ctx) {
+    const c = id ? controls[id] : null, locked = blocked(page);
+    switch (value) {
+      case "editable":
+        return !!c && !locked && c.access === "EDIT" && !c.trial;
+      case "experimental":
+        return !!c?.trial;
+      case "copy":
+        return !!c && !locked && c.access === "COPY ONLY";
+      case "readonly":
+        return !!c && !locked && c.access === "READ ONLY";
+      case "hidden":
+        return rowIsHidden(page, ctx);
+      case "modified":
+        return !!id && ctx.modifiedIds.has(id);
+      case "favorite":
+        return !!id && ctx.favoriteIds.has(id);
+      case "pinned":
+        return !!id && ctx.pinnedIds.has(id) && page.tab === "Quick Settings";
+      case "donor":
+        return !!c && c.donor != null;
+      case "unresolved":
+        return locked || !c || ["candidate", "unidentified"].includes(c.confidence);
+      default:
+        return false;
+    }
+  }
+  function matchesFilters(page, id, controls, ctx, filters) {
+    const groups = Object.entries(filters.sets || {});
+    if (!groups.length) return true;
+    const c = id ? controls[id] : null;
+    for (const [group, values] of groups) {
+      if (!values.length) continue;
+      const hit = values.some(value => {
+        if (group === "category") {
+          const [tab, sub] = value.split("|");
+          return sub ? page.tab === tab && page.subtab === sub : page.tab === tab;
+        }
+        if (group === "device") {
+          return value === "keyboard" ? page.tab === "Keyboard & Mouse" :
+            value === "controller" ? page.tab === "Controller" : false;
+        }
+        if (group === "status") return statusMatches(value, page, id, controls, ctx);
+        if (group === "store") return c && shortStore(c.file) === value;
+        if (group === "scope") return c && String(c.section) === value;
+        if (group === "type") return c && c.kind === value;
+        if (group === "confidence") return c && c.confidence === value;
+        if (group === "record") return id && id.toLowerCase() === value.toLowerCase();
+        if (group === "descriptor") {
+          if (!c) return false;
+          const key = String(c.key).toLowerCase(), a = String(c.a), b = String(c.b);
+          const token = value.toLowerCase();
+          return key === token || key.includes(token) || a === value || b === value ||
+            ("A " + a + " / B " + b).toLowerCase().includes(token);
+        }
+        if (group === "access") return statusMatches(value, page, id, controls, ctx);
+        return false;
+      });
+      if (!hit) return false;
+    }
+    return true;
+  }
+  function rowIdentity(page, id, controls) {
+    const c = id ? controls[id] : null;
+    return [page.rid, page.tab, page.evidence, id || "",
+      c ? [c.file, c.section, c.key, c.a, c.b, c.kind].join("|") : ""].join("\0");
+  }
+  function dedupeRows(rows, controls) {
+    const seen = new Set(), out = [];
+    for (const row of rows) {
+      const key = rowIdentity(row.page, row.id, controls);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(row);
+    }
+    return out;
+  }
+  function composeRows({query, filters, sourcePages, searchPages, raw, controls, ctx, pickId}) {
+    const pool = query ? search(query, searchPages, raw, controls) : sourcePages;
+    const rows = [];
+    for (const page of pool) {
+      const ids = page.ids.length ? (ctx.developer ? page.ids : [pickId(page)]) : [null];
+      for (const id of ids) {
+        if (!matchesFilters(page, id, controls, ctx, filters)) continue;
+        rows.push({page, id});
+      }
+    }
+    return dedupeRows(rows, controls);
+  }
+  function categoryOptions(pages) {
+    const tabs = new Set(), pairs = new Set();
+    for (const p of pages) {
+      tabs.add(p.tab);
+      if (p.subtab) pairs.add(p.tab + "|" + p.subtab);
+    }
+    return [...tabs].sort().map(tab => ({group: "category", value: tab, label: tab}))
+      .concat([...pairs].sort().map(v => ({group: "category", value: v, label: v.replace("|", " · ")})));
+  }
+  function devFilterOptions(controls) {
+    const store = new Set(), scope = new Set(), type = new Set(), confidence = new Set();
+    for (const c of Object.values(controls || {})) {
+      store.add(shortStore(c.file));
+      scope.add(String(c.section));
+      type.add(c.kind);
+      confidence.add(c.confidence);
+    }
+    const mk = (group, value) => ({group, value, label: value});
+    return [...store].sort().map(v => mk("store", v))
+      .concat([...scope].sort((a, b) => Number(a) - Number(b)).map(v => mk("scope", v)))
+      .concat([...type].sort().map(v => mk("type", v)))
+      .concat([...confidence].sort().map(v => mk("confidence", v)));
+  }
+  function normalFilterOptions(pages) {
+    const status = Object.entries(STATUS_LABELS)
+      .filter(([id]) => !["donor", "unresolved"].includes(id))
+      .map(([value, label]) => ({group: "status", value, label}));
+    const device = Object.entries(DEVICE_LABELS).map(([value, label]) => ({group: "device", value, label}));
+    return categoryOptions(pages).concat(device, status);
+  }
+  function developerFilterOptions(pages, controls) {
+    const access = [{group: "access", value: "donor", label: STATUS_LABELS.donor},
+      {group: "access", value: "unresolved", label: STATUS_LABELS.unresolved}];
+    return normalFilterOptions(pages).concat(devFilterOptions(controls), access);
   }
   const mouseNames = {
     MouseGroundVehicleInvertPitch:["S025-ground","Look Inversion (Ground Vehicles)"],
@@ -880,7 +1072,10 @@ const MenuState = (() => {
     end.setUint32(16, offset, true);
     return [...parts, ...central, end];
   }
-  return {blocked, request, search, visible, present, quick, keybindNote, group, groupCounts, hiddenByGroup, percent, panel, accountName, account, switchPrompt, importNotes, localNote,
-    flow, next, busy, crc32, zip};
+  return {blocked, request, search, pageMatchesQuery, createFilters, cloneFilters, toggleFilter, clearFilters,
+    activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
+    categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
+    keybindNote, group, groupCounts, hiddenByGroup, percent, panel, accountName, account, switchPrompt, importNotes,
+    localNote, flow, next, busy, crc32, zip};
 })();
 if (typeof module !== "undefined") module.exports = MenuState;

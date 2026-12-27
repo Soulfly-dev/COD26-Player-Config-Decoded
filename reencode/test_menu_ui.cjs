@@ -14,7 +14,7 @@ const variant = {...page,ids:[y]};
 const raw = [x,y,z].map(id => ({ids:[id],terms:id.toLowerCase()}));
 const pages = [page,mirror,candidate,variant];
 assert.deepEqual(search("axis",pages,raw), [page,variant]);
-assert.deepEqual(search("abc@1",pages,raw), [raw[0],raw[2]]);
+assert.deepEqual(search("abc@1",pages,raw).map(p => p.ids[0]), [x, z, z]);
 assert.deepEqual(search("alternate",pages,raw), [candidate]);
 assert.equal(blocked(candidate),true);
 assert.notEqual(group(page),group(mirror));
