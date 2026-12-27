@@ -142,3 +142,18 @@ class MenuTests(unittest.TestCase):
             trial = editor.build(src, donor, dict(edits=edits, copies=copies), root)
             self.assertEqual(len(trial["changes"]), 520)
             editor.verify(src, donor, Path(root) / trial["trial"])
+
+
+class KeybindSummaryTests(unittest.TestCase):
+    def test_only_envelope_metadata_is_returned(self):
+        name = "keybinds.cod26.kb"
+        data = example()
+        self.assertEqual(editor.model(data)["keybinds"],
+                         {"status": "recognized", "size_bytes": 9, "payload_bytes": 0})
+        data[name] += b"PRIVATE_BINDING!" * 18
+        summary = editor.model(data)["keybinds"]
+        self.assertEqual(summary["payload_bytes"], len(data[name]) - 9)
+        self.assertNotIn("PRIVATE", str(summary))
+        self.assertEqual(editor.keybind_summary({}), {"status": "missing"})
+        self.assertEqual(editor.keybind_summary({name: b"invalid"}),
+                         {"status": "unrecognized", "size_bytes": 7})

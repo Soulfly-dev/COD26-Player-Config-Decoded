@@ -53,6 +53,16 @@ def records(data):
     return result
 
 
+def keybind_summary(data):
+    """Report the observed envelope only, never the binding bytes or an inferred count."""
+    raw = data.get("keybinds.cod26.kb")
+    if raw is None:
+        return {"status": "missing"}
+    if len(raw) < 9 or raw[:4] != b"codk":
+        return {"status": "unrecognized", "size_bytes": len(raw)}
+    return {"status": "recognized", "size_bytes": len(raw), "payload_bytes": len(raw) - 9}
+
+
 def model(data, donor=None):
     sheet = stage.inspect(data)
     direct = {key(e): e for e in sheet["controls"]}
@@ -102,6 +112,7 @@ def model(data, donor=None):
              for page, links in standard.PAGES.values()]
     extras = standard.extras(pages, controls)
     return dict(pages=pages, extras=extras, favorites=favorites.lists(data, pages + extras, controls),
+                keybinds=keybind_summary(data),
                 controls=controls, donor=bool(donor), alternatives=len(alternatives),
                 counts=Counter(c["access"] for c in controls.values()))
 

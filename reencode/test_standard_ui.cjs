@@ -154,3 +154,49 @@ console.log("Passed MW4 roles and variant names");
   assert.equal(MenuState.quick(shown,shown,[]),shown);
 }
 console.log("Passed current controller navigation and read-only favorites projection");
+
+// Mouse layout reuses exact known controls, including the six per-zoom fields.
+{
+  const MenuState=require("./menu/state.js");
+  const controls={}, pages=[], extras=[];
+  const base=(rid,label,section="Mouse",ids=[],parent="")=>({
+    rid,tab:"Keyboard & Mouse",subtab:"Mouse",section,label,parent,ids,variants:ids.length,
+    evidence:ids.length?"name":"none"
+  });
+  for (const rid of ["S015","S016","S025","S026","S027","S028"])
+    pages.push(base(rid,rid==="S025"?"Look Inversion (On Foot)":rid));
+  pages.push({...base("S002","Mouse Wheel Delay","Keyboard & Mouse",["wheel"]),tab:"Quick Settings",subtab:""});
+  for (const rid of ["O047","O051","O059","O060"]) {
+    controls[rid]={name:rid,access:"EDIT"};
+    extras.push({...base(rid,rid,"Mouse • Advanced",[rid]),extra:true,after:"S028",standard:["O051","O059"].includes(rid)});
+  }
+  const names=["MouseGroundVehicleInvertPitch","MouseFlyingVehicleInvertPitch","ADSLowZoomSensitivity",
+    "ADS2xZoomSensitivity","ADS4xZoomSensitivity","ADS6xZoomSensitivity","ADS8xZoomSensitivity",
+    "ADSHighZoomSensitivity","ADSTimingSensitivity","MouseMonitorDistanceCoeff","MouseAcceleration","MouseFilter","MouseSmoothing",
+    "MouseFlightHorizontalSensibility"];
+  names.forEach((name,i)=>{
+    controls[name]={name,access:"EDIT"};
+    extras.push({...base("H"+i,name,"Mouse • Advanced",[name]),extra:true,evidence:"suggested",after:"S028"});
+  });
+  const shown=MenuState.present(MenuState.visible(pages,extras,false,false,controls),controls);
+  const mouse=shown.filter(p=>p.tab==="Keyboard & Mouse");
+  const inversion=mouse.filter(p=>p.parent==="Look Inversion");
+  assert.deepEqual(inversion.map(p=>p.rid),["S025","O047","S025-ground","S025-air"]);
+  const zoom=mouse.filter(p=>p.parent==="Custom Sensitivity Per Zoom");
+  assert.equal(zoom.length,6);
+  assert.deepEqual(zoom.map(p=>p.ids[0]),names.slice(2,8));
+  assert.ok(mouse.find(p=>p.rid==="S028-timing"));
+  assert.ok(mouse.find(p=>p.rid==="S028-distance"));
+  assert.ok(mouse.find(p=>p.rid==="O060").note);
+  assert.ok(!mouse.some(p=>p.ids.includes("MouseFlightHorizontalSensibility")));
+  const expanded=MenuState.present(MenuState.visible(pages,extras,false,true,controls),controls);
+  assert.ok(expanded.some(p=>p.ids.includes("MouseFlightHorizontalSensibility")));
+  assert.equal(mouse.find(p=>p.rid==="S002-mouse").ids[0],"wheel");
+  assert.deepEqual(Display.bounds({rid:"S002-mouse"}),Display.bounds({rid:"S002"}));
+  assert.equal(Display.format({rid:"S025-air"},{kind:"bool"},"false"),"Standard");
+  assert.equal(Display.format({rid:"O060"},{kind:"bool"},"true"),"true");
+  assert.match(MenuState.keybindNote({status:"recognized",payload_bytes:0}),/header only/);
+  assert.match(MenuState.keybindNote({status:"recognized",payload_bytes:288}),/288 bytes/);
+  assert.match(MenuState.keybindNote({status:"unrecognized"}),/unrecognized header/);
+}
+console.log("Passed Mouse navigation and keybind envelope status");

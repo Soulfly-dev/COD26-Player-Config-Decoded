@@ -7,6 +7,10 @@ const Display = (() => {
   }
   // Explicit polarity only. Registry caption order alone doesn't establish it.
   pair("006 025 122 125 126 127", "Standard", "Inverted");
+  // These named mouse fields represent inversion, like their primary on-foot counterpart.
+  for (const rid of ["O047","S025-ground","S025-air"]) booleans.set(rid,["Standard","Inverted"]);
+  // The UI has named choices, but their stored Boolean polarity has not yet been isolated.
+  for (const rid of ["O059","O060"]) booleans.set(rid,["false","true"]);
   pair("015 095", "Keyboard & Mouse", "Controller");
   pair("032", "Operating System", "Game");
   pair("047 053 162", "Toggle", "Hold");
@@ -37,7 +41,7 @@ const Display = (() => {
     S327:{"0":"Fade after 10 seconds","1":"Never Disappear"},
     S238:{"1024":"1.0 GB","65536":"64.0 GB"}};
   // In-game slider limits inside the wider stored range, in displayed units.
-  const limits = {S225:[50,100], S217:[50,200], S002:[0,500]};
+  const limits = {S225:[50,100], S217:[50,200], S002:[0,500], "S002-mouse":[0,500]};
   const tokens = {
     S033:{none:"Off", sprint:"On", super_sprint:"Tactical Sprint Assist"},
     S041:{extra_tight:"Tight"},

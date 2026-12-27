@@ -38,13 +38,29 @@ const MenuState = (() => {
     });
     return results.concat(raw.filter(p => !matched.has(p.ids[0]) && p.terms.includes(query)));
   }
+  const mouseNames = {
+    MouseGroundVehicleInvertPitch:["S025-ground","Look Inversion (Ground Vehicles)"],
+    MouseFlyingVehicleInvertPitch:["S025-air","Look Inversion (Air Vehicles)"],
+    ADSLowZoomSensitivity:["S028-low","ADS Sens. Multiplier (Low Zoom)"],
+    ADS2xZoomSensitivity:["S028-2x","ADS Sens. Multiplier (2x-3x Zoom)"],
+    ADS4xZoomSensitivity:["S028-4x","ADS Sens. Multiplier (4x-5x Zoom)"],
+    ADS6xZoomSensitivity:["S028-6x","ADS Sens. Multiplier (6x-7x Zoom)"],
+    ADS8xZoomSensitivity:["S028-8x","ADS Sens. Multiplier (8x-9x Zoom)"],
+    ADSHighZoomSensitivity:["S028-high","ADS Sens. Multiplier (High Zoom)"],
+    ADSTimingSensitivity:["S028-timing","ADS Sensitivity Transition Timing"],
+    MouseMonitorDistanceCoeff:["S028-distance","Monitor Distance Coefficient"],
+    MouseAcceleration:["S028-accel","Mouse Acceleration"],
+    MouseFilter:["S028-filter","Mouse Filtering"],
+    MouseSmoothing:["S028-smoothing","Mouse Smoothing"]
+  };
   function visible(pages, extras, developer, expanded, controls = {}) {
     if (!expanded && developer) return pages;
     const byAnchor = new Map();
     const currentMenuNames = new Set(["GyroBehaviorWeapon","GyroBehaviorWeaponSensitivityHip",
-      "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled"]);
+      "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled",...Object.keys(mouseNames)]);
     for (const p of expanded ? extras : extras.filter(p => p.standard ||
-      (!developer && p.evidence==="suggested" && currentMenuNames.has(controls[p.ids[0]]?.name)))) {
+      (!developer && (["O047","O060"].includes(p.rid) ||
+        (p.evidence==="suggested" && currentMenuNames.has(controls[p.ids[0]]?.name)))))) {
       if (!byAnchor.has(p.after)) byAnchor.set(p.after,[]);
       byAnchor.get(p.after).push(p);
     }
@@ -131,7 +147,7 @@ const MenuState = (() => {
     const sections=new Map([["Aiming",aims],["Movement",moveRows],["Combat",combatRows]]);
     const used=new Set([...aims,...moveRows,...combatRows].map(p=>p.rid));
     const done=new Set();
-    return pages.flatMap(p => {
+    const controllerPages = pages.flatMap(p => {
       if (p.tab !== "Controller" || !sections.has(p.subtab)) return [p];
       const result=[];
       if (!done.has(p.subtab)) {
@@ -140,6 +156,64 @@ const MenuState = (() => {
       }
       if (!used.has(p.rid)) result.push(p);
       return result;
+    });
+    return presentMouse(controllerPages,controls);
+  }
+  function presentMouse(pages, controls) {
+    const mouse="Mouse", advanced="Mouse / Advanced", inversion="Look Inversion",
+      zoom="Custom Sensitivity Per Zoom", calibration="Mouse Calibration";
+    const mousePages=pages.filter(p=>p.tab==="Keyboard & Mouse" && p.subtab==="Mouse");
+    if (!mousePages.length) return pages;
+    const byRid=new Map(mousePages.map(p=>[p.rid,p])), byName=new Map(), used=new Set();
+    for (const p of mousePages) {
+      const name=controls[p.ids[0]]?.name;
+      if (p.extra && Object.hasOwn(mouseNames,name) && !byName.has(name)) byName.set(name,p);
+    }
+    const row=(rid, props={})=>{
+      const p=byRid.get(rid);
+      if (!p) return null;
+      used.add(p.rid);
+      return {...p,...props};
+    };
+    const named=(name,section,parent="")=>{
+      const p=byName.get(name);
+      if (!p) return null;
+      used.add(p.rid);
+      const [rid,label]=mouseNames[name];
+      return {...p,rid,sourceRid:p.rid,section,parent,label};
+    };
+    const header=(rid,label,section)=>({
+      rid,tab:"Keyboard & Mouse",subtab:mouse,section,label,parent:"",ids:[],variants:0,
+      evidence:"none",role:"header"
+    });
+    const wheel=pages.find(p=>p.rid==="S002" && p.tab==="Quick Settings");
+    const zoomNames=["ADSLowZoomSensitivity","ADS2xZoomSensitivity","ADS4xZoomSensitivity",
+      "ADS6xZoomSensitivity","ADS8xZoomSensitivity","ADSHighZoomSensitivity"];
+    const rows=[
+      ...Array.from({length:10},(_,i)=>row("S"+String(i+15).padStart(3,"0"))),
+      header("S025-group",inversion,mouse), row("S025",{parent:inversion}),
+      row("O047",{section:mouse,parent:inversion}),
+      named("MouseGroundVehicleInvertPitch",mouse,inversion),
+      named("MouseFlyingVehicleInvertPitch",mouse,inversion),
+      row("S026"),row("S027"),row("S028"),
+      row("O051",{section:advanced,label:zoom}),
+      ...zoomNames.map(name=>named(name,advanced,zoom)),
+      named("ADSTimingSensitivity",advanced),
+      row("O059",{section:advanced,note:"Stored Boolean. The Legacy / Relative captions have not been mapped to both values."}),
+      row("O060",{section:advanced,note:"Stored Boolean. The menu choice mapping still needs a paired game capture."}),
+      named("MouseMonitorDistanceCoeff",advanced),
+      header("S028-calibration",calibration,advanced),
+      named("MouseAcceleration",advanced,calibration),named("MouseFilter",advanced,calibration),
+      named("MouseSmoothing",advanced,calibration),
+      wheel && {...wheel,rid:"S002-mouse",tab:"Keyboard & Mouse",subtab:mouse,section:advanced,parent:calibration},
+      ...mousePages.filter(p=>!used.has(p.rid))
+    ].filter(Boolean);
+    let shown=false;
+    return pages.flatMap(p=>{
+      if (p.tab!=="Keyboard & Mouse" || p.subtab!==mouse) return [p];
+      if (shown) return [];
+      shown=true;
+      return rows;
     });
   }
   function quick(pages, all, favorites) {
@@ -162,6 +236,14 @@ const MenuState = (() => {
       return [...sections.values()].flat();
     });
     return [...saved,...defaults,...normal];
+  }
+  function keybindNote(info) {
+    const note="Change individual key bindings in the game. The editor preserves the file and does not decode the binding payload.";
+    if (info?.status === "recognized") return info.payload_bytes ?
+      "Saved keybind data: " + info.payload_bytes + " bytes beyond the known header. " + note :
+      "The keybind file contains the known header only. This does not establish which default bindings the game uses. " + note;
+    if (info?.status === "unrecognized") return "The keybind file has an unrecognized header. " + note;
+    return "No keybind file was loaded. Individual bindings are available in the game.";
   }
   function group(page) {
     return JSON.stringify([page.tab, page.subtab, page.parent || page.label]);
@@ -349,7 +431,7 @@ const MenuState = (() => {
     end.setUint32(16, offset, true);
     return [...parts, ...central, end];
   }
-  return {blocked, request, search, visible, present, quick, group, percent, panel, accountName, account, switchPrompt, importNotes, localNote,
+  return {blocked, request, search, visible, present, quick, keybindNote, group, percent, panel, accountName, account, switchPrompt, importNotes, localNote,
     flow, next, busy, crc32, zip};
 })();
 if (typeof module !== "undefined") module.exports = MenuState;

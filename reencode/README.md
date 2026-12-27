@@ -92,3 +92,12 @@ lists are offered, with a separate Shortcuts tab for the older default set.
 Unresolved tokens are counted rather than guessed. Reading favorites changes
 neither their stored IDs nor their order in the configuration. The editor does
 not write the favorites container.
+
+The Mouse page groups look inversion by context, includes the existing native
+per-zoom multipliers and mouse-calibration controls, and keeps the remainder
+under Hidden settings. The older registry's ADS sensitivity type and keyboard
+3rd-person ADS correction Boolean values are displayed explicitly as stored
+values until the menu-choice polarity has been isolated. Existing ranges and
+writer rules are unchanged. The Keybinds page reports whether the known
+nine-byte header and additional opaque bytes are present; it does not infer
+individual bindings or their count.

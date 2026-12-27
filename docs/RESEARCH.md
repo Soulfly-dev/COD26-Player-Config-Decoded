@@ -73,3 +73,19 @@ The following links pin the December 21 public tree. Counts and paths there desc
 - [BO7 source, COD Settings Changer, Atian tools and Warzone Settings Manager comparison](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/blob/ce8f0f54d477b4d50b88572ae78a406514ecbbba/UPSTREAM-REFERENCES.md)
 - [Dictionary scan results](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/blob/ce8f0f54d477b4d50b88572ae78a406514ecbbba/REFERENCE-SCAN.md)
 - [Earlier offline editor scope](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/blob/ce8f0f54d477b4d50b88572ae78a406514ecbbba/REENCODING.md)
+
+### Individual keyboard bindings
+
+A menu capture establishes which actions are displayed, but does not establish
+how they are serialized. For a controlled study, collect a copied player folder
+with the game closed, record the visible action, slot and original key, change
+only that binding through the game, close the game, and capture a second copy.
+Use a previously unused ordinary key or clear a secondary binding only when
+the UI permits it. Repeat with a different key for the same action, then a
+different action and an original-value restoration. Compare the complete
+`keybinds.cod26.kb` bytes, the preset assignment and all other changed files.
+Retain the original archives and use naming that identifies the action and
+slot without account identifiers. Do not infer a fixed row width or binding
+count from the 297-byte observation; compare repeatable byte changes first.
+A complete menu transcript and independently repeatable samples are required
+before introducing binding-level readers or writers.

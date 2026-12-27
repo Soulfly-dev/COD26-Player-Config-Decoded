@@ -75,7 +75,7 @@ function accessibleDetail(details,page,id,c,navigation) {
     line("Range",c.domain.split(" to ").map(v => readableValue(id,v,page)).join(" – "));
   }
   details.append(group);
-  if (Display.roles[page.role]) details.append(el("p","muted footnote",page.note || Display.roles[page.role][1]));
+  if (page.note || Display.roles[page.role]) details.append(el("p","muted footnote",page.note || Display.roles[page.role][1]));
   if (page.ids.length > 1) {
     const picker = el("select");
     picker.setAttribute("aria-label","Saved version");
@@ -551,6 +551,8 @@ function render(keep = false) {
     $("subs").append(button(t || "General", () => {sub=t; render();}, t === sub ? "active" : ""));
   }
   list.replaceChildren();
+  if (!query && tab==="Keyboard & Mouse" && sub==="Keybinds" && !developer)
+    list.append(el("p","muted footnote",MenuState.keybindNote(data.keybinds)));
   const favoriteList = !query && !developer && tab === "Quick Settings" && data.favorites?.find(list=>list.label===sub);
   if (favoriteList?.unresolved) list.append(el("p","muted footnote",
     favoriteList.unresolved + " saved favorite" + (favoriteList.unresolved===1 ? "" : "s") +
