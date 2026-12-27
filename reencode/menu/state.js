@@ -988,7 +988,17 @@ const MenuState = (() => {
     "Controller|Combat": "Combat Advanced Settings",
     "Graphics|Quality": "Advanced Quality Settings"
   };
+  // Pages whose advanced settings span sections: the bar goes in the section the page is named for.
+  const ADVANCED_HOME = {"Keyboard & Mouse|Keybinds": "Keybinds", "Keyboard & Mouse|Movement": "Movement Behaviors",
+    "Keyboard & Mouse|Combat": "Combat Behaviors", "Controller|Movement": "Movement Behaviors",
+    "Controller|Combat": "Combat Behaviors", "Graphics|Quality": "Global Quality", "Audio|Audio": "Volumes",
+    "Audio|Voice Chat": "Voice Chat", "Interface|Gameplay HUD": "HUD", "Account & Network|": "Notification Alerts"};
   const isMotionRow = page => /^Motion Sensor Function/.test(page.section || "");
+  // The section heading a row is listed under. "More" and "Advanced" name the game's advanced page, not a section.
+  function homeSection(page) {
+    if (page.tab === "Keyboard & Mouse" && page.subtab === "Movement" && page.section === "Move") return "Movement Behaviors";
+    return (page.section || "").replace(/ \/ (More|Advanced)$/, "");
+  }
   // The Advanced view a row is listed in, or "" for its normal page.
   function advancedViewOf(page) {
     return !isAdvancedRow(page) ? "" : isMotionRow(page) ? "motion" : "advanced";
@@ -1009,14 +1019,24 @@ const MenuState = (() => {
       if (seen.has(key) || !subtabHasAdvanced(pages, p.tab, p.subtab)) continue;
       seen.add(key);
       const own = pages.filter(q => q.tab === p.tab && q.subtab === p.subtab).map(advancedViewOf);
-      // Each bar sits at the end of the section it belongs to.
-      const place = (entry, section) => {
-        const last = out.map(q => q.tab === p.tab && q.subtab === p.subtab && section.test(q.section || "")).lastIndexOf(true);
+      // Each bar closes the section it belongs to: the one its settings come from. A page whose
+      // settings span several sections keeps the bar at the end.
+      const own_ = pages.filter(q => q.tab === p.tab && q.subtab === p.subtab);
+      const place = (entry, view) => {
+        const sections = new Set(own_.filter(q => advancedViewOf(q) === view).map(q =>
+          homeSection(q.parent && own_.find(r => !r.parent && r.label === q.parent) || q)));
+        const home = sections.size === 1 ? [...sections][0] : ADVANCED_HOME[p.tab + "|" + p.subtab];
+        // After the last row of that section's first run. Advanced rows are not listed there and do not end it.
+        let last = -1;
+        for (let i = 0; home && i < out.length; i++) {
+          const q = out[i];
+          if (q.tab !== p.tab || q.subtab !== p.subtab || advancedViewOf(q)) continue;
+          if (homeSection(q) === home) last = i; else if (last >= 0) break;
+        }
         if (last < 0) out.push(entry); else out.splice(last + 1, 0, entry);
       };
-      if (own.includes("advanced")) place(advancedEntryPage(p.tab, p.subtab),
-        p.tab === "Controller" && p.subtab === "Aiming" ? /^Aiming$/ : /^$/);
-      if (own.includes("motion")) place(advancedEntryPage(p.tab, p.subtab, "motion"), /^Motion Sensor Function/);
+      if (own.includes("advanced")) place(advancedEntryPage(p.tab, p.subtab), "advanced");
+      if (own.includes("motion")) place(advancedEntryPage(p.tab, p.subtab, "motion"), "motion");
     }
     return out;
   }
@@ -1294,7 +1314,7 @@ const MenuState = (() => {
     activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
     categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
     keybindNote, group, isChildOf, groupCounts, isAdvancedRow, subtabHasAdvanced, groupHeads,
-    isGroupHeading, hiddenBySectionView, sectionChrome, subsRowHidden, withAdvancedEntries, advancedViewOf, pinKey, isPinned, star,
+    isGroupHeading, hiddenBySectionView, sectionChrome, subsRowHidden, withAdvancedEntries, advancedViewOf, homeSection, pinKey, isPinned, star,
     pinnedPages, percent,
     panel, accountName, account, switchPrompt, importNotes,
     localNote, flow, next, busy, crc32, zip};

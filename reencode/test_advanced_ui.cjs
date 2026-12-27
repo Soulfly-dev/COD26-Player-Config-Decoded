@@ -193,6 +193,25 @@ console.log("Passed one place per setting and full reachability on every page");
   assert.ok(!list.text.includes("Aiming / More"));
   assert.equal(list.children.filter(n => n.classList.contains("group")).at(-1).textContent, "Aiming");
 }
+// Every Advanced bar closes the section most of its settings belong to, on every page.
+{
+  const homes = {"Keyboard & Mouse|Movement": "Movement Behaviors", "Keyboard & Mouse|Combat": "Combat Behaviors",
+    "Controller|Movement": "Movement Behaviors", "Controller|Combat": "Combat Behaviors", "Graphics|Display": "Power Saving",
+    "Graphics|Quality": "Global Quality", "Audio|Audio": "Volumes", "Interface|Global": "Telemetry",
+    "Interface|Readability": "Readability", "Interface|Gameplay HUD": "HUD", "Keyboard & Mouse|Keybinds": "Keybinds",
+    "Audio|Voice Chat": "Voice Chat", "Account & Network|": "Notification Alerts"};
+  for (const [key, home] of Object.entries(homes)) {
+    const [tab, sub] = key.split("|");
+    show(tab, sub, "main");
+    const order = list.children, bar = order.findIndex(n => n.classList.contains("advancedEntry"));
+    const heading = order.slice(0, bar).reverse().find(n => n.classList.contains("group"));
+    assert.equal(heading.textContent, home, key);
+    assert.ok(!order[bar + 1] || order[bar + 1].classList.contains("group"), key + " bar is not last in its section");
+    show(tab, sub, "advanced");
+    assert.doesNotMatch(list.children.filter(n => n.classList.contains("group")).map(n => n.textContent).join("|"),
+      / \/ (More|Advanced)|^Move$/, key);
+  }
+}
 console.log("Passed Advanced group headings and placement rules");
 
 // One accent rule: green for the selected row, blue for a header with settings indented under it, nothing else.

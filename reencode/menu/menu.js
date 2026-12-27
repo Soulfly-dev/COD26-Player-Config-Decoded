@@ -292,7 +292,7 @@ const {blocked, group: groupKey, createFilters, cloneFilters, toggleFilter, togg
   dropTechnicalFilters, clearFilters: emptyFilters,
   activeFilterCount, filterChipLabel, FILTER_LABELS, searchContext, composeRows, normalFilterOptions,
   developerFilterOptions, isAdvancedRow, isChildOf, subtabHasAdvanced, isGroupHeading, hiddenBySectionView,
-  sectionChrome, subsRowHidden, withAdvancedEntries, advancedViewOf} = MenuState;
+  sectionChrome, subsRowHidden, withAdvancedEntries, advancedViewOf, homeSection} = MenuState;
 let filterState = createFilters(), filterPanelOpen = false, hiddenMatches = 0;
 let children = new Map(), sectionView = "main", sectionTabsActive = false, openedEntry = "";
 // Links are navigation shortcuts only. They select no record and assign no value.
@@ -845,7 +845,7 @@ function render(keep = false) {
     if (browse && !flatQuick && page.subtab !== sub) continue;
     if (sectionTabsActive && hiddenBySectionView(page, sectionView, heads)) continue;
     shown++;
-    const heading = !browse ? path(page) : page.role === "advancedEntry" ? group : page.section === "Aiming / More" ? "Aiming" : page.section;
+    const heading = !browse ? path(page) : page.role === "advancedEntry" ? group : homeSection(page);
     if (group !== heading) {
       group = heading;
       above = header = null;

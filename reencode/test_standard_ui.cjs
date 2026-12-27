@@ -460,8 +460,8 @@ console.log("Passed standard and advanced section view filtering");
   ];
   const withEntry=S.withAdvancedEntries(pages);
   assert.equal(withEntry.length,pages.length+1);
-  assert.equal(withEntry.at(-1).role,"advancedEntry");
-  assert.equal(withEntry.at(-1).label,"Advanced Input Settings");
+  // The bar closes the Mouse section, ahead of the advanced rows.
+  assert.deepEqual(withEntry.map(p=>p.label),["Sensitivity","Advanced Input Settings","ADS Zoom"]);
 }
 console.log("Passed advanced in-list entry and title chrome");
 
