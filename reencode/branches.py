@@ -75,7 +75,7 @@ ADDITIONS = (
     (267, "Global", "WindowsSonicEnable ImmerseSpatialAudio ImmersePersonalization ThxLssEnabled"),
     (274, "Volumes", "HitMarkersVolume TelescopeVolume VoiceInputVolume VoiceInputVolumeBoost VoiceOutputVolume VoiceOutputVolumeBoost"),
     (279, "Voice Chat", "AllowDeathVoiceChat AutoJoinPartyVoiceChat AutoJoinVoiceChatAtMatchStart PushToTalkEnabledOnMatchStart VoiceMuteStrategy"),
-    (293, "Subtitles", "SubtitlesDMZ SubtitlesFTUEVideo SubtitleSpeakerDirection SubtitleSpeakerName SubtitlesUV SubtitlesFontSize_Handheld"),
+    (309, "Subtitles", "SubtitlesDMZ SubtitlesFTUEVideo SubtitleSpeakerDirection SubtitleSpeakerName SubtitlesUV SubtitlesFontSize_Handheld"),
     (302, "Functionality", "MuteLicensedMusic SndHitMarkerAlias"),
     (314, "Menu • Readability", "Language TextChatFontSizeIndex_Handheld TextScaling_Handheld BodyFontSize CalloutFontSize DetailFontSize CollapsedChatHudBgOpacity CollapsedChatMenuBgOpacity"),
     (314, "HUD • High Contrast", "HighVisibilityModeInteractables HighVisibilityModeSoundAssist BRSquadmateOutline MPTeammateOutline"),

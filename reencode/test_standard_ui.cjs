@@ -250,3 +250,61 @@ console.log("Passed Mouse navigation and keybind envelope status");
   assert.equal(rows.find(p=>p.rid==="S001").section,"Keyboard & Mouse");
 }
 console.log("Passed captured keyboard and Graphics navigation, device and mapping safeguards");
+
+// Audio, Interface and Account navigation: exact records survive the new subtabs.
+{
+  const MenuState=require("./menu/state.js");
+  const cloudId="s.1.0.cod26.txt/0/ConfigCloudStorageEnabled@0/bool";
+  const rows=[],extras=[],controls={wz:{key:"F9E81DF9@0"},mp:{key:"CCEFA249@0"},
+    miniFloat:{kind:"f32"},miniBool:{kind:"bool"},[cloudId]:{name:"ConfigCloudStorageEnabled",access:"READ ONLY",a:57752,b:20945}};
+  const page=(rid,tab,section,ids=[rid],label=rid,parent="")=>({
+    rid,tab,subtab:"",section,ids,label,parent,variants:ids.length,evidence:ids.length?"name":"none"
+  });
+  for (const rid of ["S264","S265","S266","S268","S269","S274","S275","S279","S280","S282","S285","S286","S296","S297"])
+    rows.push(page(rid,"Audio",["S274","S275","S279"].includes(rid)?"Voice Chat":"Global"));
+  rows.push(page("S287","Audio","Subtitles",["subtitles"]));
+  for (const rid of ["S303","S310","S315","S317","S318","S319","S320","S322","S328","S329","S330","S331","S338","S346"])
+    rows.push(page(rid,"Interface",rid==="S303"?"Subtitles":"HUD",rid==="S303"?["subtitles"]:[rid]));
+  rows.push(page("S316","Interface","HUD",["mp","wz"]));
+  for (const rid of ["S347","S348","S349","S350","S351","S352","S354","S357","S358","S364","S366"])
+    rows.push(page(rid,"Account & Network","Privacy"));
+  const names=["ImmerseSpatialAudio","ImmersePersonalization","VoiceOutputVolumeBoost","VoiceInputVolumeBoost","SubtitlesDMZ","Language"];
+  names.forEach((name,i)=>{
+    controls[name]={name};
+    const tab=i<4?"Audio":"Interface";
+    extras.push({...page("H"+i,tab,"Global",[name]),evidence:"suggested",extra:true,after:i<4?"S268":"S303"});
+  });
+  for (const rid of ["O092","O187","O190","O215","O216","O223","O224","O232","R316","O133"])
+    extras.push({...page(rid,"Interface","HUD",rid==="O133"?["miniFloat","miniBool"]:[rid]),after:"S328",extra:true});
+  const shown=MenuState.present(MenuState.visible(rows,extras,false,false,controls),controls);
+  const one=rid=>shown.find(p=>p.rid===rid);
+  assert.equal(one("S268").subtab,"Audio");
+  assert.equal(one("S274").subtab,"Voice Chat");
+  assert.equal(one("S274-boost").parent,"Voice Chat Volume");
+  assert.equal(one("S285-boost").parent,"Microphone Level");
+  assert.equal(one("S282").label,"Open Mic Threshold");
+  assert.equal(Display.scale({rid:"S274"},{kind:"f32"}),100);
+  assert.equal(Display.scale({rid:"S282"},{kind:"f32"}),1);
+  assert.equal(one("S303").subtab,"Readability");
+  assert.ok(!one("S287"));
+  assert.equal(one("S306-dmz").parent,"Subtitles");
+  assert.equal(one("O092").label,"Input Latency");
+  assert.equal(one("O092").subtab,"Global");
+  assert.deepEqual(one("S316").ids,["wz"]);
+  assert.deepEqual(one("S316-mp").ids,["mp"]);
+  assert.deepEqual(one("O133").ids,["miniBool","miniFloat"]);
+  assert.equal(one("O215").parent,"Callout Messaging");
+  assert.equal(one("O224").parent,"Updates & Alerts");
+  assert.equal(one("S350-cloud").ids[0],cloudId);
+  assert.equal(controls[cloudId].access,"READ ONLY");
+  const drift=MenuState.present(MenuState.visible(rows,extras,false,false,controls),
+    {...controls,[cloudId]:{...controls[cloudId],b:1}});
+  assert.deepEqual(drift.find(p=>p.rid==="S350-cloud").ids,[]);
+  assert.deepEqual(one("S347-2fa").ids,[]);
+  assert.equal(one("S364").parent,"Notification Alerts");
+  assert.equal(rows.find(p=>p.rid==="S274").subtab,"");
+}
+console.log("Passed Audio, Interface, and Account navigation safeguards");
+assert.deepEqual(Display.choices({rid:"S274-boost"}),{"1":"1x","2":"2x","3":"3x","4":"4x"});
+assert.equal(Display.format({rid:"S285-boost"},{kind:"i32"},"3"),"3x");
+assert.equal(Display.format({rid:"O196"},{kind:"f32"},"1"),"100");

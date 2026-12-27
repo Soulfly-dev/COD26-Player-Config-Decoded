@@ -66,13 +66,25 @@ const MenuState = (() => {
     DofWorldDisable:["S255-worlddof","World Depth of Field"],
     DofWeaponDisable:["S255-weapondof","Weapon Depth of Field"]
   };
+  const remainingNames = {
+    ImmerseSpatialAudio:["S266-immerse","Enhanced Headphone Mode"],
+    ImmersePersonalization:["S266-profile","Immerse Spatial Audio Profile"],
+    VoiceOutputVolumeBoost:["S274-boost","Voice Chat Volume Boost"],
+    VoiceInputVolumeBoost:["S285-boost","Microphone Level Boost"],
+    MuteLicensedMusic:["S302-music","Mute Licensed Music"],
+    Language:["S343-language","Preferred Language"],
+    SubtitlesDMZ:["S306-dmz","DMZ"]
+  };
+  const observedRegistry = new Set(["O047","O060","O092","R316","O131","O132","O133",
+    "O187","O188","O189","O190","O191","O192","O196","O197","O235",
+    ...Array.from({length:18},(_,i)=>"O"+(215+i))]);
   function visible(pages, extras, developer, expanded, controls = {}) {
     if (!expanded && developer) return pages;
     const byAnchor = new Map();
     const currentMenuNames = new Set(["GyroBehaviorWeapon","GyroBehaviorWeaponSensitivityHip",
-      "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled",...Object.keys(mouseNames),...Object.keys(graphicsNames)]);
+      "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled",...Object.keys(mouseNames),...Object.keys(graphicsNames),...Object.keys(remainingNames)]);
     for (const p of expanded ? extras : extras.filter(p => p.standard ||
-      (!developer && (["O047","O060"].includes(p.rid) ||
+      (!developer && (observedRegistry.has(p.rid) ||
         (p.evidence==="suggested" && currentMenuNames.has(controls[p.ids[0]]?.name)))))) {
       if (!byAnchor.has(p.after)) byAnchor.set(p.after,[]);
       byAnchor.get(p.after).push(p);
@@ -170,7 +182,7 @@ const MenuState = (() => {
       if (!used.has(p.rid)) result.push(p);
       return result;
     });
-    return presentGraphics(presentKeyboard(presentMouse(controllerPages,controls),controls),controls);
+    return presentRemaining(presentGraphics(presentKeyboard(presentMouse(controllerPages,controls),controls),controls),controls);
   }
   function presentMouse(pages, controls) {
     const mouse="Mouse", advanced="Mouse / Advanced", inversion="Look Inversion",
@@ -361,6 +373,154 @@ const MenuState = (() => {
       ...["S251","S253","S254"].map(r=>row(r)),
       ...["S258","S259","S262","S263"].map(r=>row(r,{section:camera}))];
     return project(pages,tab,new Map([["Display",displayRows],["Quality",qualityRows],["View",viewRows]]),used);
+  }
+  // These tabs formerly had no subnavigation. Project the current sections while
+  // retaining every unmatched historical row (or its exact mirror).
+  function presentRemaining(pages,controls) {
+    const audioTab="Audio", interfaceTab="Interface", accountTab="Account & Network";
+    function whole(tab,build,fallback) {
+      const list=pages.filter(p=>p.tab===tab);
+      if (!list.length) return;
+      const byRid=new Map(list.map(p=>[p.rid,p])), byName=new Map(), used=new Set();
+      for (const p of list) {
+        const name=controls[p.ids[0]]?.name;
+        if (p.extra && Object.hasOwn(remainingNames,name) && !byName.has(name)) byName.set(name,p);
+      }
+      const row=(rid,subtab,section,props={})=>{
+        const p=byRid.get(rid); if (!p) return null;
+        used.add(rid); return {...p,subtab,section,...props};
+      };
+      const named=(name,subtab,section,parent="",note="")=>{
+        const p=byName.get(name); if (!p) return null;
+        const [rid,label]=remainingNames[name]; used.add(p.rid);
+        return {...p,rid,sourceRid:p.rid,label,subtab,section,parent,...(note?{note}:{})};
+      };
+      const missing=(rid,sub,section,label,role,note)=>placeholder(rid,tab,sub,section,label,role,note);
+      const ordered=build(row,named,missing).filter(Boolean);
+      const rest=list.filter(p=>!used.has(p.rid)).flatMap(p=>fallback(p,pages));
+      let shown=false;
+      pages=pages.flatMap(p=>{
+        if (p.tab!==tab) return [p];
+        if (shown) return [];
+        shown=true; return [...ordered,...rest];
+      });
+    }
+    whole(audioTab,(r,n,m)=>{
+      const a="Audio", v="Voice Chat", volumes="Volumes", device="Audio Device",
+        global="Global", fun="Functionality", mic="Microphone";
+      return [
+        ...["S268","S269","S270","S271","S272"].map(id=>r(id,a,volumes)),
+        r("S265",a,device),r("S266",a,device),
+        n("ImmerseSpatialAudio",a,device,"","The native Immerse enable flag is shown under the matching historical Enhanced Headphone Mode label."),
+        m("S266-config",a,device,"Enhanced Headphone Mode Configuration","action","Open the configuration in the game."),
+        n("ImmersePersonalization",a,device,"","Stored Boolean. The profile choice labels have not been paired with their stored values."),
+        r("S264",a,global),r("S296",a,global),r("S297",a,global,{parent:"Mono Audio"}),
+        r("S302",a,global),n("MuteLicensedMusic",a,global),r("O235",a,global),
+        m("O235-config",a,global,"Configure Frequency Intensity","header"),
+        r("S298",a,fun),m("S298-alerts",a,fun,"Headshot & Kill Alerts"),
+        r("S274",v,v),n("VoiceOutputVolumeBoost",v,v,"Voice Chat Volume"),
+        r("S275",v,v),r("S278",v,v),r("S276",v,v),r("S279",v,v),
+        m("S279-direction",v,v,"Directional Team Chat"),
+        r("S285",v,mic),n("VoiceInputVolumeBoost",v,mic,"Microphone Level"),
+        r("S286",v,mic),r("S280",v,mic),r("S281",v,mic),
+        r("S282",v,mic,{label:"Open Mic Threshold",note:"Stored amplitude threshold. The visible game slider conversion has not been verified."}),
+        r("S283",v,mic,{parent:""}),r("S284",v,mic)
+      ];
+    },(p,all)=>{
+      if (/^S28[7-9]$|^S29[0-3]$/.test(p.rid) && p.ids.length &&
+          all.some(q=>q.tab===interfaceTab && q.ids.length===p.ids.length &&
+            p.ids.every(id=>q.ids.includes(id)))) return []; // exact subtitle mirror
+      const subtab=["Voice Chat","Microphone"].includes(p.section) ? "Voice Chat" : "Audio";
+      return [{...p,subtab}];
+    });
+    whole(interfaceTab,(r,n,m)=>{
+      const g="Global", read="Readability", hud="Gameplay HUD", menu="Menu", tele="Telemetry",
+        h="HUD", cross="Crosshair", widget="Widget Visibility", motion="Motion Reduction", splash="Splash Notifications";
+      const callout="Callout Messaging", updates="Updates & Alerts";
+      const wz=r("S316",hud,h,{label:"Minimap Shape (Warzone)"});
+      const shapes=wz ? [
+        {...wz,ids:wz.ids.filter(id=>controls[id]?.key==="F9E81DF9@0"),variants:1},
+        {...wz,rid:"S316-mp",label:"Minimap Shape (Multiplayer/Zombies)",ids:wz.ids.filter(id=>controls[id]?.key==="CCEFA249@0"),variants:1}
+      ] : [];
+      const minimap=r("O133",hud,widget,{label:"Minimap"});
+      if (minimap) {
+        // The historical row also has an opacity float. Keep it as its own selectable variant,
+        // but prefer the exact Boolean sibling for the visible toggle.
+        minimap.ids=[...minimap.ids].sort((a,b)=>Number(controls[b]?.kind==="bool")-Number(controls[a]?.kind==="bool"));
+        minimap.note="The Boolean and opacity records are separate stored variants; the game-menu choice is not fully isolated.";
+      }
+      return [
+        n("Language",g,read),r("S346",g,menu),r("S343",g,menu),r("O090",g,menu),r("S345",g,menu),
+        r("S329",g,tele),...Array.from({length:9},(_,i)=>r("S"+(330+i),g,tele,
+          i===1?{label:"Ping"}:{})),
+        r("O092",g,tele,{label:"Input Latency",parent:"Telemetry"}),
+        ...["S339","S341","S342"].map(id=>r(id,g,tele)),
+        m("S303-visual",read,read,"Visual Support Preset","preset","Apply this multi-setting preset in the game."),
+        r("S303",read,read),...["S304","S305","S306"].map(id=>r(id,read,read)),
+        n("SubtitlesDMZ",read,read,"Subtitles"),r("S308",read,read),
+        m("S308-english",read,read,"English Voice-Over"),
+        ...["S310","S311","S312","S313"].map(id=>r(id,read,read)),
+        r("S315",hud,h),...shapes,r("S317",hud,h,{label:"Minimap Rotation"}),
+        r("R316",hud,h),r("S318",hud,h,{label:"Compass"}),r("O192",hud,h),
+        r("S328",hud,h,{label:"Tac Sprint Stamina Bar"}),r("S327",hud,h),
+        r("S326",hud,h),r("S325",hud,h),r("O187",hud,h),r("O188",hud,h),
+        r("O189",hud,h),r("O190",hud,h,{parent:"Custom Ping Duration"}),r("O191",hud,h),
+        m("S328-camo",hud,h,"Respawn Camo"),m("S328-loot",hud,h,"Loot Card Display"),
+        r("S319",hud,cross,{label:cross}),r("S320",hud,cross,{parent:cross}),
+        r("S322",hud,cross,{label:"Crosshair Dot Scale (stored)",parent:cross,
+          note:"The numeric scale and text variant are separate. Menu choice mapping is not yet confirmed."}),
+        r("O196",hud,cross,{parent:cross}),r("O197",hud,cross,{parent:cross}),
+        r("S323",hud,cross),r("S324",hud,cross),
+        minimap,r("O131",hud,widget,{label:"Minimap (Zombies)"}),r("O132",hud,widget,{label:"Minimap (Co-op)"}),
+        m("S328-motion",hud,motion,"Motion Sickness Reduction Preset","preset","Apply the preset in the game."),
+        m("S328-line",hud,motion,"Horizontal Line Preset","preset","Apply the preset in the game."),
+        m("S328-advancedmotion",hud,motion,"Advanced Motion Sickness Control","header"),
+        m("S328-achieve",hud,splash,"Achievement Messaging"),
+        m("S328-callout",hud,splash,callout,"header","Individual callouts have historical record links. The combined preset mapping is unverified."),
+        ...Array.from({length:8},(_,i)=>r("O"+(215+i),hud,splash,{parent:callout})),
+        m("S328-updates",hud,splash,updates,"header","Individual alerts have historical record links. The combined preset mapping is unverified."),
+        ...[223,224,225,226,228,229,230].map(i=>r("O"+i,hud,splash,{parent:updates})),
+        r("O231",hud,splash),r("O232",hud,splash)
+      ];
+    },p=>{
+      const subtab=p.section.startsWith("HUD") || ["Crosshairs","Motion Reduction"].includes(p.section) ?
+        "Gameplay HUD" : p.section.startsWith("Subtitles") || p.section.includes("Readability") ||
+        p.section.includes("High Contrast") ? "Readability" : "Global";
+      return [{...p,subtab}];
+    });
+    whole(accountTab,(r,n,m)=>{
+      const s="", online="Online", filters="Content Filters", privacy="Privacy", alerts="Notification Alerts",
+        agreement="User Agreements";
+      const account=(rid,label)=>m(rid,s,online,label,"account","Manage this account action in the game.");
+      const action=(rid,section,label)=>m(rid,s,section,label,"action","Open this page in the game.");
+      // Do not promote the synchronization setting by name or pick same-name
+      // account/local siblings. The one exact system signature is view-only.
+      const cloudId="s.1.0.cod26.txt/0/ConfigCloudStorageEnabled@0/bool", c=controls[cloudId];
+      const cloud=m("S350-cloud",s,online,"Cloud Settings","pending","Synchronization remains game-managed; the editor never changes it.");
+      if (c?.access==="READ ONLY" && c.a===57752 && c.b===20945) {
+        Object.assign(cloud,{ids:[cloudId],variants:1,evidence:"name",role:"device"});
+      }
+      return [
+        account("S347-activision","Activision Account"),account("S347-discord","Discord Account"),
+        action("S347-import",online,"Import Settings"),action("S347-privacy",online,"Your Privacy Choices"),
+        account("S347-2fa","Two-Factor Authentication"),cloud,
+        account("S347-blocked","Blocked Players"),action("S347-network",online,"Network Info"),
+        r("S347",s,filters),r("S348",s,filters),m("S348-camo",s,filters,"Respawn Camo"),
+        m("S348-operators",s,filters,"MW4 Operators Only"),
+        ...["S351","S350","S352","S354"].map(id=>r(id,s,privacy,{parent:""})),
+        m("S354-comm",s,privacy,"Communication Preset","preset","Apply the preset in the game."),
+        r("S349",s,privacy),
+        m("S357-group",s,alerts,alerts,"header"),
+        r("S357",s,alerts,{parent:alerts}),r("S358",s,alerts,{parent:alerts}),
+        r("S364",s,alerts,{parent:alerts,label:"Game Channel Text Chat"}),
+        r("S366",s,alerts,{parent:alerts,label:"Whispers Text Chat"}),
+        r("O267",s,alerts,{parent:alerts}),m("S367-completion",s,alerts,"Player Completion"),
+        r("O268",s,alerts,{parent:alerts}),
+        action("S368-eula",agreement,"End User License Agreement"),action("S368-tos",agreement,"Terms of Use"),
+        action("S368-policy",agreement,"Privacy Policy"),action("S368-credits","Credits","Credits")
+      ];
+    },p=>[p]);
+    return pages;
   }
   function quick(pages, all, favorites) {
     if (!favorites?.some(list => list.occupied)) return pages;

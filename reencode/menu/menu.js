@@ -219,6 +219,7 @@ const children = new Map();
 const shortcuts = {
   S028:"O051", S080:"O074", S088:"S089", S123:"S128", S142:"O007", "S160-more":"S162",
   "S051-more":"S053", "S066-vehicle":"S068", "S224-more":"S217",
+  "O235-config":"O236", "S328-advancedmotion":"O200",
   S184:"S185", S194:"S195", S314:"O099"
 };
 function jump(page, id) {

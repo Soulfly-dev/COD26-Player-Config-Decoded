@@ -10,7 +10,7 @@ const Display = (() => {
   // These named mouse fields represent inversion, like their primary on-foot counterpart.
   for (const rid of ["O047","S025-ground","S025-air"]) booleans.set(rid,["Standard","Inverted"]);
   // The UI has named choices, but their stored Boolean polarity has not yet been isolated.
-  for (const rid of ["O059","O060","S255-worlddof","S255-weapondof"]) booleans.set(rid,["false","true"]);
+  for (const rid of ["O059","O060","S255-worlddof","S255-weapondof","S266-profile"]) booleans.set(rid,["false","true"]);
   pair("015 095", "Keyboard & Mouse", "Controller");
   pair("032", "Operating System", "Game");
   pair("047 053 162", "Toggle", "Hold");
@@ -32,11 +32,12 @@ const Display = (() => {
   pair("280", "Open Mic", "Push to Talk");
   pair("075", "Press", "Hold");
   booleans.set("O077", ["Hold","Toggle"]);
-  const hundreds = new Set("007 010 014 105 108 109 110 111 112 113 212 222 225 268 269 270 271 272 273 293 309 312".split(" "));
+  const hundreds = new Set("007 010 014 105 108 109 110 111 112 113 212 222 225 268 269 270 271 272 273 274 285 293 309 312".split(" "));
   // Only values the game is known to write. Keys are stored values, labels are MW4 captions.
   const camera = {"1":"Default (100%)", "0.75":"Moderate (75%)", "0.5":"Low (50%)", "0.25":"Minimal (25%)"};
   const toggle = {"0":"Off", "1":"On"};
-  const listed = {S258:camera, S259:camera, S078:{"0":"Toggle","1":"Hold"}, S332:toggle, S349:toggle,
+  const boost = {"1":"1x","2":"2x","3":"3x","4":"4x"};
+  const listed = {"S274-boost":boost,"S285-boost":boost,S258:camera, S259:camera, S078:{"0":"Toggle","1":"Hold"}, S332:toggle, S349:toggle,
     S266:{"0":"Windows Default","2":"Stereo","4":"4 Channels","6":"5.1 Surround","8":"7.1 Surround","16":"16 Channels"},
     S327:{"0":"Fade after 10 seconds","1":"Never Disappear"},
     S238:{"1024":"1.0 GB","65536":"64.0 GB"}};
@@ -78,7 +79,7 @@ const Display = (() => {
     S254:{wide:"Wide", narrow:"Narrow"},
     S263:{off:"1st Person", infill_only:"3rd Person (Infill Only)"},
     S264:{"":"Home Theater", headphones_rex:"Headphones"},
-    S316:{style:"Square", none:"Round"},
+    S316:{style:"Square", none:"Round"}, "S316-mp":{style:"Square", none:"Round"},
     S317:{none:"On", rotation_disabled:"Off"},
     S325:{full:"Full Name", abbreviated:"Abbreviated"},
     S339:{small:"Default", large:"Larger"},
@@ -120,7 +121,8 @@ const Display = (() => {
       .replace(/\b[A-Z]{4,}\b/g, w => /^(HDR|DLSS|SMAA|VRS|NVIDIA|RGB|VRAM|KBM|HUD|WARZONE|HDMI|SSAA|HBAO|FXAA)$/.test(w) ? w : w.toLowerCase())
       .replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Ads|Fov|Kbm|Hud|Fps|Gpu|Cpu|Rgb|Hdr|Dlc|Vram|Ptt)\b/g, s => s.toUpperCase());
   }
-  const scale = (p,c) => c.kind === "f32" && p.rid.startsWith("S") && hundreds.has(p.rid.slice(1)) ? 100 : 1;
+  const scale = (p,c) => c.kind === "f32" && (p.rid === "O196" ||
+    p.rid.startsWith("S") && hundreds.has(p.rid.slice(1))) ? 100 : 1;
   const number = n => String(+Number(n).toPrecision(10));
   function format(p,c,v) {
     const field = (c.key || "").split("@")[0];

@@ -116,3 +116,18 @@ without a confirmed association remain visible as pending or in-game actions.
 The World/Weapon Depth of Field Disable flags show stored Boolean values, not
 unverified in-game toggle polarities. None of these presentation changes add
 writer rules or change portable import slots.
+
+Audio now separates Audio and Voice Chat, and Interface separates Global,
+Readability and Gameplay HUD. Existing voice-volume and microphone-volume
+normalized values are shown in percentage units; the open-mic threshold
+retains its stored amplitude because its game-slider conversion is unverified.
+Hardware and account values retain their existing protection. Exact subtitle
+mirrors appear on Readability rather than twice in the standard view.
+
+Gameplay HUD distinguishes Warzone and Multiplayer/Zombies minimap shapes,
+exposes the historical callout/update records in separate groups, and keeps
+unverified aggregate presets and game-only controls visibly pending. Account &
+Network includes in-game account and agreement navigation as informational
+rows. Cloud synchronization is always read-only; the editor never changes
+it. Historical placements and record selectors are still available under
+Developer details.
