@@ -115,12 +115,12 @@ const MenuState = (() => {
       "g.cod26.pm.1.0.l.b": "PM local", "g.cod26.1.0.txt": "Account", "g.cod26.1.0.l.txt": "Local text",
       "g.cod26.pm.1.0.l.txt": "PM local text", "s.1.0.cod26.txt": "System"})[file] || file;
   }
-  function searchContext({developer, expanded, experimentalEnabled, favorites, changes}) {
-    const favoriteIds = new Set(), pinnedIds = new Set();
+  function searchContext({developer, expanded, experimentalEnabled, favorites, quickIds, changes}) {
+    const favoriteIds = new Set(), pinnedIds = new Set(quickIds);
     for (const list of (favorites || []).filter(list => list.occupied)) {
       for (const id of list.ids) {
         favoriteIds.add(id);
-        pinnedIds.add(id);
+        if (!quickIds) pinnedIds.add(id);
       }
     }
     return {developer, expanded, experimentalEnabled: !!experimentalEnabled,
@@ -209,10 +209,11 @@ const MenuState = (() => {
   function composeRows({query, filters, sourcePages, searchPages, raw, controls, ctx, pickId}) {
     const idsOf = page => page.ids.length ? (ctx.developer ? page.ids : [pickId(page)]) : [null];
     let source = query ? searchPages : sourcePages;
-    if (activeFilterCount(filters)) {
-      // Filter before search drops duplicates, so a Quick Settings copy never hides the row that matched.
-      source = source.filter(page => idsOf(page).some(id => matchesFilters(page, id, controls, ctx, filters)));
-      const homes = new Set(source.filter(p => p.tab !== "Quick Settings").flatMap(p => p.ids));
+    if (query || activeFilterCount(filters)) {
+      // Match before search drops duplicates, so a Quick Settings copy never hides or replaces the home row.
+      source = source.filter(page => (!query || pageMatchesQuery(page, query, controls)) &&
+        idsOf(page).some(id => matchesFilters(page, id, controls, ctx, filters)));
+      const homes = new Set(source.filter(p => p.tab !== "Quick Settings" && !blocked(p)).flatMap(p => p.ids));
       source = source.filter(p => p.tab !== "Quick Settings" || !p.ids.length || !p.ids.every(id => homes.has(id)));
     }
     const pool = query ? search(query, source, raw, controls) : source;
@@ -868,34 +869,39 @@ const MenuState = (() => {
     },p=>[p]);
     return pages;
   }
-  function quick(pages, all, favorites) {
+  // Quick Settings is seeded from the in-game favorites. The user's stars and removals apply on top.
+  function quick(pages, all, favorites, stars, raw=[]) {
+    const {added=[],removed=[]}=stars || {};
     const normal=pages.filter(p=>p.tab!=="Quick Settings");
     const defaults=pages.filter(p=>p.tab==="Quick Settings");
     const sections=new Map(), seen=new Set();
-    for (const list of (favorites || []).filter(list=>list.occupied)) {
-      const controller=list.label.endsWith("Controller");
+    const lists=(favorites || []).filter(list=>list.occupied);
+    const seeded=lists.some(list=>list.ids.length);
+    if (!seeded) for (const p of defaults) {
+      // Only fall back to historical shortcuts when no saved favorite resolves.
+      if (p.ids.some(id=>removed.includes(id))) continue;
+      if (!sections.has(p.section)) sections.set(p.section,[]);
+      sections.get(p.section).push({...p,subtab:""});
+      for (const id of p.ids) seen.add(id);
+    }
+    for (const list of [...lists,{label:"",ids:added}]) {
+      const device=list.label && (list.label.endsWith("Controller") ? "Controller" : "Keyboard & Mouse");
       for (const id of list.ids) {
-        if (seen.has(id)) continue;
-        const candidates=[...normal,...all].filter(p=>!blocked(p) && p.ids.includes(id));
-        const source=candidates.find(p=>p.tab===(controller ? "Controller" : "Keyboard & Mouse")) ||
+        if (seen.has(id) || removed.includes(id)) continue;
+        const candidates=[...normal,...all,...raw].filter(p=>!blocked(p) && p.ids.includes(id));
+        const source=candidates.find(p=>p.tab===device) ||
           candidates.find(p=>p.tab!=="Quick Settings") || candidates[0];
         if (!source) continue;
         seen.add(id);
-        const section=source.tab==="Quick Settings" ? source.section : source.tab;
+        const section=source.evidence==="raw" ? "Exact records" :
+          source.tab==="Quick Settings" ? source.section : source.tab;
         if (!sections.has(section)) sections.set(section,[]);
         sections.get(section).push({...source,tab:"Quick Settings",subtab:"",section,parent:"",
           ids:[id],variants:1,label:source.rid==="O002" ? "Controller Vibration (Handheld)" : source.label});
       }
     }
+    if (!seen.size && !defaults.length) return pages;
     // The PC menu uses one list grouped by settings category, not device tabs.
-    // Only fall back to historical shortcuts when no saved favorite resolves.
-    if (!seen.size) {
-      if (!defaults.length) return pages;
-      for (const p of defaults) {
-        if (!sections.has(p.section)) sections.set(p.section,[]);
-        sections.get(p.section).push({...p,subtab:""});
-      }
-    }
     const order=["Controller","Keyboard & Mouse","Graphics","Audio","Interface","Account & Network"];
     const groups=[...order.filter(s=>sections.has(s)),...[...sections.keys()].filter(s=>!order.includes(s))];
     return [...groups.flatMap(s=>sections.get(s)),...normal];
@@ -994,6 +1000,12 @@ const MenuState = (() => {
   }
   function isPinned(pins, page, id) {
     return [id, ...(page?.ids || [])].some(key => key && pins.includes(key));
+  }
+  // A removal is remembered only for a seeded setting. Dropping the user's own star just ends it.
+  function star(stars, ids, on) {
+    const others = list => list.filter(id => !ids.includes(id));
+    return {...stars, added:[...others(stars.added), ...(on ? ids : [])],
+      removed:[...others(stars.removed), ...(on ? [] : ids.filter(id => stars.seeds.includes(id)))]};
   }
   // Each pin shows the row from its home page. Earlier catalogs win, so visible rows keep their labels.
   function pinnedPages(pins, tab, catalogs) {
@@ -1207,7 +1219,7 @@ const MenuState = (() => {
     activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
     categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
     keybindNote, group, isChildOf, groupCounts, hiddenByGroup, isAdvancedRow, subtabHasAdvanced, hiddenBySectionView,
-    sectionChrome, subsRowHidden, withAdvancedEntries, pinKey, isPinned, pinnedPages, percent,
+    sectionChrome, subsRowHidden, withAdvancedEntries, pinKey, isPinned, star, pinnedPages, percent,
     panel, accountName, account, switchPrompt, importNotes,
     localNote, flow, next, busy, crc32, zip};
 })();

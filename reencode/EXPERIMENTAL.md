@@ -4,7 +4,7 @@
 
 Use the flask on a setting to add it to this panel or remove it. The list is whatever you have saved. There is no fixed number of Experimental settings. Pins are saved in `pins.json` in this app's data folder for the current account, or in the offline workspace folder. They survive a relaunch, stay in the app and stay out of the player files.
 
-Quick Settings is a separate favorites list, read from the favorites saved in the game. The flask adds a setting to Experimental. An empty Experimental panel shows **No Experimental settings yet. Use the flask on a setting to add it here.**
+Quick Settings is a separate favorites list. It starts from the favorites saved in the game. The star adds a setting to Quick Settings or removes it. The flask adds a setting to Experimental. The two never affect each other. An empty Experimental panel shows **No Experimental settings yet. Use the flask on a setting to add it here.**
 
 Pinning a setting does not change its write access. Direct, copy-only and read-only rules still apply. The panel does not list every setting that needs a trial write. **Hidden settings** shows those in their normal categories, and the **Experimental edits** toggle in the side navigation only unlocks editing them. See the [editor guide](README.md) and [standard rules](STANDARD.md).
 

@@ -22,6 +22,7 @@ import zipfile
 from collections import Counter
 
 import menu_editor as editor
+import favorites
 import presets
 import specifics
 import stage
@@ -532,18 +533,31 @@ def load_state(data_root):
         return {}
 
 
-def load_pins(path):
-    """Experimental pins by account. A file that cannot be read is reported, never replaced."""
+def is_ids(ids):
+    return isinstance(ids, list) and all(isinstance(i, str) for i in ids)
+
+
+def load_marks(path, name, valid):
+    """The user's saved list by account. A file that cannot be read is reported, never replaced."""
     if not path.exists():
         return {}
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         saved = None
-    check(isinstance(saved, dict) and all(isinstance(ids, list) and all(isinstance(i, str) for i in ids)
-                                          for ids in saved.values()),
-          "The saved Experimental list could not be read. It was left unchanged: " + str(path))
+    check(isinstance(saved, dict) and all(valid(entry) for entry in saved.values()),
+          "The saved " + name + " list could not be read. It was left unchanged: " + str(path))
     return saved
+
+
+def load_pins(path):
+    return load_marks(path, "Experimental", is_ids)
+
+
+def load_stars(path):
+    """Quick Settings changes: settings the user added, and in-game favorites the user removed."""
+    return load_marks(path, "Quick Settings", lambda entry: isinstance(entry, dict) and
+                      set(entry) == {"added", "removed"} and all(map(is_ids, entry.values())))
 
 
 def history(data_root, account, live):
@@ -968,14 +982,15 @@ class Session:
         self.swapped = False
         self.restore_trials = {}
 
-    def state(self, pins=()):
+    def state(self, pins=(), stars=None):
         accounts = [dict(id=e["id"], label=e["label"], last_active=e["last_active"], selected=e["id"] == self.selected)
                     for e in self.accounts]
         live = dict(mode="live" if self.live else "zip", players=str(self.live) if self.live else None,
                     account=self.account, account_label=self.label, accounts=accounts,
                     snapshot=str(self.snapshot) if self.snapshot else None,
                     can_swap=bool(self.live) and not self.swapped, game_flags=len(self.flags))
-        return stage.canonical(dict(self.model, live=live, pins=list(pins))).encode()
+        stars = dict(stars or dict(added=[], removed=[]), seeds=favorites.seeds(self.model))
+        return stage.canonical(dict(self.model, live=live, pins=list(pins), stars=stars)).encode()
 
 
 def capture(job, data_root, live, account, accounts=(), selected=None):
@@ -1322,29 +1337,50 @@ class App:
 
     def state(self):
         session = self._ready()
-        path, owner = self._pin_store(session)
-        try:
-            pins = load_pins(path).get(owner, [])
-        except (OSError, ValueError):
-            pins = []
-        return session.state(pins)
+        saved = []
+        for name, load in (("pins.json", load_pins), ("stars.json", load_stars)):
+            path, owner = self._mark_store(session, name)
+            try:
+                saved.append(load(path).get(owner))
+            except (OSError, ValueError):
+                saved.append(None)
+        return session.state(saved[0] or [], saved[1])
 
-    def _pin_store(self, session):
-        """The page's address changes at every launch, so browser storage cannot hold the pins."""
-        return (self.data_root or session.root) / "pins.json", session.account or "offline"
+    def _mark_store(self, session, name):
+        """The page's address changes at every launch, so browser storage cannot hold these lists."""
+        return (self.data_root or session.root) / name, session.account or "offline"
+
+    def _marking(self, ids, on):
+        session = self._ready()
+        check(is_ids(ids) and ids and isinstance(on, bool), "invalid request")
+        check(not on or (len(ids) == 1 and ids[0] in session.model["controls"]), "unknown setting")
+        return session
 
     def pin(self, ids, pinned):
-        session = self._ready()
-        check(isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids) and isinstance(pinned, bool),
-              "invalid request")
-        check(not pinned or (len(ids) == 1 and ids[0] in session.model["controls"]), "unknown setting")
-        path, owner = self._pin_store(session)
+        path, owner = self._mark_store(self._marking(ids, pinned), "pins.json")
         with self.pin_lock:
             saved = load_pins(path)
             mine = saved.get(owner, [])
             saved[owner] = mine + [i for i in ids if i not in mine] if pinned else [i for i in mine if i not in ids]
             write_json(path, saved)
         return dict(pins=saved[owner])
+
+    def star(self, ids, starred):
+        """Add to or remove from Quick Settings. The in-game favorites file is only ever read."""
+        session = self._marking(ids, starred)
+        path, owner = self._mark_store(session, "stars.json")
+        with self.pin_lock:
+            saved = load_stars(path)
+            mine = {k: [i for i in v if i not in ids]
+                    for k, v in saved.get(owner, dict(added=[], removed=[])).items()}
+            if starred:
+                mine["added"] += ids
+            else:
+                seeds = favorites.seeds(session.model)
+                mine["removed"] += [i for i in dict.fromkeys(ids) if i in seeds]
+            saved[owner] = mine
+            write_json(path, saved)
+        return dict(mine)
 
     def startup(self):
         with self.lock:

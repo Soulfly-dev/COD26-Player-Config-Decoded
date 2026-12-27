@@ -80,6 +80,15 @@ console.log("Passed filter selection, search alias, dedupe and permission checks
   assert.deepEqual(rows({status: ["pinned"]}), ["Quick Settings"]);
   assert.deepEqual(rows({category: ["Controller", "Audio"], status: ["editable"]}), ["Controller"]);
   assert.deepEqual(rows({category: ["Audio"], status: ["editable"]}), []);
+  // Starring a setting must not move its search result out of its home page.
+  assert.deepEqual(rows({}, "axis"), ["Controller"]);
+  assert.deepEqual(rows({}, "quick settings"), ["Quick Settings"]);
+  // "In Quick Settings" follows the page, including the user's stars and removals.
+  const pinned = quickIds => M.composeRows({query: "", filters: {sets: {status: ["pinned"]}}, sourcePages: [mirror, page],
+    searchPages: [mirror, page], raw: [], controls, pickId: pick, ctx: M.searchContext({developer: false, quickIds,
+      favorites: [{occupied: true, ids: [main]}]})}).map(r => r.page.tab);
+  assert.deepEqual(pinned([main]), ["Quick Settings"]);
+  assert.deepEqual(pinned([]), []);
 }
 // Choosing a page narrows its category; clearing the last page widens it again.
 {

@@ -22,6 +22,13 @@ ALIASES = {
 }
 
 
+def seeds(model):
+    """Settings Quick Settings shows before the user's own stars: resolved favorites, else the old shortcuts."""
+    found = [sid for part in model["favorites"] for sid in part["ids"]]
+    found = found or [sid for p in model["pages"] if p["tab"] == "Quick Settings" for sid in p["ids"]]
+    return list(dict.fromkeys(found))
+
+
 def lists(data, pages, controls):
     """Return resolved selectors, never raw token IDs or inferred preference values."""
     payload = data.get(FILE, b"")
