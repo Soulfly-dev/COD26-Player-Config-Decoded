@@ -1,61 +1,97 @@
 # COD26 Player Config Decoded
 
-Read Call of Duty COD26 player files, look up field IDs, and edit supported settings in a local browser. Work on a copied ZIP or use the Windows editor to back up and replace an installed configuration.
+**Your settings took hours to dial in. Sharing them takes one ZIP.**
 
-![COD26 editor showing free camera settings under Graphics > View with developer details and experimental controls enabled](docs/assets/editor-graphics-view.webp)
+This local PC editor reads and rebuilds the **text files and binary profiles** behind Call of Duty's settings menus. Save a setup you can come back to, explore hidden controls alongside familiar ones, and send a teammate your settings without handing over your player folder.
 
-## Download the editor
+**[Download source ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip)** · [Quick start](#get-started) · [Editor guide](reencode/README.md) · [Browse the decoded profile](decoded/g.cod26.1.0.b.txt) · [Help decode the rest](CONTRIBUTING.md)
 
-The public download is the [repository ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip). Extract it outside the game folder, or [clone this repository](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded). This project currently publishes the source tree on GitHub.
+![COD26 editor open to Graphics > View with hidden free camera controls, experimental sliders and the field details panel](docs/assets/editor-graphics-view.webp)
 
-Windows live mode uses Python 3.12. After extracting, double-click [COD26-Editor.bat](reencode/COD26-Editor.bat) in the `reencode` folder, or run `python -B reencode/open_menu.py` to edit a copied ZIP. A portable Windows ZIP with a bundled Python runtime can be built locally with `python -B reencode/pack_portable.py --smoke`. That build stays outside Git. See the [editor guide](reencode/README.md) for ZIP mode, live mode and the optional portable build.
+**1,191 stored values** in the reference configuration · **544** directly editable by default · **852** with experimental edits enabled
 
-**[Open the editor guide](reencode/README.md)** · [Find a setting](data/FIELD-NAMES.md) · [Check edit access](data/editor-coverage.csv) · [Browse unresolved IDs](data/UNRESOLVED.md)
+## Get started
 
-## Start here
+Install **Python 3.12** and extract the whole repository ZIP outside the game folder. No extra Python packages are required. The editor runs locally in your browser. Keep the terminal open and the session address private.
 
-Use Python 3.12 and run these commands from the extracted root. The editor uses the Python standard library.
+### Open your current settings on Windows
 
-| Goal | Command or file |
+1. Close Call of Duty and keep an independent copy of your `players` folder.
+2. Double-click [COD26-Editor.bat](reencode/COD26-Editor.bat) inside the extracted `reencode` folder. The editor opens the most recently updated account. Check the player shown at the top.
+3. Choose **Back up** and give this setup a name you'll recognize later.
+4. Make an edit. Open **Review changes** to compare old and new values and undo anything you don't want.
+5. Choose **Generate config**, then **Verify generated config**. Inspect `CHANGES.txt`. You can stop here with your original setup intact.
+
+> [!IMPORTANT]
+> **Swap replaces the entire selected `players` folder.** It checks for changes since launch and archives the previous folder. Read the [live mode and recovery guide](reencode/README.md#windows-live-mode) before confirming. Verification checks what was written. The game can still ignore or reset a value.
+
+### Try it on a copy
+
+From the extracted project root, run the following command and select a [single-account ZIP with the original game files](decoder/README.md#input-files). The file picker requires Tk.
+
+```powershell
+python -B reencode/open_menu.py
+```
+
+[ZIP mode](reencode/README.md#zip-mode) leaves your input untouched. The launcher shows the output folder when you start. Open `COD26-Menu-Reference.txt` there to see your setup in menu order. Each build gets its own `trial-*/staged.zip`, change plan and readback.
+
+## Send a setup to a teammate
+
+**On your PC**, choose **Share settings** in live mode. Review the ZIP before sending it. The only file inside is `cod26-settings.json`. It contains supported portable settings and leaves out account and device details, raw profiles, unknown records, keybind bytes and experimental-only values.
+
+**Your teammate** opens **Import → Import settings** and selects the ZIP. They can preview the differences, choose which settings to bring over and see what the editor skipped.
+
+**Download config** exports a whole configuration. Keep that ZIP private. On the reference layout, [343 assignments qualify for Share and 372 for Import](reencode/README.md#import-and-sharing).
+
+## Recover your setup after a reset
+
+| What you have | What to use |
 |---|---|
-| Read the main profile layout | [g.cod26.1.0.b.txt](decoded/g.cod26.1.0.b.txt) |
-| Read your own [twelve-store copy](decoder/README.md) | `python -B decoder/read_player.py INPUT.zip OUTPUT.txt` |
-| Edit a copy without touching the installation | `python -B reencode/open_menu.py` |
-| Start Windows live mode | Double-click [COD26-Editor.bat](reencode/COD26-Editor.bat) in the extracted `reencode` folder |
-| Check this checkout | `python -B tools/verify.py` |
+| An eligible backup from this editor on the same PC | **Import → Restore backup** stages the complete backup after identity and integrity checks. Review it before **Swap**. |
+| An older backup, another PC's setup or a copied folder | **Import → Import settings** previews compatible values and shows what will stay different. |
+| Two snapshots and a few settings you want back | [Compare and recover individual values](reencode/README.md#other-workflows) from the command line. |
 
-**Live mode can replace your entire players folder.** Close the game first. Keep an independent backup and confirm the account. **Generate config** stages a separate copy. **Swap** installs it. Read the [rehearsal and recovery steps](reencode/README.md#windows-live-mode) before using Swap.
+Windows backups live under `%LOCALAPPDATA%\COD26-Editor\archive` by default. Keep the [backup metadata and matching receipts](reencode/README.md#backups-and-rollback) in place. Moving or renaming an archive can make it ineligible for full restore.
 
-## What has been decoded?
+## Go beyond the in-game menus
 
-**901 of 953 binary profile records have a matching name (94.54%).** There are 52 open records across 51 IDs. A matching spelling helps identify a field. It cannot establish what the game does with that field.
+- **Build your own Quick Settings page.** Start with the game's PC favorites for your saved aiming device. Star settings from different tabs to put them on one flat page. Your editor picks stay local.
+- **Explore hidden controls.** Turn on **Hidden settings** and open **Graphics → View**. Check out Free Camera Field of View, Horizontal Speed and separate mouse and controller smoothing controls.
+- **Pin a test setup.** Use the flask to add a setting to **Experimental**. Track settings you're experimenting with in this panel for quick access. Your favorites and edit permissions stay the same.
+- **Follow a setting into the file.** Search by name or field ID. Turn on **Developer details** to inspect the file, type, saved versions and evidence for a range. Filter **All records** to find values without a menu row.
 
-The editor also reads 238 native text assignments. On the reference layout, **544** of the combined 1,191 assignments support direct editing, **113** support copying from a compatible donor and **534** are read-only under standard rules. Counts vary by build and file signatures.
+The **Experimental edits** switch enables trial values after confirmation. Some [ranges](reencode/EXPERIMENTAL.md) come from older menus or related controls.
 
-**Experimental edits** adds 308 editable assignments, bringing the total to **852 of 1,191**. Another 24 standard controls gain extra choices. Trial-classified rows stay in their normal menu locations and appear with **Hidden settings**; the toggle only unlocks editing for values that are not writable under standard rules. The [trial guide](reencode/EXPERIMENTAL.md) explains the estimates and which values stay out of shared ZIPs.
+## How much is decoded?
 
-The editor keeps **Developer details**, **Experimental edits** and **Hidden settings** in the side navigation. Filters sit in the search bar. Nested settings and captured advanced rows open from an Advanced bar on that page. Motion Sensor Function has its own Advanced page. Quick Settings shows the PC favorites list for the saved aiming input device.
+**901 of 953 binary profile records have a matching name (94.54%).** The editor also reads 238 native text assignments. Here's how the combined 1,191 assignments break down.
 
-**Experimental** is the panel for settings you save while you try them. Use the flask on a setting to add or remove it. The banner reads "Track settings you're experimenting with in this panel for quick access." Pins are saved in this app's data folder on this PC and never enter the player files. There is no fixed Experimental catalog. [Quick Settings](reencode/README.md) is a separate list with its own star. See the [Experimental panel](reencode/EXPERIMENTAL.md).
+| Standard access | Count | What you can do |
+|---|---:|---|
+| Direct | **544** | Enter a value or choose a supported option. |
+| Copy only | **113** | Bring over an exact value from a compatible source. |
+| Read only | **534** | Inspect the stored value and its evidence. |
 
-See the [generated breakdown](data/README.md) for counts by file, menu links and COD25 coverage. The [release notes](docs/CHANGES.md) explain corrections and moved paths.
+Turning on **Experimental edits** adds **308** editable assignments and extra choices on **24** existing controls.
 
-## Project directory
+These counts vary by build and measure stored values. A single menu control can use several of them. Changing Ping Wheel Delay, for example, updates both a number and a matching text token. A field name alone can't tell us its gameplay effect or accepted range.
 
-| Folder | What to look for |
+[Check access by setting](data/editor-coverage.csv) · [Look up field names](data/FIELD-NAMES.md) · [See the full breakdown](data/README.md) · [Read the latest changes](docs/CHANGES.md)
+
+## Text editing, exports and developer tools
+
+| Goal | Start here |
 |---|---|
-| [reencode](reencode/) | Browser editor, ZIP builds, Windows live mode, backups, import and sharing |
-| [decoder](decoder/) | Twelve-store reader, field dictionary, evidence and menu definitions |
-| [data](data/) | [CSV](data/field-map.csv) and [JSON](data/field-map.json) maps, editor access, source and menu indexes |
-| [decoded](decoded/) | Four searchable profile layouts with type placeholders, plus favorites and presets |
-| [docs](docs/) | [Profile format](docs/FORMAT.md), [menu format](docs/MENU-FORMAT.md) and [research methods](docs/RESEARCH.md) |
-| [archive](archive/) | Original [sanitized ZIP](archive/player.26.zip), checksum and expanded historical snapshot |
-| [tools](tools/) | Public reference builder, verifier, single-file reader and dictionary scanner |
+| Read your own setup as text | Run `python -B decoder/read_player.py INPUT.zip OUTPUT.txt` from the project root. Keep the [export](decoder/README.md) outside the repository and private. |
+| Edit in a text editor, rebuild and verify | [Plain-text workflow](reencode/README.md#other-workflows) |
+| Build a portable Windows ZIP with Python included | Run `python -B reencode/pack_portable.py --smoke` on Windows. See the [build instructions](reencode/README.md#other-workflows). |
+| Build your own tools | [CSV field map](data/field-map.csv) · [JSON field map](data/field-map.json) · [Profile format](docs/FORMAT.md) · [Menu format](docs/MENU-FORMAT.md) |
+| Explore the original research sample | Run `python -B tools/view_archive.py`. The [historical archive](archive/) contains decoded text under binary filenames. It cannot be loaded into the editor or installed in the game. |
 
-The historical ZIP contains decoded COD26 text under binary filenames. **It cannot be loaded as an editor input or installed as a players folder.** To view the original public sample locally with current names, run `python -B tools/view_archive.py`.
+## Help finish the map
 
-## Contribute
+There are **52 open records across 51 IDs**. You can also help with settings we already know by name. For example, we know how Menu Text Size stores **Default** and **Largest**. What does the game save for **Larger**?
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and evidence requirements. Reports about unknown IDs, menu labels and reversibility are welcome. Keep private profiles, account details and generated files off GitHub.
+[Pick a capture](CONTRIBUTING.md#pick-a-setting) · [Browse unresolved IDs](data/UNRESOLVED.md) · [Read the research notes](docs/RESEARCH.md) · [Contribute a fix](CONTRIBUTING.md#make-a-code-change)
 
-This is an independent community project. File verification checks the encoded result. The game may ignore, alter or reset settings.
+*Independent community project.*
