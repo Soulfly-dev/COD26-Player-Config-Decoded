@@ -1,10 +1,12 @@
 # COD26 Player Config Decoded
 
-**Your settings took hours to dial in. Sharing them takes one ZIP.**
+**Recovery and sharing at the click of a button.**
 
-This local PC editor reads and rebuilds the **text files and binary profiles** behind Call of Duty's settings menus. Save a setup you can come back to, explore hidden controls alongside familiar ones, and send a teammate your settings without handing over your player folder.
+You know your sensitivity by heart. Could you recite every zoom multiplier, stick deadzone and slide delay? If Call of Duty resets your settings overnight, bring back a saved setup without guessing your way through every menu.
 
-**[Download source ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip)** · [Quick start](#get-started) · [Editor guide](reencode/README.md) · [Browse the decoded profile](decoded/g.cod26.1.0.b.txt) · [Help decode the rest](CONTRIBUTING.md)
+The **COD26 Settings Editor** reads and rebuilds the text files and binary profiles behind Call of Duty's PC menus. Turn on **Hidden settings** to explore hundreds of extra values alongside the controls you already know. Fine-tune the details that give you your competitive edge, then share your setup with friends in minutes.
+
+**[Download the Settings Editor](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip)** · [Quick start](#get-started) · [Editor guide](reencode/README.md) · [Browse the decoded profile](decoded/g.cod26.1.0.b.txt) · [Help decode the rest](CONTRIBUTING.md)
 
 ![COD26 editor open to Graphics > View with hidden free camera controls, experimental sliders and the field details panel](docs/assets/editor-graphics-view.webp)
 
@@ -12,55 +14,59 @@ This local PC editor reads and rebuilds the **text files and binary profiles** b
 
 ## Get started
 
-Install **Python 3.12** and extract the whole repository ZIP outside the game folder. No extra Python packages are required. The editor runs locally in your browser. Keep the terminal open and the session address private.
+The download includes the editor and its source. Install **Python 3.12** and extract the entire ZIP outside the game folder. No extra Python packages are required. The editor runs locally in your browser. Keep the terminal open and the session address private.
 
 ### Open your current settings on Windows
 
-1. Close Call of Duty and keep an independent copy of your `players` folder.
-2. Double-click [COD26-Editor.bat](reencode/COD26-Editor.bat) inside the extracted `reencode` folder. The editor opens the most recently updated account. Check the player shown at the top.
-3. Choose **Back up** and give this setup a name you'll recognize later.
-4. Make an edit. Open **Review changes** to compare old and new values and undo anything you don't want.
-5. Choose **Generate config**, then **Verify generated config**. Inspect `CHANGES.txt`. You can stop here with your original setup intact.
+1. **Launch the editor.** Double-click [COD26-Editor.bat](reencode/COD26-Editor.bat) in the extracted `reencode` folder. If Call of Duty is running, the editor prompts you to exit the game and click **Retry** before it loads your settings.
+2. **Check your account.** The editor opens your most recently active account. You can switch players before editing.
+3. **Dial in your setup.** Browse the menus or search for a setting. Open **Review changes** to compare old and new values and undo individual edits.
+4. **Build and verify.** Choose **Generate config**, then **Verify generated config**. The editor reads the new files back, checks them against the format Call of Duty used for your original config and confirms that only the intended values changed.
+5. **Go live.** Click [**Swap**](reencode/README.md#windows-live-mode) when you're ready to install the build. Until then, your active settings stay untouched.
 
 > [!IMPORTANT]
-> **Swap replaces the entire selected `players` folder.** It checks for changes since launch and archives the previous folder. Read the [live mode and recovery guide](reencode/README.md#windows-live-mode) before confirming. Verification checks what was written. The game can still ignore or reset a value.
+> **Swap automatically backs up your entire `players` folder.** The editor checks that Call of Duty is closed and your files haven't changed, archives your current setup, then installs the new folder and verifies every file. [Find your previous setup](#recover-your-setup-after-a-reset) if you want to roll back.
 
 ### Try it on a copy
 
-From the extracted project root, run the following command and select a [single-account ZIP with the original game files](decoder/README.md#input-files). The file picker requires Tk.
+To edit a copy, run this command from the extracted project root and choose a [single-account ZIP with the original game files](decoder/README.md#input-files). The file picker requires Tk.
 
 ```powershell
 python -B reencode/open_menu.py
 ```
 
-[ZIP mode](reencode/README.md#zip-mode) leaves your input untouched. The launcher shows the output folder when you start. Open `COD26-Menu-Reference.txt` there to see your setup in menu order. Each build gets its own `trial-*/staged.zip`, change plan and readback.
+[ZIP mode](reencode/README.md#zip-mode) leaves the original ZIP untouched. Open `COD26-Menu-Reference.txt` in the output folder to see your settings in menu order. Each build gets its own `trial-*/staged.zip`, change plan and readback.
 
 ## Send a setup to a teammate
 
-**On your PC**, choose **Share settings** in live mode. Review the ZIP before sending it. The only file inside is `cod26-settings.json`. It contains supported portable settings and leaves out account and device details, raw profiles, unknown records, keybind bytes and experimental-only values.
+**One ZIP. Your teammate picks what to keep.**
 
-**Your teammate** opens **Import → Import settings** and selects the ZIP. They can preview the differences, choose which settings to bring over and see what the editor skipped.
+1. In live mode, choose **Share settings → Download ZIP**. You can include supported edits before you even install them.
+2. Review the ZIP and send it to your teammate. It contains a single file, `cod26-settings.json`, with portable settings. Account and device details, raw profiles, unknown records, keybind bytes and experimental-only values stay out.
+3. Your teammate opens **Import → Import settings** and selects the ZIP. They can preview the differences, pick the changes they want and see what the editor skipped.
 
-**Download config** exports a whole configuration. Keep that ZIP private. On the reference layout, [343 assignments qualify for Share and 372 for Import](reencode/README.md#import-and-sharing).
+Keep **Download config** private. That button exports a whole configuration. Use **Share settings** for teammates. On the reference layout, [343 assignments qualify for Share and 372 for Import](reencode/README.md#import-and-sharing).
 
 ## Recover your setup after a reset
 
-| What you have | What to use |
-|---|---|
-| An eligible backup from this editor on the same PC | **Import → Restore backup** stages the complete backup after identity and integrity checks. Review it before **Swap**. |
-| An older backup, another PC's setup or a copied folder | **Import → Import settings** previews compatible values and shows what will stay different. |
-| Two snapshots and a few settings you want back | [Compare and recover individual values](reencode/README.md#other-workflows) from the command line. |
+Look for **Before swap** in your backup list. Each automatic archive holds the setup you were using immediately before that swap. Use the date and account to find the one you want.
 
-Windows backups live under `%LOCALAPPDATA%\COD26-Editor\archive` by default. Keep the [backup metadata and matching receipts](reencode/README.md#backups-and-rollback) in place. Moving or renaming an archive can make it ineligible for full restore.
+| What you want back | What to do |
+|---|---|
+| Your whole setup | Open **Import → Restore backup** and select an eligible local archive. Review the restored build and confirm **Swap**. |
+| Just a few settings | Open **Import → Import settings**. Pick compatible values from an older backup or copied folder and keep the rest of your current setup. |
+| The differences between two snapshots | [Compare and recover individual values](reencode/README.md#other-workflows) from the command line. |
+
+Windows stores backups under `%LOCALAPPDATA%\COD26-Editor\archive` by default. In a swap archive, open `CHANGES.txt` to see what changed. Keep the archive name, [backup metadata and matching receipt](reencode/README.md#backups-and-rollback) intact for full restore.
 
 ## Go beyond the in-game menus
 
-- **Build your own Quick Settings page.** Start with the game's PC favorites for your saved aiming device. Star settings from different tabs to put them on one flat page. Your editor picks stay local.
-- **Explore hidden controls.** Turn on **Hidden settings** and open **Graphics → View**. Check out Free Camera Field of View, Horizontal Speed and separate mouse and controller smoothing controls.
-- **Pin a test setup.** Use the flask to add a setting to **Experimental**. Track settings you're experimenting with in this panel for quick access. Your favorites and edit permissions stay the same.
-- **Follow a setting into the file.** Search by name or field ID. Turn on **Developer details** to inspect the file, type, saved versions and evidence for a range. Filter **All records** to find values without a menu row.
+- **Explore hidden controls.** Turn on **Hidden settings** to reveal **554 additional stored values** across the reference menus with experimental edits off. Head to **Graphics → View** for Free Camera Field of View, Horizontal Speed and separate mouse and controller smoothing controls.
+- **Put your favorites on one page.** Quick Settings starts with your in-game PC favorites for the saved aiming device. Star settings from any tab to keep them together. Your editor picks stay local.
+- **Pin settings to Experimental.** Track settings you're experimenting with in this panel for quick access. Use the flask to add or remove a setting without changing your favorites.
+- **See what a setting actually saves.** Turn on **Developer details** to inspect the file, field ID, type, saved versions and range evidence. Search **All records** for values without a menu row.
 
-The **Experimental edits** switch enables trial values after confirmation. Some [ranges](reencode/EXPERIMENTAL.md) come from older menus or related controls.
+**Experimental edits** unlocks trial values after confirmation. Some [ranges](reencode/EXPERIMENTAL.md) come from older menus or related controls. Verification checks the files you built. The game may still ignore or reset a value.
 
 ## How much is decoded?
 

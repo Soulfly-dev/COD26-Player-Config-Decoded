@@ -4,7 +4,7 @@
 
 The editor runs a local web server on a random loopback port. Keep the terminal open and the printed address private. Use Python 3.12 with the standard library. Run the examples below **from this directory** with the adjacent `decoder` directory in place.
 
-**Choose the source carefully.** With no ZIP arguments, the launcher opens Windows live mode. **Swap** replaces the whole selected `players` directory. Keep an independent backup outside the game and the editor's app data before trying it.
+**Choose your setup.** Open a copied ZIP to experiment offline, or use [Windows live mode](#windows-live-mode) to load your current settings. **Swap** automatically archives the entire selected `players` folder before replacing it.
 
 ## ZIP mode
 
@@ -32,7 +32,7 @@ python -B menu_editor.py $zip $trial --verify
 
 ## Windows live mode
 
-Close Call of Duty. Double-click **COD26-Editor.bat** or run `python -B menu_editor.py`. The console shows the app data path. The editor retrieves the players tree and opens the account with the newest store writes. Check the account before editing. Switching accounts discards the draft after confirmation.
+Double-click **COD26-Editor.bat** or run `python -B menu_editor.py`. Live mode checks for Call of Duty before loading your settings. If the game is running, exit normally and click **Retry**. The editor opens your most recently active account by default. Check the name at the top before editing. Switching accounts discards your draft after confirmation.
 
 To rehearse the complete workflow on a **copy**, point `--players` at the copied directory containing `s.1.0.cod26.txt`. Use an independent app data directory. Optional `--account` takes the numeric account folder name.
 
@@ -42,13 +42,14 @@ $work = Join-Path $env:LOCALAPPDATA ('COD26-Rehearsal-' + [guid]::NewGuid().ToSt
 python -B menu_editor.py --players $copy --data $work
 ```
 
-1. **Back up** saves a named copy of the retrieved folder. The editor checks that the source still matches the session.
-2. Edit, review and **Generate config**. This builds a separate complete folder. **Open folder** shows the output. **Download config** exports the result for private use.
-3. **Verify generated config** replays the plan, checks staged bytes and readback, and compares the generated tree with the source. Inspect `CHANGES.txt`. Stop here if you only want a staged copy.
-4. **Swap** installs the generated tree. The editor rechecks the trial, checks for known game processes and verifies that the source is unchanged. It prepares a sibling directory, archives the original folder, renames the replacement and verifies it. A cross-volume archive can involve copying and deleting the old tree. Leave the terminal open until the operation finishes.
-5. After success, **Back to settings** retrieves a fresh snapshot. **Close app** stops the server. You can also stop it with Ctrl+C when idle.
+1. Make your edits and open **Review changes**. Compare the original and draft values, then choose **Generate config** to build a separate folder. **Open folder** shows the output. **Download config** exports a full copy for private use.
+2. **Verify generated config** replays your edits, reads the new files back and checks them against the layout of your original configuration. It checks that only the requested values and their linked records changed. Open `CHANGES.txt` for the details. Your active files are still untouched.
+3. **Swap** rechecks the build, confirms that the game is closed and checks for changes to your active files. It prepares the replacement alongside your current folder, automatically archives the entire original `players` folder, installs the new one and verifies every file. If the archive is on another drive, the editor may need to copy the original folder before removing it. Keep the terminal open until the swap finishes.
+4. **Back to settings** loads the installed setup. **Close app** stops the server. You can also stop it with Ctrl+C when idle.
 
 ### Backups and rollback
+
+Each automatic archive contains the setup you were using **before** the swap. Look for **Before swap** in **Import** and use the date and account to identify it. The archive's `CHANGES.txt` shows what you changed. Named backups are separate and can capture a setup without a swap.
 
 The default Windows app data folder is `%LOCALAPPDATA%\COD26-Editor`. An explicit `--data` overrides it.
 
@@ -62,7 +63,9 @@ The default Windows app data folder is `%LOCALAPPDATA%\COD26-Editor`. An explici
 | `pins.json` | Settings saved on the Experimental panel, by account |
 | `stars.json` | Settings added to or removed from Quick Settings with the star, by account |
 
-If the install fails after moving the original, the editor attempts restoration. If restoration fails, follow the reported archive path. To undo a successful swap, close the game and editor, move the current `players` folder aside, and copy the chosen archive's **players** folder back to its original location. Check its contents before launching. Keep the archive until you confirm recovery.
+To undo a successful swap, use **Import → Restore backup** for an eligible local archive. Review the restored build before confirming **Swap**. For individual settings or older backups, use [Import settings](#import-and-sharing).
+
+If installation fails after moving the original, the editor attempts to restore it. If that fails, follow the reported archive path. For manual recovery, close the game and editor, move the current `players` folder aside if present, and copy the chosen archive's **players** folder back to its original location. Check its contents before launching. Keep the archive until you confirm recovery.
 
 ## Import and sharing
 
