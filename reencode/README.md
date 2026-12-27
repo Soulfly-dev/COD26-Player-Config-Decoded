@@ -89,8 +89,9 @@ Developer details adds detail to these pages and never rearranges them.
 Unmapped game options and inferred values remain subject to the existing access rules.
 
 When a recognized, checksum-valid COD26 favorites container is present, Quick
-Settings displays one flat list of resolved favorites from the PC and console
-input lists, grouped by settings category and deduplicated by exact selector.
+Settings displays the PC favorites list for the saved aiming input device,
+grouped by settings category. Favorites the PC menu does not show, such as
+handheld copies, are left out.
 The older shortcuts are a fallback when no favorite resolves. Unresolved
 tokens are counted rather than guessed. Reading favorites changes
 neither their stored IDs nor their order in the configuration. The editor does
@@ -151,7 +152,8 @@ The current Mouse layout also exposes the native Use System Mouse Cursor and
 Constrain Mouse to Game Window controls via exact system-record signatures.
 
 Each setting is either on its normal page or on that page's Advanced view, never
-both. Advanced holds the settings nested under another setting, the sections of
+both. Motion Sensor Function Advanced Settings on Controller Aiming has its own
+bar and page. Advanced holds the settings nested under another setting, the sections of
 an advanced page, and the rows the captured layout places behind an advanced
 row. Wording such as "Advanced" in a label does not decide it. When the parent
 is on the normal page, Advanced shows its name as a plain heading above the

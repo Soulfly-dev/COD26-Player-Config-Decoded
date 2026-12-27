@@ -126,18 +126,23 @@ for (const [mode, setup] of [["normal", "expanded=false; enabled=false"], ["expe
     checkLines(where);
     assert.equal(heads().length, 0, where);
     let advanced = [], named = [];
-    if (bar) {
+    // Motion Sensor Function has its own Advanced page, reached from its own bar.
+    const views = list.querySelectorAll(".advancedEntry").map(n => n.dataset.rid.endsWith("-motion") ? "motion" : "advanced");
+    assert.deepEqual(views, key === "Controller|Aiming" ? ["advanced", "motion"] : bar ? ["advanced"] : [], where + " bars");
+    for (const view of views) {
       bars++;
-      show(tab, sub, "advanced");
-      advanced = [...new Set(rows().map(n => n.dataset.rid))];
+      show(tab, sub, view);
+      const shown = [...new Set(rows().map(n => n.dataset.rid))];
+      advanced.push(...shown);
       indented += list.querySelectorAll(".child").length;
       assert.equal($("subs").hidden, true, where + " Advanced keeps the page tabs");
-      for (const p of pages) if (advanced.includes(p.rid))
+      for (const p of pages) if (shown.includes(p.rid))
         assert.ok(p.role !== "header" || p.ids.length, where + " empty header " + p.rid);
-      named = heads().map(n => n.dataset.rid);
-      checkLines(where + " Advanced");
-      assert.ok(advanced.length, where + " Advanced is empty");
+      named.push(...heads().map(n => n.dataset.rid));
+      checkLines(where + " " + view);
+      assert.ok(shown.length, where + " " + view + " is empty");
       assert.equal(list.querySelectorAll(".linkRow").length, 0, where + " Advanced links to an Advanced page");
+      if (key === "Controller|Aiming") assert.equal(shown.some(rid => rid === "O007"), view === "motion", where + " " + view);
       for (const head of heads()) {
         assert.equal(head.all().length, 0, where + " heading holds a control");
         assert.equal(head.onclick, undefined);
@@ -238,6 +243,14 @@ for (const [key] of pagesOf()) {
     $("closeAdvanced").onclick();
     assert.equal(run("sectionView"), "main");
     assert.equal(document.activeElement, bar());
+  }
+  const motion = list.querySelector('.advancedEntry[data-rid$="-motion"]');
+  if (motion) {
+    motion.onclick({target: motion, stopPropagation() {}});
+    assert.equal(run("sectionView"), "motion");
+    assert.equal($("title").textContent, "Motion Sensor Function Advanced");
+    $("closeAdvanced").onclick();
+    assert.equal(document.activeElement, list.querySelector('.advancedEntry[data-rid$="-motion"]'));
   }
   press(bar(), "Tab");
   press(bar(), "Enter", {repeat: true});

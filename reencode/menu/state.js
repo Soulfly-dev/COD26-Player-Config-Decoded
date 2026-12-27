@@ -946,7 +946,7 @@ const MenuState = (() => {
           source.tab==="Quick Settings" ? source.section : source.tab;
         if (!sections.has(section)) sections.set(section,[]);
         sections.get(section).push({...source,tab:"Quick Settings",subtab:"",section,parent:"",
-          ids:[id],variants:1,label:source.rid==="O002" ? "Controller Vibration (Handheld)" : source.label});
+          ids:[id],variants:1});
       }
     }
     if (!seen.size && !defaults.length) return pages;
@@ -988,19 +988,29 @@ const MenuState = (() => {
     "Controller|Combat": "Combat Advanced Settings",
     "Graphics|Quality": "Advanced Quality Settings"
   };
-  function advancedEntryPage(tab, sub) {
-    const key = tab + "|" + sub;
-    return {rid: "ADV-" + key.replace(/\W+/g, "-"), tab, subtab: sub, section: "", parent: "",
-      label: ADVANCED_ENTRY_LABELS[key] || ((sub || tab) + " Advanced Settings"), ids: [], variants: 0,
-      evidence: "none", role: "advancedEntry", note: "Opens the advanced settings for " + (sub || tab) + "."};
+  const isMotionRow = page => /^Motion Sensor Function/.test(page.section || "");
+  // The Advanced view a row is listed in, or "" for its normal page.
+  function advancedViewOf(page) {
+    return !isAdvancedRow(page) ? "" : isMotionRow(page) ? "motion" : "advanced";
   }
+  function advancedEntryPage(tab, sub, view = "advanced") {
+    const key = tab + "|" + sub, motion = view === "motion";
+    return {rid: "ADV-" + key.replace(/\W+/g, "-") + (motion ? "-motion" : ""), tab, subtab: sub, section: "", parent: "",
+      label: motion ? "Motion Sensor Function Advanced Settings" :
+        ADVANCED_ENTRY_LABELS[key] || ((sub || tab) + " Advanced Settings"), ids: [], variants: 0,
+      evidence: "none", role: "advancedEntry", view,
+      note: "Opens the advanced settings for " + (motion ? "Motion Sensor Function" : sub || tab) + "."};
+  }
+  // Motion Sensor Function has its own Advanced page, opened from its own bar.
   function withAdvancedEntries(pages) {
     const out = [...pages], seen = new Set();
     for (const p of pages) {
       const key = p.tab + "\0" + p.subtab;
       if (seen.has(key) || !subtabHasAdvanced(pages, p.tab, p.subtab)) continue;
       seen.add(key);
-      out.push(advancedEntryPage(p.tab, p.subtab));
+      const own = pages.filter(q => q.tab === p.tab && q.subtab === p.subtab).map(advancedViewOf);
+      if (own.includes("advanced")) out.push(advancedEntryPage(p.tab, p.subtab));
+      if (own.includes("motion")) out.push(advancedEntryPage(p.tab, p.subtab, "motion"));
     }
     return out;
   }
@@ -1028,20 +1038,21 @@ const MenuState = (() => {
   }
   // On Advanced, a parent that is set on the normal page, or holds no value, only names its group.
   function isGroupHeading(page, view, heads) {
-    return view === "advanced" && heads.has(page) && (page.role === "header" || !isAdvancedRow(page));
+    return view !== "main" && heads.has(page) && (page.role === "header" || !isAdvancedRow(page));
   }
-  // Each setting is on the normal page or on Advanced, never both.
+  // Each setting is on the normal page or on one Advanced page, never both.
   function hiddenBySectionView(page, view, heads) {
-    if (page.role === "advancedEntry") return view === "advanced";
+    if (page.role === "advancedEntry") return view !== "main";
     if (ADVANCED_LINKS.has(page.rid)) return true;
     // A header with nothing listed under it would only point at another Advanced page.
-    if (view === "advanced") return !heads.has(page) && (!isAdvancedRow(page) || page.role === "header" && !page.ids?.length);
+    if (view !== "main") return !!advancedViewOf(page) && advancedViewOf(page) !== view ||
+      !heads.has(page) && (!isAdvancedRow(page) || page.role === "header" && !page.ids?.length);
     return isAdvancedRow(page) || (page.role === "header" && heads.has(page));
   }
   function sectionChrome({query, filterActive, tab, sub, view, sectionTabsActive}) {
     const browse = !query && !filterActive;
-    const advanced = browse && sectionTabsActive && view === "advanced";
-    const sectionLabel = sub || tab || "Settings";
+    const advanced = browse && sectionTabsActive && view !== "main";
+    const sectionLabel = view === "motion" ? "Motion Sensor Function" : sub || tab || "Settings";
     let title = tab;
     if (query) title = "Search results";
     else if (filterActive) title = "Filtered settings";
@@ -1277,7 +1288,7 @@ const MenuState = (() => {
     activeFilterCount, filterChipLabel, FILTER_LABELS, STATUS_LABELS, searchContext, matchesFilters, composeRows,
     categoryOptions, normalFilterOptions, developerFilterOptions, rowIdentity, dedupeRows, visible, present, quick,
     keybindNote, group, isChildOf, groupCounts, isAdvancedRow, subtabHasAdvanced, groupHeads,
-    isGroupHeading, hiddenBySectionView, sectionChrome, subsRowHidden, withAdvancedEntries, pinKey, isPinned, star,
+    isGroupHeading, hiddenBySectionView, sectionChrome, subsRowHidden, withAdvancedEntries, advancedViewOf, pinKey, isPinned, star,
     pinnedPages, percent,
     panel, accountName, account, switchPrompt, importNotes,
     localNote, flow, next, busy, crc32, zip};

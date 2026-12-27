@@ -292,9 +292,9 @@ const {blocked, group: groupKey, createFilters, cloneFilters, toggleFilter, togg
   dropTechnicalFilters, clearFilters: emptyFilters,
   activeFilterCount, filterChipLabel, FILTER_LABELS, searchContext, composeRows, normalFilterOptions,
   developerFilterOptions, isAdvancedRow, isChildOf, subtabHasAdvanced, isGroupHeading, hiddenBySectionView,
-  sectionChrome, subsRowHidden, withAdvancedEntries} = MenuState;
+  sectionChrome, subsRowHidden, withAdvancedEntries, advancedViewOf} = MenuState;
 let filterState = createFilters(), filterPanelOpen = false, hiddenMatches = 0;
-let children = new Map(), sectionView = "main", sectionTabsActive = false;
+let children = new Map(), sectionView = "main", sectionTabsActive = false, openedEntry = "";
 // Links are navigation shortcuts only. They select no record and assign no value.
 const shortcuts = {
   S028:"O051", S080:"O074", S088:"S089", S123:"S128", S142:"O007", "S160-more":"S162",
@@ -322,8 +322,8 @@ function jump(page, id) {
   }
   page = target || page;
   if (id && page.ids.includes(id)) variants.set(variantKey(page),id);
-  if (isAdvancedRow(page)) sectionView = "advanced";
-  go(page.tab,page.subtab, {keepSectionView: isAdvancedRow(page)});
+  sectionView = advancedViewOf(page) || "main";
+  go(page.tab,page.subtab, {keepSectionView: sectionView !== "main"});
   const row = Array.from($("list").children).find(n => n.dataset.rid === page.rid &&
     (!id || n.dataset.id === id));
   row?.focus();
@@ -462,7 +462,8 @@ function control(page, id) {
   node.append(name);
   const focus = () => showDetail(page,id,node);
   const openLink = page.role === "advancedEntry" ? () => {
-    sectionView = "advanced";
+    sectionView = page.view || "advanced";
+    openedEntry = page.rid;
     render();
     $("closeAdvanced").focus({preventScroll:true});
   } : !page.variants && destination ? () => jump(destination) : null;
@@ -784,7 +785,9 @@ function render(keep = false) {
   // Filters that search hidden settings see the same Quick Settings page.
   allPages = [...currentPages.filter(inQuick), ...allPages.filter(p => !inQuick(p))];
   children=MenuState.groupCounts(currentPages);
-  const heads=MenuState.groupHeads(currentPages);
+  // A parent names its group only on the view that lists its children.
+  const heads=MenuState.groupHeads(currentPages.filter(p => !sectionTabsActive ||
+    (advancedViewOf(p) || "main") === sectionView || !p.parent && !advancedViewOf(p)));
   const visible = mainPages();
   const pinned = tab === trialTab ? MenuState.pinnedPages(pins, trialTab, [visible, homes, raw]) : null;
   if (pinned) nameRaw(pinned.pages);
@@ -1525,7 +1528,8 @@ function start() {
   $("closeAdvanced").onclick = () => {
     sectionView = "main";
     render(true);
-    $("list").querySelector(".advancedEntry")?.focus();
+    ($("list").querySelector('.advancedEntry[data-rid="' + openedEntry + '"]') ||
+      $("list").querySelector(".advancedEntry"))?.focus();
   };
   const inFilters = node => $("filterPanel").contains(node) || $("filterToggle").contains(node);
   document.addEventListener("pointerdown", e => {

@@ -22,9 +22,28 @@ ALIASES = {
 }
 
 
+def shown(model):
+    """The one favorites list the game shows: the PC list for the saved aiming input device.
+
+    Favorites whose record no PC menu row shows, such as handheld copies, are left out.
+    """
+    lists = model["favorites"]
+    if not lists:
+        return []
+    controls = model["controls"]
+    gamepad = any(c["name"] == "EnableGamepad" and str(c["current"]).lower() == "true" for c in controls.values())
+    label = "PC Controller" if gamepad else "PC Keyboard & Mouse"
+    linked = {sid for p in model["pages"] + model["extras"] for sid in p["ids"]}
+    for part in lists:
+        if part["label"] == label:
+            return [dict(part, ids=[sid for sid in part["ids"]
+                                    if sid in linked and not controls[sid]["name"].endswith("_Handheld")])]
+    return []
+
+
 def seeds(model):
     """Settings Quick Settings shows before the user's own stars: resolved favorites, else the old shortcuts."""
-    found = [sid for part in model["favorites"] for sid in part["ids"]]
+    found = [sid for part in shown(model) for sid in part["ids"]]
     found = found or [sid for p in model["pages"] if p["tab"] == "Quick Settings" for sid in p["ids"]]
     return list(dict.fromkeys(found))
 

@@ -111,7 +111,8 @@ def model(data, donor=None):
                   ids=[matching[s] for s in links if s in matching])
              for page, links in standard.PAGES.values()]
     extras = standard.extras(pages, controls)
-    return dict(pages=pages, extras=extras, favorites=favorites.lists(data, pages + extras, controls),
+    return dict(pages=pages, extras=extras, favorites=favorites.shown(dict(pages=pages, extras=extras, controls=controls,
+                                  favorites=favorites.lists(data, pages + extras, controls))),
                 keybinds=keybind_summary(data),
                 controls=controls, donor=bool(donor), alternatives=len(alternatives),
                 counts=Counter(c["access"] for c in controls.values()))

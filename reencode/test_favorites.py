@@ -32,12 +32,18 @@ class FavoritesTests(unittest.TestCase):
         ])
         original = base.copy()
         m = editor.model(base)
-        lists = m["favorites"]
+        lists = favorites.lists(base, m["pages"] + m["extras"], m["controls"])
         self.assertEqual([(p["occupied"], len(p["ids"]), p["unresolved"]) for p in lists],
                          [(4, 2, 1), (1, 1, 0), (1, 1, 0), (0, 0, 0)])
         self.assertEqual([m["controls"][sid]["name"] for sid in lists[0]["ids"]],
                          ["HorizontalStickSensitivity", "Fov"])
         self.assertEqual(m["controls"][lists[2]["ids"][0]]["access"], "READ ONLY")
+        # The editor shows only the list for the saved aiming input device.
+        self.assertEqual([p["label"] for p in m["favorites"]], ["PC Keyboard & Mouse"])
+        self.assertEqual(m["favorites"][0]["ids"], lists[1]["ids"])
+        pad = dict(base, **{"g.cod26.1.0.l.txt": base["g.cod26.1.0.l.txt"].replace(
+            b"EnableGamepad@0;57752;48403 = false", b"EnableGamepad@0;57752;48403 = true")})
+        self.assertEqual([p["label"] for p in editor.model(pad)["favorites"]], ["PC Controller"])
         self.assertEqual(base, original)
         self.assertNotIn("0123456789ABCDEF", str(lists))
 
@@ -55,10 +61,11 @@ class FavoritesTests(unittest.TestCase):
         entries = [(0, option_id("fov")), (1, option_id("mouse_horz_sens")), (2, option_id("invert_pitch_kbm"))]
         base = with_favorites(data, entries)
         m = editor.model(base)
-        sid = m["favorites"][0]["ids"][0]
+        sid = favorites.lists(base, m["pages"] + m["extras"], m["controls"])[0]["ids"][0]
         self.assertTrue(sid.endswith("Fov@1/f32"))
         m["controls"][sid]["b"] += 1
-        self.assertEqual(favorites.lists(base, m["pages"] + m["extras"], m["controls"])[0]["unresolved"], 1)
+        drifted = dict(m["controls"], **{sid: dict(m["controls"][sid], b=m["controls"][sid]["b"] + 1)})
+        self.assertEqual(favorites.lists(base, m["pages"] + m["extras"], drifted)[0]["unresolved"], 1)
         bad = bytearray(base[favorites.FILE]); bad[50] ^= 1
         # Optional favorites are not needed to render the standard menu.
         self.assertEqual(favorites.lists(dict(base, **{favorites.FILE:bytes(bad)}), m["pages"], m["controls"]), [])
