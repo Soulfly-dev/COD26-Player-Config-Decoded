@@ -101,3 +101,18 @@ values until the menu-choice polarity has been isolated. Existing ranges and
 writer rules are unchanged. The Keybinds page reports whether the known
 nine-byte header and additional opaque bytes are present; it does not infer
 individual bindings or their count.
+
+The keyboard Movement and Combat pages now distinguish basic, advanced and
+vehicle/overlay controls. The historical Weapon Mount Exit shortcut targets
+controller records, so its two shortcuts are labeled as Controller Movement
+and View. The keyboard's single visible option remains pending until its own
+scope pair is isolated; controller values must not be used as substitutes.
+
+Graphics follows the observed Display, Quality and View sections. The Quality
+page groups post-processing effects and the existing resolution scaling and
+DLSS controls; device-specific frame-generation controls are shown separately.
+Display monitor and adapter remain read-only, masked device fields. Menu rows
+without a confirmed association remain visible as pending or in-game actions.
+The World/Weapon Depth of Field Disable flags show stored Boolean values, not
+unverified in-game toggle polarities. None of these presentation changes add
+writer rules or change portable import slots.

@@ -58,8 +58,8 @@ function accessibleDetail(details,page,id,c,navigation) {
       }));
       return;
     }
-    details.append(el("p","empty",navigation ? "Open this group to see its settings." :
-      page.note || Display.roles[page.role]?.[1] || "This option is available in the game only."));
+    details.append(el("p","empty",page.note || (navigation ? "Open this group to see its settings." :
+      Display.roles[page.role]?.[1] || "This option is available in the game only.")));
     return;
   }
   const group = el("div","details simple");
@@ -218,6 +218,7 @@ const children = new Map();
 // Links are navigation shortcuts only. They select no record and assign no value.
 const shortcuts = {
   S028:"O051", S080:"O074", S088:"S089", S123:"S128", S142:"O007", "S160-more":"S162",
+  "S051-more":"S053", "S066-vehicle":"S068", "S224-more":"S217",
   S184:"S185", S194:"S195", S314:"O099"
 };
 function jump(page, id) {

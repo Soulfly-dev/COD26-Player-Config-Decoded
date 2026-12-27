@@ -53,11 +53,24 @@ const MenuState = (() => {
     MouseFilter:["S028-filter","Mouse Filtering"],
     MouseSmoothing:["S028-smoothing","Mouse Smoothing"]
   };
+  const graphicsNames = {
+    DisplayMode:["S199-mode","Display Mode"], Monitor:["S199-monitor","Display Monitor"],
+    GPUName:["S199-adapter","Display Adapter"], RefreshRate:["S199-refresh","Screen Refresh Rate"],
+    Resolution:["S199-resolution","Display Resolution"], AspectRatio:["S199-aspect","Aspect Ratio"],
+    SustainabilityReduceQualityIdle:["S212-idle","Reduce Quality When Inactive"],
+    DLSSFrameGeneration:["S216-dlssfg","NVIDIA DLSS Frame Generation"],
+    FSRFrameInterpolation:["S216-fsrfg","AMD FSR Frame Interpolation"],
+    IntelXeFG:["S216-xefg","Intel Xe Frame Generation"],
+    ShadowFilteringQuality:["S240-filter","Shadow Filtering Quality"], TerrainQuality:["S245-terrain","Terrain Quality"],
+    DLSSModelUI:["S221-model","NVIDIA DLSS Model"],
+    DofWorldDisable:["S255-worlddof","World Depth of Field"],
+    DofWeaponDisable:["S255-weapondof","Weapon Depth of Field"]
+  };
   function visible(pages, extras, developer, expanded, controls = {}) {
     if (!expanded && developer) return pages;
     const byAnchor = new Map();
     const currentMenuNames = new Set(["GyroBehaviorWeapon","GyroBehaviorWeaponSensitivityHip",
-      "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled",...Object.keys(mouseNames)]);
+      "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled",...Object.keys(mouseNames),...Object.keys(graphicsNames)]);
     for (const p of expanded ? extras : extras.filter(p => p.standard ||
       (!developer && (["O047","O060"].includes(p.rid) ||
         (p.evidence==="suggested" && currentMenuNames.has(controls[p.ids[0]]?.name)))))) {
@@ -157,7 +170,7 @@ const MenuState = (() => {
       if (!used.has(p.rid)) result.push(p);
       return result;
     });
-    return presentMouse(controllerPages,controls);
+    return presentGraphics(presentKeyboard(presentMouse(controllerPages,controls),controls),controls);
   }
   function presentMouse(pages, controls) {
     const mouse="Mouse", advanced="Mouse / Advanced", inversion="Look Inversion",
@@ -215,6 +228,139 @@ const MenuState = (() => {
       shown=true;
       return rows;
     });
+  }
+  // Reorder a presentation without dropping old, conditional or additional controls.
+  function project(pages, tab, groups, used) {
+    const done=new Set();
+    return pages.flatMap(p=>{
+      if (p.tab!==tab || !groups.has(p.subtab)) return [p];
+      const result=[];
+      if (!done.has(p.subtab)) {
+        done.add(p.subtab);
+        result.push(...groups.get(p.subtab).filter(Boolean));
+      }
+      if (!used.has(p.rid)) result.push(p);
+      return result;
+    });
+  }
+  function placeholder(rid,tab,subtab,section,label,role="pending",note="") {
+    return {rid,tab,subtab,section,label,parent:"",ids:[],variants:0,evidence:"none",role,note:note || (role==="pending" ? "No verified stored-record mapping yet." : "")};
+  }
+  function presentKeyboard(pages, controls) {
+    const tab="Keyboard & Mouse", movement="Movement Behaviors", combat="Combat Behaviors",
+      moveMore="Move", combatMore="Combat Behaviors / More", overlay="Overlay Behaviors / More";
+    const pageMap=new Map(pages.filter(p=>p.tab===tab && ["Movement","Combat"].includes(p.subtab)).map(p=>[p.rid,p]));
+    if (!pageMap.size) return pages;
+    const used=new Set();
+    const row=(rid,props={})=>{
+      const p=pageMap.get(rid); if (!p) return null;
+      used.add(rid); return {...p,...props};
+    };
+    const missing=(rid,sub,section,label,role,note)=>placeholder(rid,tab,sub,section,label,role,note);
+    const movementRows=[
+      ...["S045","S046","S047","S048","S049","S050","S051"].map(r=>row(r)),
+      missing("S051-more","Movement",movement,"Movement Advanced Settings","header"),
+      ...["S053","S055","S056","S057"].map(r=>row(r,{section:moveMore})),
+      row("O073",{section:moveMore,parent:"Slide/Dive Behavior"}),
+      ...["S058","S059","S061"].map(r=>row(r,{section:moveMore})),
+      row("O071",{section:moveMore,label:"Combat Roll Behavior"}),
+      ...["S062","S063","S065"].map(r=>row(r)),
+      ...Array.from({length:12},(_,i)=>row("S"+String(i+33).padStart(3,"0"))),
+      missing("S066-vehicle","Movement","Vehicle Behaviors","Vehicle Behaviors","header"),
+      ...["S068","S069","S070","S071"].map(r=>row(r))
+    ];
+    const combatRows=[
+      ...["S072","S073","S074","S076","S079"].map(r=>row(r)),
+      missing("S079-alternate","Combat",combat,"Alternate Equipment Throw","pending"),
+      row("S080"),
+      row("O074",{section:combatMore}),
+      missing("S080-mount","Combat",combatMore,"Weapon Mount Exit","pending",
+        "The keyboard menu shows a single choice. The two historical keyboard delay records have not been isolated. Controller Movement/View records are not substitutes."),
+      row("S075",{section:combatMore}),
+      row("O076",{section:combatMore}),row("O077",{section:combatMore}),
+      row("S052",{subtab:"Combat",section:combatMore}),
+      row("O078",{section:combatMore}),row("O079",{section:combatMore}),
+      row("O080",{section:combatMore}),row("S078",{section:combatMore}),
+      ...["O081","O082","O083","O084"].map(r=>row(r,{section:combatMore})),
+      ...["S081","S082","S083","S084","S085","S086","S088"].map(r=>row(r)),
+      ...["S089","S090","S091","S092","S093"].map(r=>row(r,{section:overlay})),
+      row("S087",{section:overlay}),row("S094",{section:overlay})
+    ];
+    // S001 was a historical Quick Settings alias. Its current exact selectors
+    // belong to the controller, not the keyboard menu. Keep the source ID stable.
+    const corrected=pages.flatMap(p=>{
+      if (p.tab!=="Quick Settings" || p.rid!=="S001") return [p];
+      return [["28B0BF82@0","Movement","S001"],["3704E632@0","View","S001-view"]].map(([key,label,rid])=>({
+        ...p,rid,section:"Controller",label:"Weapon Mount Exit ("+label+")",variants:1,
+        ids:p.ids.filter(id=>controls[id]?.key===key)
+      }));
+    });
+    return project(corrected,tab,new Map([["Movement",movementRows],["Combat",combatRows]]),used);
+  }
+  function presentGraphics(pages,controls) {
+    const tab="Graphics", display="Display", power="Power Saving", hdr="High Dynamic Range (HDR)",
+      global="Global Quality", advanced="Advanced Quality Settings", details="Details & Textures",
+      shadow="Shadow & Lighting", env="Environment", scaling="Upscaling & Anti-Aliasing",
+      post="Post Processing Effects", field="Field of View", camera="Camera";
+    const list=pages.filter(p=>p.tab===tab);
+    if (!list.length) return pages;
+    const byRid=new Map(list.map(p=>[p.rid,p])), byName=new Map(), used=new Set();
+    for (const p of list) {
+      const name=controls[p.ids[0]]?.name;
+      if (p.extra && Object.hasOwn(graphicsNames,name) && !byName.has(name)) byName.set(name,p);
+    }
+    const row=(rid,props={})=>{
+      const p=byRid.get(rid); if (!p) return null;
+      used.add(rid); return {...p,...props};
+    };
+    const named=(name,subtab,section,parent="",note="")=>{
+      const p=byName.get(name); if (!p) return null;
+      used.add(p.rid);
+      const [rid,label]=graphicsNames[name];
+      return {...p,rid,sourceRid:p.rid,subtab,section,parent,label,...(note?{note}:{})};
+    };
+    const missing=(rid,sub,section,label,role,note)=>placeholder(rid,tab,sub,section,label,role,note);
+    const displayRows=[
+      ...["DisplayMode","Monitor","GPUName","RefreshRate","Resolution","AspectRatio"].map(n=>named(n,"Display",display)),
+      missing("S199-preload","Display",display,"Background Shader Preloading"),
+      missing("S199-restart","Display",display,"Restart Shader Preloading","action","This action is available only in the game."),
+      row("S199"),row("S200",{label:"SDR Calibration and Brightness"}),row("S202"),
+      ...["S203","S204","S205","S206","S207","S208","S209"].map(r=>row(r,{section:power})),
+      row("S210",{section:power,label:"Reduce Menu Render Resolution"}),row("S211",{section:power}),
+      named("SustainabilityReduceQualityIdle","Display",power),row("S212",{section:power}),
+      row("S213"),row("S215",{section:hdr,label:"HDR Calibration and Brightness"})
+    ];
+    const qualityRows=[
+      row("S216"),
+      missing("S216-framegen","Quality",global,"Frame Generation","header",
+        "Vendor-specific stored controls are separate. The shared menu choice mapping has not been confirmed."),
+      ...["DLSSFrameGeneration","FSRFrameInterpolation","IntelXeFG"].map(n=>named(n,"Quality",global,"Frame Generation")),
+      row("S223",{section:global,label:"Ray Tracing"}),
+      row("S224",{section:global,parent:"Ray Tracing",label:"Ray Tracing Denoiser"}),
+      missing("S224-more","Quality",global,"Advanced Quality Settings","header"),
+      ...["S217","S218","S219"].map(r=>row(r,{section:advanced})),
+      row("S225",{section:details}),
+      ...["S227","S228","S230","S231","S232","S233","S234"].map(r=>row(r)),
+      missing("S234-surface","Quality",details,"Surface Quality","pending","ShadingQuality is a possible lead, but its menu association is not isolated."),
+      ...["S235","S236","S237","S238","S239"].map(r=>row(r)),
+      missing("S239-video","Quality",details,"In-Game Video Quality","pending","CinematicQuality is a possible lead, but its menu association is not isolated."),
+      row("S240"),named("ShadowFilteringQuality","Quality",shadow),
+      ...["S241","S242","S243","S244"].map(r=>row(r)),
+      named("TerrainQuality","Quality",env),row("S246"),row("S247"),row("S248",{label:"Weather Grid Volumes Quality"}),row("S249"),
+      row("S220",{section:scaling,label:"Resolution Scaling Technique"}),
+      row("S221",{section:scaling,parent:"Resolution Scaling Technique"}),
+      named("DLSSModelUI","Quality",scaling,"Resolution Scaling Technique"),
+      row("S222",{section:scaling,parent:"",label:"Sharpness (NVIDIA DLSS)"}),
+      row("S226",{section:scaling}),
+      row("S255",{subtab:"Quality",section:post}),row("S256",{subtab:"Quality",section:post}),
+      named("DofWorldDisable","Quality",post,"","Stored Disable flag; display polarity has not been verified against the menu."),
+      named("DofWeaponDisable","Quality",post,"","Stored Disable flag; display polarity has not been verified against the menu."),
+      row("S257",{subtab:"Quality",section:post})
+    ];
+    const viewRows=[row("S250"),missing("S250-enhanced","View",field,"Enhanced FOV"),
+      ...["S251","S253","S254"].map(r=>row(r)),
+      ...["S258","S259","S262","S263"].map(r=>row(r,{section:camera}))];
+    return project(pages,tab,new Map([["Display",displayRows],["Quality",qualityRows],["View",viewRows]]),used);
   }
   function quick(pages, all, favorites) {
     if (!favorites?.some(list => list.occupied)) return pages;

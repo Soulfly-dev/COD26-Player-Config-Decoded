@@ -200,3 +200,53 @@ console.log("Passed current controller navigation and read-only favorites projec
   assert.match(MenuState.keybindNote({status:"unrecognized"}),/unrecognized header/);
 }
 console.log("Passed Mouse navigation and keybind envelope status");
+
+// Current keyboard movement/combat and Graphics captures change presentation, not selectors.
+{
+  const MenuState=require("./menu/state.js");
+  const rows=[], extras=[], controls={move:{key:"28B0BF82@0"},view:{key:"3704E632@0"}};
+  const page=(rid,tab,subtab,section,label=rid,ids=[rid])=>({rid,tab,subtab,section,label,ids,
+    variants:ids.length,parent:"",evidence:ids.length?"name":"none"});
+  rows.push(page("S001","Quick Settings","","Keyboard & Mouse","Weapon Mount Exit",["move","view"]));
+  for (const rid of ["S033","S045","S051","S052","S053","S057","S062","S068"])
+    rows.push(page(rid,"Keyboard & Mouse","Movement","Movement Behaviors",rid==="S057"?"Slide/Dive Behavior":rid));
+  for (const rid of ["S072","S075","S078","S079","S080","S087","S088","S093"])
+    rows.push(page(rid,"Keyboard & Mouse","Combat","Combat Behaviors"));
+  extras.push({...page("O073","Keyboard & Mouse","Movement","Movement Behaviors"),after:"S051",standard:true});
+  const names=["DisplayMode","Monitor","GPUName","RefreshRate","Resolution","AspectRatio","SustainabilityReduceQualityIdle",
+    "DLSSFrameGeneration","FSRFrameInterpolation","IntelXeFG","ShadowFilteringQuality","TerrainQuality","DLSSModelUI",
+    "DofWorldDisable","DofWeaponDisable"];
+  names.forEach((name,i)=>{
+    controls[name]={name,access:["Monitor","GPUName","Resolution","RefreshRate"].includes(name)?"READ ONLY":"EDIT"};
+    const subtab=i<7?"Display":"Quality";
+    extras.push({...page("H"+i,"Graphics",subtab,subtab,name,[name]),extra:true,evidence:"suggested",after:subtab==="Display"?"S202":"S225"});
+  });
+  for (const rid of ["S199","S202","S203","S210","S212","S213"])
+    rows.push(page(rid,"Graphics","Display","Display"));
+  for (const rid of ["S216","S220","S221","S222","S223","S224","S225","S226","S234","S235","S240","S248"])
+    rows.push(page(rid,"Graphics","Quality","Global Quality"));
+  for (const rid of ["S250","S251","S253","S254","S255","S256","S257","S258","S259","S262","S263"])
+    rows.push(page(rid,"Graphics","View","Camera"));
+  const shown=MenuState.present(MenuState.visible(rows,extras,false,false,controls),controls);
+  const one=rid=>shown.find(p=>p.rid===rid);
+  assert.ok(shown.findIndex(p=>p.rid==="S045")<shown.findIndex(p=>p.rid==="S033"));
+  assert.equal(one("S052").subtab,"Combat");
+  assert.equal(one("O073").parent,"Slide/Dive Behavior");
+  assert.deepEqual(one("S080-mount").ids,[]);
+  assert.deepEqual(one("S001").ids,["move"]);
+  assert.deepEqual(one("S001-view").ids,["view"]);
+  assert.equal(one("S001").section,"Controller");
+  assert.equal(one("S199-monitor").ids[0],"Monitor");
+  assert.equal(controls.Monitor.access,"READ ONLY");
+  assert.equal(one("S225").section,"Details & Textures");
+  assert.equal(one("S221-model").parent,"Resolution Scaling Technique");
+  assert.equal(one("S224").parent,"Ray Tracing");
+  assert.equal(one("S255").subtab,"Quality");
+  assert.equal(one("S257").section,"Post Processing Effects");
+  assert.equal(one("S255-worlddof").ids[0],"DofWorldDisable");
+  assert.equal(Display.format({rid:"S255-worlddof"},{kind:"bool"},"true"),"true");
+  assert.equal(one("S250-enhanced").ids.length,0);
+  assert.equal(rows.find(p=>p.rid==="S255").subtab,"View");
+  assert.equal(rows.find(p=>p.rid==="S001").section,"Keyboard & Mouse");
+}
+console.log("Passed captured keyboard and Graphics navigation, device and mapping safeguards");

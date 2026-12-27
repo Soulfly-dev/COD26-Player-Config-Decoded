@@ -63,7 +63,7 @@ ADDITIONS = (
     (192, "Combat Behaviors • Advanced", "AutoTriggerHoldBreathEnabledGpad AutoLootAllGpad canAutoToggleGasMaskGamepad HoldAutomaticFireGamepad MountPullAwayEnabledGamepad MountPullAwayDelayMovementTypeGamepad ToggleADSInterruptionGamepad ToggleUseInteractEnableGpad"),
     (192, "Combat Behaviors • Auto Fire", "ADSAutoFireGpad AutoFireGpad AutoFireAtEnemyEquipmentGpad AutoFireAtEnemyVehiclesGpad AutoFireEnableSniperGpad AutoFireOnlyADSGpad"),
     (198, "Overlay Behaviors", "DangerPingBehaviorGpad MapLocationSelectionCursorSpeed ToggleSquadMission"),
-    (202, "Display", "Brightness TargetRefreshRate AspectRatio DisplayMode PreferredDisplayMode RefreshRate Resolution WindowHeight WindowMaximized WindowWidth WindowX WindowY AmdAntilag2 IntelXeLL"),
+    (202, "Display", "Brightness TargetRefreshRate AspectRatio DisplayMode PreferredDisplayMode RefreshRate Resolution Monitor GPUName WindowHeight WindowMaximized WindowWidth WindowX WindowY AmdAntilag2 IntelXeLL"),
     (212, "Sustainability", "UserEcoLowBatteryModeUI UserEcoLowBatteryThresholdUI SustainabilityReduceQualityIdle"),
     (215, "High Dynamic Range (HDR)", "HDRGamma HDRMaxLum HDRMinLum HDRUseWindowsDisplayMapping"),
     (226, "Global Quality • Resolution & Upscaling", "RendererWorkerCount AbsoluteTargetResolution AMDSuperResolution2Quality FSRFrameInterpolation AMDContrastAdaptiveSharpeningStrength AMDFidelityFX AMDSuperResolutionQuality IntelXeFG IntelXEFGMulti XeSSQuality DLSSModeMP DLSSFrameGeneration DLSSModelUI DLSSFrameGenerationDynamicMulti DLSSFrameGenerationmulti DLSSFrameGenerationmultiType NVIDIAImageScalingMP NVIDIAImageScalingQualityMP NVIDIAImageScalingSharpnessMP SMAAFilmicAlphaStrength"),

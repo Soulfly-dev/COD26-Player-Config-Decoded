@@ -10,7 +10,7 @@ const Display = (() => {
   // These named mouse fields represent inversion, like their primary on-foot counterpart.
   for (const rid of ["O047","S025-ground","S025-air"]) booleans.set(rid,["Standard","Inverted"]);
   // The UI has named choices, but their stored Boolean polarity has not yet been isolated.
-  for (const rid of ["O059","O060"]) booleans.set(rid,["false","true"]);
+  for (const rid of ["O059","O060","S255-worlddof","S255-weapondof"]) booleans.set(rid,["false","true"]);
   pair("015 095", "Keyboard & Mouse", "Controller");
   pair("032", "Operating System", "Game");
   pair("047 053 162", "Toggle", "Hold");
