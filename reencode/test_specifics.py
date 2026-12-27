@@ -415,12 +415,17 @@ class Sharing(unittest.TestCase):
         raw = live.shared_zip(mine)
         self.assertEqual(mine, original)
         files = unzip(raw)
-        self.assertEqual(set(files), {"players/" + SYSTEM} | {"players/0/" + n for n in live.ACCOUNT_FILES})
+        self.assertEqual(set(files), {presets.SHARE_FILE})
         blob = b"".join(files.values())
         for secret in (b"Example NVIDIA GPU", b"Example Monitor", b"00000000001}", struct.pack("<I", 1700000064)):
             self.assertNotIn(secret, blob)
-        account, stores = live.read_players_zip(raw)
-        self.assertEqual(account, live.SHARED)
+        values = presets.read_share(raw)
+        controls = editor.model(mine)["controls"]
+        self.assertEqual(values, {c["portable"]["slot"]: c["current"] for c in controls.values()
+                                  if c.get("portable") and not c.get("local") and c["access"] == "EDIT"})
+        self.assertFalse(set(values) & {controls[s]["portable"]["slot"] for s in (REFLEX, UPSCALER)})
+        # Exercise the legacy placeholder filter separately for private copies.
+        stores = specifics.strip(mine)
         before, after = editor.records(mine), editor.records(stores)
         self.assertEqual(set(before), set(after))
         gone = {s for s in before if before[s]["raw_le"] != after[s]["raw_le"]}
@@ -435,7 +440,7 @@ class Sharing(unittest.TestCase):
         self.assertEqual(after[companion]["value"], True)
         self.assertEqual(stores[stage.EXTRA[-1]], mine[stage.EXTRA[-1]])
 
-    def test_share_keeps_opaque_keybinds_and_unknown_records(self):
+    def test_share_excludes_opaque_keybinds_and_unknown_records(self):
         marker = b"SHARMRK!"
         mine = config(1, unknown=marker)
         keybinds = b"codk" + struct.pack("<IB", 1, 2) + marker + bytes(8)
@@ -443,11 +448,11 @@ class Sharing(unittest.TestCase):
         raw = live.shared_zip(mine)
         files = unzip(raw)
         blob = b"".join(files.values())
-        self.assertEqual(files["players/0/keybinds.cod26.kb"], keybinds)
-        self.assertIn(marker, files["players/0/" + MAIN])
+        self.assertNotIn(marker, blob)
+        self.assertNotIn(b"codk", blob)
         self.assertNotIn(b"provenance", blob.lower())
         self.assertNotIn(b"machineguid", blob.lower())
-        self.assertEqual(set(files), {"players/" + SYSTEM} | {"players/0/" + n for n in live.ACCOUNT_FILES})
+        self.assertEqual(set(files), {presets.SHARE_FILE})
 
     def test_placeholders_keep_types(self):
         stripped = specifics.strip({**MINE, SYSTEM: MINE[SYSTEM] + b"DetectedFrequencyGHz@0;21498;7764 = 3.125000"
@@ -494,7 +499,12 @@ class PrivatePack(unittest.TestCase):
 
     def test_share_of_real_stores_verifies(self):
         data = stage.read_snapshot(Path(os.environ["COD26_PACK"]), "Live")[1]
-        stores = live.read_players_zip(live.shared_zip(data))[1]
+        shared = presets.read_share(live.shared_zip(data))
+        self.assertTrue(shared)
+        controls = editor.model(data)["controls"]
+        allowed = {c["portable"]["slot"]: c["current"] for c in controls.values() if presets.shareable(c)}
+        self.assertTrue(shared.items() <= allowed.items())
+        stores = specifics.strip(data)
         before, after = editor.records(data), editor.records(stores)
         self.assertEqual(before.keys(), after.keys())
         for sid, row in after.items():

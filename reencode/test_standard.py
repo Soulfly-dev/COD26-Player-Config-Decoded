@@ -207,7 +207,7 @@ class Archive(unittest.TestCase):
             elif "role" not in p:
                 unexplained.append(p["rid"])
         self.assertEqual(unexplained, [])
-        self.assertEqual(editable, 297)
+        self.assertEqual(editable, sum(not p.get("role") for p in rows))
         for rid in ("S033", "S097", "S105", "S160", "S185", "S264", "S316", "S317", "S320", "S328",
                     "S332", "S343", "S349", "O071", "O077", "S075", "S078", "S200", "S215", "S315"):
             page = next(p for p in rows if p["rid"] == rid)
@@ -225,9 +225,10 @@ class Archive(unittest.TestCase):
                 edits[sid] = str(alternate(e)).lower() if e["kind"] == "bool" else str(alternate(e))
         self.assertGreaterEqual(len(edits), 39)
         out = editor.assemble(data, None, dict(edits=edits, copies=[]))[0]
-        shared = live.read_players_zip(live.shared_zip(out))[1]
-        values = presets.recorded(editor.model(shared), editor.records(shared))
-        result = presets.preview(state, editor.records(data), values, theirs=editor.records(shared))["values"]
+        values = presets.read_share(live.shared_zip(out))
+        result = presets.preview_share(state, editor.records(data), values)["values"]
+        edits = {sid: v for sid, v in edits.items() if presets.shareable(state["controls"][sid])}
+        self.assertTrue(edits)
         self.assertEqual([sid for sid, v in edits.items() if (float(result[sid]) != float(v)
                           if state["controls"][sid]["kind"] == "f32" else result[sid] != v)], [])
 

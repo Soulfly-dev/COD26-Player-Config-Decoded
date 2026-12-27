@@ -74,21 +74,20 @@ function shareDialog() {
   pending.input.disabled = !n;
   const save = button("Download ZIP", async () => {
     save.disabled = true;
-    say(note,"Preparing your players folder…");
+    say(note,"Preparing portable settings…");
     try {
       const body = {changes:pending.input.checked ? MenuState.request(controls,changes,enabled) : null};
-      downloadFile(await fetchZip("share",body),"Players");
+      downloadFile(await fetchZip("share",body),"COD26-Settings");
       say(note,"Downloaded. Review the ZIP before sharing.","ok");
     } catch (error) { say(note,error.message,"bad"); }
     finally { save.disabled = false; }
   },"primary");
-  modal("Share settings", "Downloads your COD26 settings as a players folder ZIP. Another player can import it to " +
-    "preview the differences on their own account. Your own files stay as they are.",
+  modal("Share settings", "Downloads a ZIP of supported menu settings. Another player can preview and select " +
+    "changes in Import settings. Use Backup for a full copy.",
     [button("Cancel",() => $("dialog").close()), save]);
-  $("changes").append(el("p","summary","ZIP · Twelve COD26 settings files"), pending.label,
-    el("p","panelNote","Removed from the ZIP: your account number, account flags such as EULA, two-factor and " +
-      "seen-before prompts, store favorites, audio device IDs, GPU and monitor names, detected hardware and drivers, " +
-      "and known timestamps. Unidentified fields may still contain personal data. Review before sharing."),
+  $("changes").append(el("p","summary","ZIP · Validated settings only"), pending.label,
+    el("p","panelNote","Excludes device, account and game state, free text, copied choices, experimental-only " +
+      "values, keybinds, presets and unidentified records. Pending changes follow the same rules."),
     note);
   save.focus();
 }
@@ -123,12 +122,12 @@ async function importDialog() {
   file.accept = ".zip";
   const own = el("div","ownFiles");
   own.append(button("Choose players folder…",() => folder.click()), button("Choose ZIP…",() => file.click()));
-  modal("Import settings", "Choose a backup from your archive or a whole players folder. Only compatible menu " +
+  modal("Import settings", "Choose a settings ZIP, backup or whole players folder. Only compatible menu " +
     "settings enter your draft, and you review each change first. Values the game writes itself always keep " +
     "yours. From another PC, devices, resolution and features your GPU lacks keep yours too.", [button("Cancel",() => $("dialog").close())]);
   $("changes").append(el("div","label","From your archive"), list, el("div","label","From your own files"), own,
-    el("p","muted footnote","Choose the players folder itself, or a ZIP of it such as a shared settings file. " +
-      "It must hold " + SYSTEM + " and an account folder."), folder, file, note);
+    el("p","muted footnote","Use a Share settings ZIP, or a players folder (optionally zipped). " +
+      "A players folder must hold " + SYSTEM + " and an account folder."), folder, file, note);
   async function run(what, work) {
     const buttons = $("changes").querySelectorAll("button");
     for (const b of buttons) b.disabled = true;
@@ -191,9 +190,15 @@ function importPreview(result) {
   }
   const savedCount = entries.filter(([id]) => result.choices?.[id]).length;
   modal("Preview import", (entries.length ? entries.length + " differences. Conflicting drafts start unchecked." :
-    "All compatible settings already match.") + " Values the game writes itself keep yours.",
+    (Object.keys(result.values).length ? "All compatible settings already match." : "No compatible settings.")) + " Values the game writes itself keep yours.",
     [button("Choose another",importDialog),apply]);
   for (const [title,text] of MenuState.importNotes(result)) $("changes").append(el("div","label",title),el("p","muted",text));
+  if (result.omissions?.length) {
+    const details = el("details","panelNote");
+    details.append(el("summary","", "Differences left unchanged (" + result.omissions.length + ")"));
+    for (const item of result.omissions) details.append(el("p","muted",item.field + " — " + item.reason));
+    $("changes").append(details);
+  }
   if (savedCount) {
     const all = checks("Include " + savedCount + " copied choices without conflicts",false,() => {
       for (const [id,input] of choices) if (result.choices?.[id] && !changed(id)) input.checked = all.input.checked;

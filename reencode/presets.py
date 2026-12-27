@@ -1,6 +1,7 @@
 """Menu settings carried from another config into a draft, and the twelve-store ZIP of offline sessions."""
 from collections import Counter
 from io import BytesIO
+import json
 import re
 import struct
 import zipfile
@@ -16,6 +17,16 @@ from transfer import transfer
 
 BLOCKED = {"candidate", "none", "shared"}
 ZIP_LIMIT = len(stage.FILES) * stage.MAX + 65536
+
+
+# Transfer these native assignments by their own declared signatures. Do not
+# translate S244/S249 into quality levels or infer one value from another.
+NATIVE_IMPORT = {
+    ("s.1.0.cod26.txt", 0, "ReflectionProbeRelighting@0", "i32", 42543, 9045),
+    ("s.1.0.cod26.txt", 0, "ReflectionProbeHalfResolution@0", "bool", 57752, 48403),
+    ("s.1.0.cod26.txt", 0, "WaterWaveWetness@0", "bool", 57752, 20945),
+    ("s.1.0.cod26.txt", 0, "WaterCausticsMode@0", "enum", 41499, 11445),
+}
 
 
 def catalog():
@@ -34,6 +45,10 @@ def catalog():
                 result[sig] = dict(slot=token, categories=[], label=branches.MW4.get(rid, page["label"]))
             if category not in result[sig]["categories"]:
                 result[sig]["categories"].append(category)
+    for sig in sorted(NATIVE_IMPORT):
+        token = "native-" + stage.fingerprint(stage.canonical(sig).encode())[:16]
+        result.setdefault(sig, dict(slot=token, categories=["Graphics"], label=sig[2].split("@")[0],
+                                    native=True))
     check(len({v["slot"] for v in result.values()}) == len(result), "duplicate portable setting")
     return result
 
@@ -90,7 +105,8 @@ def encoded(row, raw):
 def donor_record(row):
     """One reviewed menu record. Never embed a whole store, path or arbitrary text."""
     ident = stage.identity(row)
-    check(signature(row) in SLOTS and stage.copy_rule(ident) and ident[1] == 1,
+    check(signature(row) in SLOTS and stage.copy_rule(ident) and ident[1] == 1
+          and stage.donor_allowed(row),
           "Unsupported saved choice.")
     check(row["kind"] != "string" or re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}",row["value"]),
           "Unsupported menu token.")
@@ -157,14 +173,21 @@ def recorded(model, rows):
     return values
 
 
+FLAG_SIGNATURES = {(stage.PROFILES[0], 1, "E2482BDC@0", "bool", 57752, 48403)}
+PARENT_SIGNATURES = {(stage.PROFILES[0], 1, key, "bool", 17649, 20945)
+                     for key in ("21CD51FF@1", "68F63ADB@1")}
+
+
 def flags(rows):
     """Paired companion flags of a config, by store and decoded name."""
     return {(row["file"], name): (sid, row) for sid, row in rows.items()
-            for name in [specifics.names(row)[1]] if name in specifics.PAIRED and row["kind"] == "bool"}
+            for name in [specifics.names(row)[1]] if name in specifics.PAIRED and signature(row) in FLAG_SIGNATURES}
 
 
 def partner(row):
     """The companion flag that travels with this setting, if any."""
+    if signature(row) not in PARENT_SIGNATURES:
+        return None
     name = specifics.names(row)[1]
     return next((flag for flag, settings in specifics.PAIRED.items() if name in settings), None)
 
@@ -190,6 +213,10 @@ def preview(model, rows, values, *, private=False, found=None, theirs=None):
             if c["access"] == "COPY ONLY" or restore:
                 record = donor_value(row,raw)
                 if record["raw_le"] != row["raw_le"]:
+                    scope = found and specifics.held(row, stage.display(record), found)
+                    if scope:
+                        held[scope].add(c["portable"]["label"])
+                        continue
                     choices[sid] = raw
                 accepted[sid] = stage.display(record)
                 continue
@@ -211,7 +238,7 @@ def preview(model, rows, values, *, private=False, found=None, theirs=None):
             (flag, local), (_, incoming) = mine[pair], other[pair]
             if signature(local) == signature(incoming) and local["raw_le"] != incoming["raw_le"]:
                 companions[sid] = {flag: stage.display(incoming)}
-    check(accepted or any(held.values()), "No compatible settings found.")
+    check(private or accepted or any(held.values()), "No compatible settings found.")
     result = dict(values=accepted, skipped=sorted(skipped))
     if found:
         result["held"] = {scope: sorted(names) for scope, names in held.items()}
@@ -231,7 +258,7 @@ def apply_companions(data, rows, companions, edited):
     for sid, raw in sorted(companions.items()):
         row = rows[sid]
         name = specifics.names(row)[1]
-        check(name in specifics.PAIRED and row["kind"] == "bool" and (row["file"], name) in paired
+        check(name in specifics.PAIRED and signature(row) in FLAG_SIGNATURES and (row["file"], name) in paired
               and raw in ("true", "false"), "Unsupported companion flag.")
         new = stage.payload(row, raw == "true")
         check(new.hex() != row["raw_le"], "Companion flag has no change.")
@@ -256,10 +283,130 @@ def kept(rows, incoming, donor, found=specifics.STRANGER, carried=()):
         listed = specifics.entry(row)
         if listed:
             info = SLOTS.get(signature(row))
-            names[listed["scope"]].add(info["label"] if info else listed["title"])
+            label = info["label"] if info else listed["title"]
+            if mine is None and not info and row["file"] in stage.TEXTS:
+                label = "Unrecognized local setting"
+            names[listed["scope"]].add(label)
         else:
             other += 1
     same = dict(system=found["same_pc"], player=found["same_player"])
     protected = names["game"].union(*(names[s] for s in same if same[s]))
     return dict(protected=sorted(protected), kept={s: [] if same[s] else sorted(names[s]) for s in same},
                 other=other)
+
+
+# A share is a sparse settings document. Never serialize a source file, a donor
+# record, a display label, sender metadata or an unbounded string.
+SHARE_FILE = "cod26-settings.json"
+SHARE_VERSION = "cod26-settings-v1"
+
+
+def shareable(control):
+    return bool(control.get("portable") and not control["portable"].get("native")
+                and control["access"] == "EDIT" and not control.get("local"))
+
+
+def share_zip(model, rows):
+    values = {}
+    for slot, (sid, c) in slots(model).items():
+        if not shareable(c):
+            continue
+        row, raw = rows[sid], c["current"]
+        try:
+            # A game-written value can be outside a partial manual domain.
+            if encoded(row, raw).hex() == row["raw_le"]:
+                values[slot] = raw
+        except (ValueError, OverflowError, struct.error):
+            continue
+    check(values, "No supported settings to share.")
+    body = stage.canonical(dict(format=SHARE_VERSION, values=values)).encode("utf-8")
+    stream = BytesIO()
+    with zipfile.ZipFile(stream, "w") as z:
+        z.writestr(zipfile.ZipInfo(SHARE_FILE), body, compress_type=zipfile.ZIP_DEFLATED)
+    raw = stream.getvalue()
+    check(read_share(raw) == values, "The settings ZIP did not verify.")
+    return raw
+
+
+def read_share(raw):
+    """Return None only for an ordinary players ZIP. Never fall back for a malformed share."""
+    with zipfile.ZipFile(BytesIO(raw)) as z:
+        if SHARE_FILE not in z.namelist():
+            return None
+        f = z.getinfo(SHARE_FILE)
+        check(len(z.infolist()) == 1 and 0 < f.file_size <= stage.MAX and not f.flag_bits & 1
+              and f.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED), "Invalid settings ZIP.")
+        body = z.read(f)
+    try:
+        sheet = json.loads(body.decode("utf-8"))
+        check(isinstance(sheet, dict) and set(sheet) == {"format", "values"}
+              and sheet["format"] == SHARE_VERSION and isinstance(sheet["values"], dict)
+              and 0 < len(sheet["values"]) <= len(SLOTS)
+              and all(k in LABELS and isinstance(v, str) and len(v) <= 255 for k, v in sheet["values"].items())
+              and stage.canonical(sheet).encode("utf-8") == body, "Invalid settings document.")
+    except (RecursionError, UnicodeError, ValueError):
+        raise ValueError("Invalid settings document.") from None
+    return sheet["values"]
+
+
+def preview_share(model, rows, values):
+    available = slots(model)
+    for slot in values.keys() & available.keys():
+        check(shareable(available[slot][1]), "Share contains a restricted setting.")
+    context = dict(specifics.STRANGER, vendor=specifics.gpu_vendor(rows))
+    result = preview(model, rows, values, found=context, private=True)
+    result.update(match=dict(pc=False, player=False, vendor=context["vendor"]),
+                  protected=[], other=0, omissions=[])
+    for slot in sorted(values):
+        if slot not in available or available[slot][0] not in result["values"]:
+            result["omissions"].append(dict(field=LABELS[slot] + " (" + slot + ")",
+                                            reason="Missing variant or unsupported value"))
+    return result
+
+
+def omissions(rows, incoming, result, files, local):
+    """Preview by complete signature, not position. Only show receiver-known names and keys."""
+    def index(records):
+        return {(signature(r), r.get("tag")): (sid, r) for sid, r in records.items()}
+
+    mine, other = index(rows), index(incoming)
+    carried = {flag for group in result.get("companions", {}).values() for flag in group}
+    details = []
+    for key in sorted(mine.keys() | other.keys(), key=str):
+        sig, tag = key
+        file, section, field, kind, a, b = sig
+        sid, row = mine.get(key, (None, None))
+        incoming_row = other.get(key, (None, None))[1]
+        if row is None:
+            reason = "Source only or incompatible signature"
+        elif incoming_row is None:
+            reason = "Destination only or incompatible signature"
+        elif row["raw_le"] == incoming_row["raw_le"] or sid in carried:
+            continue
+        elif sid in result["values"]:
+            if sid in result.get("choices", {}):
+                continue
+            encoded_value = encoded(row, result["values"][sid]).hex()
+            if encoded_value == incoming_row["raw_le"]:
+                continue
+            reason = "Destination formatting retained"
+        elif specifics.scope(row):
+            reason = "Protected " + specifics.scope(row) + " setting"
+        elif key[0] in FLAG_SIGNATURES:
+            reason = "No paired change"
+        elif sig not in SLOTS:
+            reason = "No approved menu link"
+        elif sig[:4] not in stage.RULES and not stage.copy_rule(sig[:4]):
+            reason = "No approved writer"
+        else:
+            reason = "Unsupported value or incompatible rule"
+        # Donor-only native field names can be arbitrary text.
+        label = SLOTS.get(sig, {}).get("label") or (specifics.names(row)[1] if row else None)
+        if row is None and file in stage.TEXTS and sig not in SLOTS:
+            field = "unrecognized text setting"
+        title = (label + " · " if label else "") + f"{file} · {section} · {field} · {kind} · {a}/{b}"
+        details.append(dict(field=title, reason=reason))
+    for file in stage.EXTRA:
+        if files[file] != local[file]:
+            details.append(dict(field=file, reason="Whole file excluded from Import"))
+    return details

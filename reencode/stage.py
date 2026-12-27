@@ -151,6 +151,23 @@ def copy_rule(ident):
 
 
 
+# Exact archive evidence only. Does not expand the manual dropdown.
+RESTORE_ONLY = {("g.cod26.1.0.b", 1, "1E790B0B@0", "string"): {"short"}}
+
+
+def donor_allowed(row):
+    key = identity(row)
+    value = row["value"]
+    if row["kind"] == "string" and "hold_melee" in value.lower():
+        return False
+    if key not in RESTORE_RULES or value in RESTORE_ONLY.get(key, ()):
+        return True
+    try:
+        return replacement(row, value).hex() == row["raw_le"]
+    except (ValueError, OverflowError, struct.error):
+        return False
+
+
 def display(r):
     return r["value"] if r["kind"]=="string" or r.get("text_type")=="text" else val(r)
 

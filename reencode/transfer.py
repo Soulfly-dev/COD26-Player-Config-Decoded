@@ -6,7 +6,7 @@ import re
 import struct
 import zipfile
 
-from stage import (FILES, PROFILES, check, copy_rule, fingerprint, identity, inspect,
+from stage import (FILES, PROFILES, check, copy_rule, donor_allowed, fingerprint, identity, inspect,
                    parse_store, patch_store, payload, read_snapshot, verify_zip, write_bundle)
 from recover import selector
 
@@ -18,7 +18,7 @@ def profiles(data):
         for row in records:
             key = identity(row)
             rule = copy_rule(key)
-            if not rule or (row["A"], row["B"]) != (int(rule["A"]), int(rule["B"])):
+            if not rule or not donor_allowed(row) or (row["A"], row["B"]) != (int(rule["A"]), int(rule["B"])):
                 continue
             if row["kind"] == "string" and not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_, ]*", row["value"]):
                 continue

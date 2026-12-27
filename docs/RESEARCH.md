@@ -36,6 +36,32 @@ The menu tokens use a separate [64-bit slot layout](MENU-FORMAT.md). The catalog
 - `4772421C` has a [historical bitmask interpretation](../decoder/DLOG.md). Its name and the presence of account flags cannot establish server-side use.
 - Descriptor B can support a candidate default. The search space and collisions limit that inference. Matching descriptors do not prove a slider range, default, unit or effect.
 
+## Collection protocol for pending mappings
+
+Offline scans of the public dictionary and historical COD25 layouts found no new confirmed names for the 51 unresolved IDs. Pending menu rows also stay pending until a later capture records one isolated change. Do not treat a matching token, nearby record or menu caption as proof.
+
+Use copied folders only. Leave the live players folder, the December 26 archive and any private checkout unchanged. Keep `hold_melee` protected. Keep S076 and S178 read-only.
+
+1. Copy the players folder. Record the game build, input device and starting values for every linked signature.
+2. Change one in-game control to one unproven choice. Leave every other setting alone.
+3. Exit the game, copy the folder again, and decode both copies. Record the exact store, section, key, kind, descriptors and stored token or number.
+4. Reverse the same control to the starting choice, exit, copy and decode again. The reversed copy must restore the original bytes for those signatures.
+5. Repeat for each remaining choice. A paired write, a second changed record, or a value the game rewrites on exit stays pending.
+6. Add a writer only after the isolated change, the reversal and the domain are all recorded. Partial lists stay shorter than the menu labels.
+
+Collect these gaps with that protocol:
+
+| Gap | Current evidence | What remains unproven |
+|---|---|---|
+| Ping Wheel Delay S093 / S196 | Short=`100`/`short`, Longest=`1000`/`longest` on the integer and string pair | Other delay choices and whether both records always move together |
+| Custom Button Layout | `GpadCustomButtonsConfigEnabled`, `GpadCustomButtonsConfigBase` and opaque `GpadCustomButtonsConfig` stay read-only | Enable token, base preset and the opaque layout bytes |
+| Gyro Behavior Weapon S141 | Weapon `C84F0EB4@0` `always_on` with camera `37E2A820@1` `ads_or_offhand` | Isolated weapon-versus-camera mapping |
+| Keybinds Preset S031 | `C207E27F@1` is a keybind role and stays read-only | Stored preset codes and their menu labels |
+| Menu Text Size S310 | `ECAD2BCF@0` `1`=Default, `1.4`=Largest | Intermediate Larger value |
+| Subtitles DMZ | `F1E25BF9@0` `SubtitlesDMZ` stays read-only and unlinked | Menu placement and Boolean mapping |
+| Voice Mute Strategy S276 | `5540EDDC` stayed `squad`; `VoiceMuteStrategy` wrote `mute_all_but_party` | Menu link; October shape lists VoiceMuteStrategy as hidden |
+| Static Reflection / Water companions S244 / S249 | Water Caustics Low Quality with wetness false; four native Import slots exist | High Quality, All, and parent quality mappings. Share still omits the native companions |
+
 ## Historical notes
 
 The following links pin the December 21 public tree. Counts and paths there describe that checkpoint. The [current generated reference](../data/README.md) takes precedence.

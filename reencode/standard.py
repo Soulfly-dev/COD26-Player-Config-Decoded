@@ -13,6 +13,9 @@ LINKS = {
     "S224": ["s.1.0.cod26.txt:0:DxrDenoiser@0:enum:6377:7764"],
     "S230": None,
     "S242": None,
+    # The first variant is selected on opening the row. Only the string follows the menu.
+    "S254": ["g.cod26.1.0.b:1:1ECE0A6C@1:string:37173:11445",
+             "g.cod26.1.0.b:1:1ECE0A6C@0:f32:14695:21371"],
     "S284": [LOCAL + "VoiceInputDevice@0:enum:15420:7764",
              "s.1.0.cod26.txt:0:SoundInputDevice@0:text:2059:35888"],
     "S315": [LOCAL + "HUDHorizBound@0:f32:54363:21371", LOCAL + "HUDVertBound@0:f32:54363:21371"],

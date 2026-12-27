@@ -160,6 +160,9 @@ const Display = (() => {
     VoiceInputDevice:"Default device", SoundInputDevice:"Selected device"};
   function variant(page,id,controls) {
     const c = controls[id];
+    if (page.rid === "S254") return c.kind === "string" ? "Field of view" : "Stored scale";
+    if (c.name === "MountPullAwayDelayMovementTypeGamepad") return "Movement";
+    if (c.name === "MountPullAwayDelayViewTypeGamepad") return "View";
     if (c.name === "DxrMode") return c.key.endsWith("@0") ? "Mode" : "Quality";
     if (Object.hasOwn(parts,c.name)) return parts[c.name];
     const store = c.file.includes(".pm.") ? "Alternate" : c.file.startsWith("s.") ? "System" : "Primary";

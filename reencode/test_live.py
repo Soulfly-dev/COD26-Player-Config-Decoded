@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 import zipfile
 
 import live
+import presets
 import menu_editor as editor
 import stage
 from test_stage import example
@@ -806,11 +807,11 @@ class Http(Base):
 
         status, media, shared = raw_post("share", json.dumps({"changes": REQUEST}), "application/json")
         self.assertEqual((status, media), (200, "application/zip"))
-        self.assertEqual(live.read_players_zip(shared), (live.SHARED, editor.assemble(example(), None, REQUEST)[0]))
-        self.assertEqual(set(members(shared)), {"players/" + live.SYSTEM} |
-                         {"players/0/" + n for n in live.ACCOUNT_FILES})
+        slot = editor.model(example())["controls"][X]["portable"]["slot"]
+        self.assertEqual(presets.read_share(shared)[slot], "1.75")
+        self.assertEqual(set(members(shared)), {presets.SHARE_FILE})
         status, media, plain = raw_post("share", json.dumps({"changes": None}), "application/json")
-        self.assertEqual(live.read_players_zip(plain), (live.SHARED, example()))
+        self.assertEqual(presets.read_share(plain)[slot], "2.5")
         self.assertEqual(send("share", {"changes": {"edits": {}, "copies": []}})[0], 400)
         status, _, body = raw_post("restore", shared, "application/zip")
         self.assertEqual((status, json.loads(body)["values"][X]), (200, "1.75"))

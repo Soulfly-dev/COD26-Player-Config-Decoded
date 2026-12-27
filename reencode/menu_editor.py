@@ -188,7 +188,7 @@ def restore_plan(request):
     return isinstance(request, dict) and set(request) == {"restore"} and isinstance(request.get("restore"), str)
 
 
-def verification(data, donor, folder):
+def verification(data, donor, folder, *, restore_source=None):
     """Ordered (label, check) pairs. Each check raises ValueError. Together they equal verify_output."""
     bundle = folder / "staged.zip"
     replay = {}
@@ -202,7 +202,8 @@ def verification(data, donor, folder):
             check(isinstance(info, dict) and info.get("archive") == sheet["request"]["restore"]
                   and isinstance(info.get("players"), str) and isinstance(info.get("account"), str),
                   "wrong restore plan")
-            players = Path(info["players"])
+            check(restore_source is not None and info["players"] == str(restore_source), "Untrusted backup plan.")
+            players = restore_source
             check(players.is_dir(), "the archived backup is missing")
             import live
             out = live.parse_players(players, info["account"])
@@ -272,6 +273,9 @@ def server(data=None, donor=None, root=None, app=None):
             # A ZIP of a whole players folder, or the name of an archived one.
             try:
                 if isinstance(body, bytes):
+                    values = presets.read_share(body)
+                    if values is not None:
+                        return presets.preview_share(session.model, records(session.data), values)
                     account, files = live.read_players_zip(body, session.account)
                 else:
                     check(isinstance(body, dict) and set(body) == {"archive"}, "Invalid import request.")
@@ -295,6 +299,7 @@ def server(data=None, donor=None, root=None, app=None):
             for scope, names in left.pop("kept").items():
                 result["held"][scope] = sorted(set(result["held"][scope]) | set(names))
             result.update(left)
+            result["omissions"] = presets.omissions(rows, original, result, files, session.data)
             result["other"] += sum(files[n] != session.data[n] for n in stage.EXTRA)
             result["match"] = dict(pc=found["same_pc"], player=found["same_player"], vendor=found["vendor"])
             return result
@@ -318,7 +323,8 @@ def server(data=None, donor=None, root=None, app=None):
             return live.shared_zip(stores)
         check(isinstance(body, dict) and set(body) == {"trial"}, "Invalid download request.")
         session, folder = app._trial(body["trial"])
-        verify(session.data, session.donor, folder)
+        for _, step in live.verification(session, folder):
+            step()
         staged = stage.read_snapshot(folder / "staged.zip")[1]
         if session.live and restore_plan(stage.load_sheet(folder / "plan.json")["request"]):
             return live.players_zip(session, staged, folder / "players")

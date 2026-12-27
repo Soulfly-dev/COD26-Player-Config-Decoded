@@ -118,7 +118,7 @@ class Recorded(unittest.TestCase):
         self.assertEqual(pages["S238"]["ids"], [LIMIT])
         self.assertEqual(state["controls"][LIMIT]["current"], "1024")
         self.assertEqual(state["controls"][VEHICLE]["current"], "narrow")
-        self.assertEqual(pages["S254"]["ids"], [VEHICLE_F32, VEHICLE])
+        self.assertEqual(pages["S254"]["ids"], [VEHICLE, VEHICLE_F32])
         self.assertEqual(current(state, "S263"), ["infill_only"])
         self.assertEqual(current(state, "S191"), ["instance"])
         self.assertEqual(current(state, "S165"), ["none"])
@@ -294,6 +294,7 @@ class Restore(unittest.TestCase):
             self.assertTrue(state["controls"][sid].get("portable"), sid)
         out, _ = editor.assemble(src, None, {"edits": edits, "copies": []})
         after = editor.model(out)
+        self.assertEqual(editor.records(src)[VEHICLE_F32], editor.records(out)[VEHICLE_F32])
         for sid, value in edits.items():
             self.assertEqual(after["controls"][sid]["current"], value)
         move_only, _ = editor.assemble(src, None, {"edits": {MOUNT_MOVE: "instant"}, "copies": []})

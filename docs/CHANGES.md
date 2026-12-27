@@ -13,7 +13,9 @@ This update adds proven December 26 menu mappings, preserves keybind files longe
 | Copy-only assignments | 139 | 119 |
 | Read-only assignments under standard rules | 545 | 539 |
 
-`3704E632` now matches `MountPullAwayDelayViewTypeGamepad`. Weapon Mount Exit uses the split movement and view records. Daily Download Limit accepts only the stored values `1024` and `65536`. Dedicated melee stays read-only, and `hold_melee` stays protected. New backups write local provenance. Full restore requires that record, a matching machine and Windows user, the current account, a compatible format and an integrity check. Share still filters known identifiers. Opaque keybind bytes and unknown records remain in a shared ZIP.
+`3704E632` now matches `MountPullAwayDelayViewTypeGamepad`. Weapon Mount Exit uses the split movement and view records. Daily Download Limit accepts only the stored values `1024` and `65536`. Dedicated melee stays read-only, and `hold_melee` stays protected. Vehicle Field of View opens the editable `1ECE0A6C@1` string and leaves the sibling float unchanged.
+
+New backups write `provenance.json` and an app-local detached receipt. Full restore requires that receipt, a matching live path, machine and Windows user, the current account, a compatible format and an integrity check. Copied archives, tampered metadata and December 26 backups that lack a receipt stay on Import settings. Share writes a sparse ZIP with only `cod26-settings.json`. On the synthetic reference layout, Import has 367 slots and Share qualifies 332 assignments.
 
 # December 23, 2026 · Editor and reference update
 
