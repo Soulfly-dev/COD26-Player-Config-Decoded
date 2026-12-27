@@ -228,6 +228,10 @@ console.log("Passed start() against index.html and search bar filter markup");
   assert.equal(Object.fromEntries(rows[1])["Draft value"], D.NONE);
   // Choice labels carry no status text, rows select on focus, and trial choices still need the switch.
   const js = require("node:fs").readFileSync(__dirname + "/menu/menu.js", "utf8");
+  assert.match(require("node:fs").readFileSync(__dirname + "/menu/menu.css", "utf8"), /\.tags\{[^}]*flex-wrap:nowrap/);
+  assert.doesNotMatch(require("node:fs").readFileSync(__dirname + "/menu/menu.css", "utf8"), /\.tags\{[^}]*margin-top/);
+  assert.match(require("node:fs").readFileSync(__dirname + "/menu/menu.css", "utf8"), /\.name \.guide,\.name \.context\{[^}]*white-space:nowrap/);
+  assert.doesNotMatch(require("node:fs").readFileSync(__dirname + "/menu/menu.css", "utf8"), /\.name \.guide,\.name \.context\{[^}]*flex:1 0 100%/);
   assert.doesNotMatch(js, / · Experimental"/);
   assert.doesNotMatch(js, /onfocusin/);
   assert.equal(js.match(/Display\.developerFields\(/g).length, 1);

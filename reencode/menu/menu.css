@@ -86,7 +86,11 @@ h2{font-size:23px;line-height:1.16;letter-spacing:-.6px;overflow-wrap:anywhere}
 .row:hover{background:#20282f}
 .row.selected{border-color:#52693b;border-left-color:var(--green);background:#232f2a}
 .row.dirty .name::before{content:"";display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin:0 7px 2px 0}
-.name{flex:1;font-size:14px;line-height:1.4;font-weight:550;overflow-wrap:anywhere}
+.name{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14px;line-height:1.4;font-weight:550}
+.nameText{min-width:0;overflow-wrap:anywhere}
+.name:has(.tags) .nameText,.name:has(.guide) .nameText,.name:has(.context) .nameText{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name .meta{flex:1 0 100%}
+.name .guide,.name .context{flex:1 1 8rem;min-width:0;margin-top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta{font-size:11px;margin-top:3px;overflow-wrap:anywhere}
 .value{max-width:42%;text-align:right;font-family:Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
 .row select{max-width:44%;padding:7px;background:#0e151a}
@@ -302,7 +306,9 @@ input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;cursor:poi
 
 /* Tags, tag filters and Developer details. Each tag's color is set from MenuState.TAGS as --tag. */
 .tag{display:inline-block;padding:1px 6px;border:1px solid var(--tag);border-radius:4px;background:color-mix(in srgb,var(--tag) 12%,transparent);color:var(--tag);font-size:11px;font-weight:600;line-height:1.45;white-space:nowrap}
-.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tags{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;margin:0;min-width:0;flex:1 1 6rem;overflow:hidden}
+.tagMore{--tag:var(--dim)}
+.tag[hidden]{display:none}
 .tagNotes{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;place-items:start;margin-top:14px}
 #inspect .tagNotes .muted{font-size:12px;line-height:1.5}
 .tagChip::before{content:"";display:inline-block;flex:none;width:8px;height:8px;border-radius:2px;background:var(--tag)}

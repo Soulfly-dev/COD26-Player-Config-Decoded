@@ -51,7 +51,7 @@ On the reference layout, 372 assignments have Import slots and 343 qualify for S
 
 ## Labels and badges
 
-Tags show in the details panel and in filters. Rows show them only with **Developer details** on. Labels, meanings and colors come from `TAGS` in [state.js](menu/state.js).
+Tags show in the details panel and in filters. Rows show them only with **Developer details** on, on the same line as the setting name. Extra tags collapse to a count when the row is too narrow. With **Experimental edits** also on, the trial range note stays on that same line and truncates when it does not fit. Developer notes such as Unlinked stay on that line as well. Labels, meanings and colors come from `TAGS` in [state.js](menu/state.js).
 
 | Tag | Meaning | Source |
 |---|---|---|

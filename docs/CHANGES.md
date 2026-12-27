@@ -1,6 +1,6 @@
 # December 26, 2026 · Editor layout
 
-The editor now uses one page layout in every mode. **Developer details** adds record IDs, tags and All records without rearranging the page. Each setting is on its normal page or on that page's Advanced view. Advanced bars sit in the section their settings come from. Motion Sensor Function has its own Advanced page. Label-only headers are section headings. A setting with indented children carries the blue accent. Quick Settings shows the PC favorites list for the saved aiming input device and leaves out handheld copies the PC menu does not show. The three Custom Frame Rate Limit values stay indented under that setting on Display.
+The editor now uses one page layout in every mode. **Developer details** adds record IDs, tags and All records without rearranging the page. Tags, experimental range notes and developer notes such as Unlinked stay on the same line as the setting name. Extra tags collapse to a count, and long notes truncate. Each setting is on its normal page or on that page's Advanced view. Advanced bars sit in the section their settings come from. Motion Sensor Function has its own Advanced page. Label-only headers are section headings. A setting with indented children carries the blue accent. Quick Settings shows the PC favorites list for the saved aiming input device and leaves out handheld copies the PC menu does not show. The three Custom Frame Rate Limit values stay indented under that setting on Display.
 
 # December 26, 2026 · Expanded editor access
 

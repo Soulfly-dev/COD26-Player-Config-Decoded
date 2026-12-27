@@ -45,6 +45,24 @@ const readableValue = (id, v, p = place(id)) => developer ? v : Display.format(p
 const showName = id => developer ? pageName(id) : place(id)?.label ||
   (unidentified.has(id) ? "Unidentified setting " + unidentified.get(id) : Display.readable(controls[id].name));
 // Tags show in the details panel, the filters and, with Developer details, on rows.
+function fitTags(line) {
+  if (!line?.clientWidth) return;
+  const more = line.querySelector(".tagMore");
+  more?.remove();
+  const tags = [...line.querySelectorAll(".tag")];
+  for (const node of tags) node.hidden = false;
+  if (line.scrollWidth <= line.clientWidth) return;
+  const extra = el("span","tag tagMore","+0");
+  line.append(extra);
+  let hidden = 0;
+  for (let i = tags.length - 1; i >= 0 && line.scrollWidth > line.clientWidth; i--) {
+    tags[i].hidden = true;
+    extra.textContent = "+" + (++hidden);
+  }
+}
+function fitRowTags() {
+  for (const line of $("list").querySelectorAll(".tags")) fitTags(line);
+}
 function tag(name) {
   const {label, color, meaning} = MenuState.TAGS[name], node = el("span","tag",label);
   node.style.setProperty("--tag",color);
@@ -433,7 +451,8 @@ function control(page, id) {
   node.tabIndex = 0;
   node.dataset.id = id || "";
   node.dataset.rid = page.rid;
-  const name = el("div","name",page.label);
+  const name = el("div","name");
+  name.append(el("span","nameText",page.label));
   let context = [];
   if (developer) {
     if (page.parent) context.push(page.parent);
@@ -447,16 +466,26 @@ function control(page, id) {
     context = page.parent ? [page.parent] : [];
     if (page.ids.length > 1 && id !== page.ids[0]) context.push(Display.variant(page,id,controls));
   }
-  if (context.length) name.append(el("div","meta",context.join(" · ")));
+  if (context.length && !developer) name.append(el("div","meta",context.join(" · ")));
   const rowTags = developer ? tagNames(page,id).map(tag) : [];
   if (rowTags.length) {
     const line = el("div","tags");
+    line.title = tagNames(page,id).map(n => MenuState.TAGS[n].label).join(", ");
     line.append(...rowTags);
     name.append(line);
   }
   if (developer && c?.trial && enabled) {
     node.classList.add("trialField");
-    name.append(el("div","meta guide",[Display.rangeSource(c.trial),rangeText(c.trial)].filter(Boolean).join(" · ")));
+    const guide = [Display.rangeSource(c.trial),rangeText(c.trial)].filter(Boolean).join(" · ");
+    const note = el("div","meta guide",guide);
+    note.title = guide;
+    name.append(note);
+  }
+  if (context.length && developer) {
+    const text = context.join(" · ");
+    const note = el("div","meta context",text);
+    note.title = text;
+    name.append(note);
   }
   if (id) node.append(markButtons(page, id));
   node.append(name);
@@ -877,6 +906,7 @@ function render(keep = false) {
         prev.page.subtab === page.subtab) preferred = row.focus;
   }
   if (query && !filterActive) $("title").append(el("span","titleCount",shown.toLocaleString("en-US")));
+  fitRowTags();
   renderFilterBar(shown);
   jumpMenu.hidden = headings.length < 4;
   jumpMenu.onchange = () => {
@@ -1583,6 +1613,7 @@ function start() {
       e.preventDefault(); $("search").focus();
     }
   }, true);
+  window.addEventListener("resize", fitRowTags);
   window.addEventListener("beforeunload", e => {
     if (changes.size || flow.view === "swapping") {e.preventDefault(); e.returnValue = true;}
   });
