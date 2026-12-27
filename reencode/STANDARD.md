@@ -46,7 +46,7 @@ The Moderate captions combine reported starting labels with earlier saves. The d
 
 Weapon Mount Exit uses `28B0BF82@0` and `3704E632@0`. The four legacy delays are under hidden combat controls. S244 and S249 expose the four independent native assignments. Their combined quality presets remain unresolved. O031, O032 and O264 stay outside the standard menu. Dedicated melee and `hold_melee` remain protected.
 
-On the reference layout, 372 assignments have Import slots and 341 qualify for Share. The four native graphics components are Import-only for transfer purposes. The [collection protocol](../docs/RESEARCH.md#collection-protocol-for-pending-mappings) lists the remaining gaps.
+On the reference layout, 372 assignments have Import slots and 342 qualify for Share. The four native graphics components are Import-only for transfer purposes. The [collection protocol](../docs/RESEARCH.md#collection-protocol-for-pending-mappings) lists the remaining gaps.
 
 ## Labels and badges
 

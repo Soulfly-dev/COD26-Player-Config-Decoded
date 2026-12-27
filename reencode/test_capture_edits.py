@@ -87,7 +87,7 @@ class Captures(unittest.TestCase):
         data = synthetic()
         controls = editor.model(data)["controls"]
         self.assertEqual(sum(c["access"]=="EDIT" or bool(c.get("trial")) for c in controls.values()), 852)
-        self.assertEqual(sum(bool(c.get("trial",{}).get("supplement")) for c in controls.values()), 23)
+        self.assertEqual(sum(bool(c.get("trial",{}).get("supplement")) for c in controls.values()), 24)
         for key,val in [(CURVE,"dynamic"),(CURVE,"made_up"),(MELEE,"press_melee"),
                         (sid("FF2CE2EF@1"),"hold_melee"),(sid("ECAD2BCF@0","f32"),"1.41"),
                         (sid("886A7671@1","f32"),"40.01"), (sid("DDB1C55F@1","word32"),"16777216")]:

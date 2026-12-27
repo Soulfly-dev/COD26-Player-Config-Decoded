@@ -45,7 +45,7 @@ const Display = (() => {
   const limits = {S225:[50,100], S217:[50,200], S002:[0,500], "S002-mouse":[0,500]};
   const tokens = {
     S033:{none:"Off", sprint:"On", super_sprint:"Tactical Sprint Assist"},
-    S041:{extra_tight:"Tight"},
+    S041:{extra_tight:"Tight", loose:"Loose"},
     S045:{toggle:"Toggle", goto:"Go To"},
     S046:{toggle:"Toggle",goto:"Go To"},
     S049:{disabled:"Off", safe_jump:"Free Fall"},

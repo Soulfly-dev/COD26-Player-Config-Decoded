@@ -96,6 +96,8 @@ PROVEN_DONOR={
     ("g.cod26.1.0.b",1,"22AD4813@1","string"):("observed","one of toggle, goto"),
     ("g.cod26.1.0.b",1,"4DC2F760@0","string"):("observed","one of double_tap, single_tap"),
     ("g.cod26.1.0.b",1,"4FC49A3D@0","string"):("observed","one of extra_tight, loose"),
+    # Controller mantle-angle capture (2026-12-26 selective import). KBM shares the stem; medium stays experimental.
+    ("g.cod26.1.0.b",1,"75C4214A@0","string"):("observed","one of extra_tight, loose"),
     ("g.cod26.1.0.b",1,"47568AFC@0","string"):("observed","one of full, abbreviated"),
     ("g.cod26.1.0.b",1,"1E790B0B@0","string"):("observed","one of medium, long"),
     ("g.cod26.1.0.b",1,"70A09DA3@0","string"):("observed","one of medium, short"),

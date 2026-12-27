@@ -120,14 +120,14 @@ class Coverage(unittest.TestCase):
         self.assertEqual(len(rows), 1191)
         self.assertEqual(Counter(c["access"] for c in controls.values()),
                          {"EDIT": 543, "COPY ONLY": 114, "READ ONLY": 534})
-        self.assertEqual(sum(bool(c.get("trial")) for c in controls.values()), 332)
+        self.assertEqual(sum(bool(c.get("trial")) for c in controls.values()), 333)
         self.assertEqual((len(pages), len(visible)), (413, 395))
         self.assertEqual(sum(bool(p["ids"]) for p in visible), 361)
         self.assertEqual(sum("portable" in c for c in controls.values()), 372)
         self.assertEqual(sum(presets.shareable(c) for c in controls.values()), 342)
-        self.assertEqual(sum(p.get("role") == "pending" for p in visible), 29)
+        self.assertEqual(sum(p.get("role") == "pending" for p in visible), 28)
         editable = [p for p in visible if not p.get("role")]
-        self.assertEqual(len(editable), 331)
+        self.assertEqual(len(editable), 332)
         for p in editable:
             self.assertEqual(controls[p["ids"][0]]["access"], "EDIT", p["rid"])
             self.assertNotIn(p["evidence"], {"candidate", "shared", "none"})

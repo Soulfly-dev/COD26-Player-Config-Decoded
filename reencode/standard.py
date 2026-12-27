@@ -43,8 +43,7 @@ ROLE = {rid: role for role, rids in ROLES.items() for rid in rids.split()}
 # Rows that stage.RULES now treats as writable are not listed here. Partial write lists
 # stay shorter than the registry labels; leftover unproven choices stay unoffered.
 PENDING = {
-    "S041": "Mantle Assist Angle tokens other than extra_tight are unproven.",
-    "S046": "Only the stored toggle token is proven.",
+    "S046": "Only the stored toggle token is proven. Go To and Hold stay experimental.",
     "S055": "Stored jump is On. The Off token is unproven. S048 airborne stayed auto, which locks this row.",
     "S074": "On Toggle (disabled) and On Respawn (upon death) share the keyboard reset record with controller S175. Once is unproven.",
     "S076": "Dedicated melee slots disagree. Kept read-only. hold_melee stays protected.",

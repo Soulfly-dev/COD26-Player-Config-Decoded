@@ -721,7 +721,7 @@ MantleAssistBackwardsGamepad,direct,g.cod26.1.0.b,1,29918B4C@1,bool,registry_boo
 MantleAssistBackwardsKBM,direct,g.cod26.1.0.b,1,E024395B@1,bool,registry_bool,map,#hash_6f07ae79a90171a2,17649,48403,,S039
 MantleAssistBackwardsTouch,read only,g.cod26.1.0.b,1,C609B064@0,bool,,map,,57752,48403,Boolean,
 MantleAssistCheckAngleGamepad,direct,g.cod26.1.0.b,1,4FC49A3D@0,string,observed,map,#hash_20f7815aae1aebbb,7350,7764,Candidate choices,S151
-MantleAssistCheckAngleKBM,copy only,g.cod26.1.0.b,1,75C4214A@0,string,donor,map,#hash_781c337773eaa1b3,7350,7764,Candidate choices,S041
+MantleAssistCheckAngleKBM,direct,g.cod26.1.0.b,1,75C4214A@0,string,observed,map,#hash_781c337773eaa1b3,7350,7764,Candidate choices,S041
 MantleAssistSidewaysGamepad,direct,g.cod26.1.0.b,1,64175AD9@1,bool,registry_bool,map,#hash_29a962d6ceec524e,17649,48403,,S148
 MantleAssistSidewaysKBM,direct,g.cod26.1.0.b,1,9695223E@1,bool,registry_bool,map,#hash_3c28441543782a81,17649,48403,,S038
 MantleAssistSidewaysTouch,read only,g.cod26.1.0.b,1,2F5F4431@0,bool,,map,,57752,48403,Boolean,

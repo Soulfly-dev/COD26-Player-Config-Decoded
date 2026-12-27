@@ -1,6 +1,6 @@
 # December 26, 2026 · Expanded editor access
 
-The [standard rules](../reencode/STANDARD.md) add nine editable records, paired delay tokens, more archived choices and the whole-GB download range. The [experimental guides](../reencode/EXPERIMENTAL.md) add 310 inputs beyond the standard 542, plus supplemental choices for 23 controls. Generate, Verify, selective recovery and Import account for the two matching delay tokens. The normal graphics menu exposes reflection and water components separately. Archive provenance requirements remain unchanged.
+The [standard rules](../reencode/STANDARD.md) add nine editable records, paired delay tokens, more archived choices and the whole-GB download range. The [experimental guides](../reencode/EXPERIMENTAL.md) add 310 inputs beyond the standard 543, plus supplemental choices for 24 controls. Generate, Verify, selective recovery and Import account for the two matching delay tokens. The normal graphics menu exposes reflection and water components separately. Archive provenance requirements remain unchanged.
 
 # December 26, 2026 · Pending delay captions
 

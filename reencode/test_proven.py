@@ -153,6 +153,7 @@ class Recorded(unittest.TestCase):
             CHUTE: "off",
             CROUCH: "toggle",
             ANGLE: "extra_tight",
+            ANGLE_KBM: "loose",
             SPRINT_KBM: "single_tap_sprint",
             SPRINT_PAD: "single_tap_sprint",
         }
@@ -178,6 +179,8 @@ class Recorded(unittest.TestCase):
         self.assertEqual(editor.records(sprint)[SPRINT_PAD]["value"], "single_tap_run")
         with self.assertRaises(ValueError):
             editor.assemble(src, None, {"edits": {ANGLE: "medium"}, "copies": []})
+        with self.assertRaises(ValueError):
+            editor.assemble(src, None, {"edits": {ANGLE_KBM: "medium"}, "copies": []})
         self.assertEqual(state["controls"][VEHICLE]["access"], "EDIT")
         self.assertEqual(state["controls"][VEHICLE_F32]["access"], "READ ONLY")
         fov_before = editor.records(src)[VEHICLE_F32]["raw_le"]
@@ -310,9 +313,11 @@ class Guards(unittest.TestCase):
     def test_unproven_rows_stay_pending(self):
         state = editor.model(proven())
         pages = pages_of(state)
-        for rid in ("S236", "S244", "S276", "S103", "S041", "S046", "S055"):
+        for rid in ("S236", "S244", "S276", "S103", "S046", "S055"):
             self.assertEqual(pages[rid].get("role"), "pending", rid)
             self.assertIn(rid, standard.PENDING)
+        self.assertNotIn("S041", standard.PENDING)
+        self.assertNotEqual(pages["S041"].get("role"), "pending")
         self.assertEqual(pages["S236"]["ids"], [])
         self.assertEqual(pages["S236"]["evidence"], "none")
         self.assertEqual(pages["S244"]["evidence"], "candidate")
@@ -329,6 +334,18 @@ class Guards(unittest.TestCase):
         self.assertEqual(pages["S041"]["ids"], [ANGLE_KBM])
         self.assertEqual(state["controls"][ANGLE_KBM]["current"], "extra_tight")
         self.assertEqual(state["controls"][MANTLE_KBM]["current"], "jump")
+        self.assertEqual(state["controls"][ANGLE_KBM]["access"], "EDIT")
+
+    def test_mount_exit_links_split_records_not_legacy_delays(self):
+        state = editor.model(proven())
+        pages = pages_of(state)
+        legacy = ("043A605E@1", "043A605E@2", "D73701F9@1", "D73701F9@2")
+        for rid in ("S001", "S187"):
+            self.assertEqual(pages[rid]["ids"], [MOUNT_MOVE, MOUNT_VIEW], rid)
+            for sid in pages[rid]["ids"]:
+                self.assertFalse(any(key in sid for key in legacy), sid)
+        self.assertEqual(state["controls"][MOUNT_MOVE]["domain"], "one of off, instant, medium")
+        self.assertEqual(state["controls"][MOUNT_VIEW]["domain"], "one of off, instant, medium")
 
 
 class Restore(unittest.TestCase):
