@@ -2,7 +2,7 @@
 
 Read Call of Duty COD26 player files, look up field IDs, and edit supported settings in a local browser. Work on a copied ZIP or use the Windows editor to back up and replace an installed configuration.
 
-![COD26 Settings editor Quick Settings page](docs/assets/editor-quick-settings.png)
+![COD26 editor showing free camera settings under Graphics > View with developer details and experimental controls enabled](docs/assets/editor-graphics-view.webp)
 
 ## Download the editor
 
