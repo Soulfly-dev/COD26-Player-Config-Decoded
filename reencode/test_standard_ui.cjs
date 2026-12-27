@@ -533,6 +533,54 @@ console.log("Passed always-shown side navigation toggles");
 }
 console.log("Passed Experimental side navigation entry and saved pins");
 
+// The star edits the user's Quick Settings on top of the in-game favorites. The flask is a separate list.
+{
+  const S=require("./menu/state.js");
+  const row=(rid,tab,ids,extra={})=>({rid,tab,subtab:"Main",section:tab,label:rid,parent:"",ids,variants:ids.length,evidence:"menu-id",...extra});
+  const old=row("S013","Quick Settings",["fov","pm-fov"],{section:"Graphics"}), fov=row("S250","Graphics",["fov","pm-fov"]);
+  const pad=row("S095","Controller",["stick"]), child=row("S096","Controller",["zoom"],{parent:"S095"});
+  const volume=row("S268","Audio",["volume"]), hidden=row("O001","Interface",["extra"],{extra:true});
+  const raw=["fov","record"].map(id=>row("","All records",[id],{evidence:"raw"}));
+  const rows=[old,fov,pad,child,volume], favorites=[{label:"PC Controller",ids:["stick","fov"],occupied:2}];
+  const none={added:[],removed:[],seeds:["stick","fov"]};
+  const list=(stars,saved=favorites)=>S.quick(rows,[...rows,hidden],saved,stars,raw)
+    .filter(p=>p.tab==="Quick Settings").map(p=>[p.section,p.rid,p.ids.join()]);
+  const seeded=[["Controller","S095","stick"],["Graphics","S250","fov"]];
+  assert.deepEqual(list(undefined),seeded);
+  assert.deepEqual(list(none),seeded);
+  // Normal, Advanced child, hidden and record-only rows can all be starred. Each shows once, flat.
+  let stars=none;
+  for (const id of ["volume","zoom","extra","record","stick"]) stars=S.star(stars,[id],true);
+  assert.deepEqual(list(stars),[["Controller","S095","stick"],["Controller","S096","zoom"],["Graphics","S250","fov"],
+    ["Audio","S268","volume"],["Interface","O001","extra"],["Exact records","","record"]]);
+  assert.ok(S.quick(rows,rows,favorites,stars,raw).filter(p=>p.tab==="Quick Settings").every(p=>!p.parent && !p.subtab));
+  // Removing a favorite is remembered. Removing the user's own star leaves nothing behind.
+  stars=S.star(none,["fov","pm-fov"],false);
+  assert.deepEqual(stars,{added:[],removed:["fov"],seeds:none.seeds});
+  assert.deepEqual(list(stars),[seeded[0]]);
+  assert.deepEqual(list(S.star(stars,["pm-fov"],true)),[seeded[0],["Graphics","S250","pm-fov"]]);
+  assert.deepEqual(list(S.star(stars,["fov"],true)),seeded);
+  assert.deepEqual(S.star(S.star(none,["volume"],true),["volume"],false),none);
+  assert.deepEqual(none,{added:[],removed:[],seeds:["stick","fov"]});
+  // An emptied page stays empty instead of bringing the old shortcuts back.
+  assert.deepEqual(list(S.star(stars,["stick"],false)),[]);
+  // Without favorites the old shortcuts are the seed, and they can be removed too.
+  const bare={added:[],removed:[],seeds:["fov","pm-fov"]};
+  assert.deepEqual(list(bare,[]),[["Graphics","S013","fov,pm-fov"]]);
+  assert.deepEqual(list(S.star(bare,["volume"],true),[]),[["Graphics","S013","fov,pm-fov"],["Audio","S268","volume"]]);
+  assert.deepEqual(list(S.star(bare,["fov","pm-fov"],false),[]),[]);
+  // The flask panel reads its own list only, and shows a starred setting from its home page.
+  const starred=S.quick(rows,rows,favorites,S.star(none,["volume"],true),raw);
+  assert.deepEqual(S.pinnedPages([],"Experimental",[starred,raw]).pages,[]);
+  assert.deepEqual(S.pinnedPages(["volume"],"Experimental",[starred,raw]).pages.map(p=>[p.rid,p.section]),[["S268","Audio"]]);
+
+  const js=require("node:fs").readFileSync(require("node:path").join(__dirname,"menu","menu.js"),"utf8");
+  assert.ok(js.includes('marks.append(markButton("star", page, id), markButton("flask", page, id));'));
+  assert.ok(js.includes("if (id) node.append(markButtons(page, id));"));
+  assert.ok(js.includes("No Quick Settings yet. Use the star on a setting to add it here."));
+}
+console.log("Passed Quick Settings star, removals and star/flask independence");
+
 // Project the individual stored values without claiming the combined presets are known.
 {
   const M = require("./menu/state.js");

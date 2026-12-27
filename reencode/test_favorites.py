@@ -3,8 +3,8 @@ import struct
 import unittest
 import zlib
 
-import favorites
 import menu_editor as editor
+import favorites
 from identifiers import option_id
 from layouts import FAVORITES_ARCHIVE
 from test_stage import container
@@ -40,6 +40,15 @@ class FavoritesTests(unittest.TestCase):
         self.assertEqual(m["controls"][lists[2]["ids"][0]]["access"], "READ ONLY")
         self.assertEqual(base, original)
         self.assertNotIn("0123456789ABCDEF", str(lists))
+
+    def test_seeds_are_resolved_favorites_or_the_old_shortcuts(self):
+        base = with_favorites(synthetic(), [(0, option_id("fov")), (15, option_id("fov")), (16, option_id("mouse_horz_sens"))])
+        names = [sid.split("/")[-2] for sid in favorites.seeds(editor.model(base))]
+        self.assertEqual(names, ["Fov@1", "MouseHorizontalSensibility@0"])
+        plain = editor.model(with_favorites(synthetic(), []))
+        old = {sid for p in plain["pages"] if p["tab"] == "Quick Settings" for sid in p["ids"]}
+        self.assertTrue(old)
+        self.assertEqual(set(favorites.seeds(plain)), old)
 
     def test_invalid_crc_unknown_schema_and_descriptor_drift(self):
         data = synthetic()

@@ -30,6 +30,8 @@ const methods = {
 };
 const rawTab = "All records", trialTab = "Experimental";
 let enabled = false, developer = false, pins = [], pinSaves = Promise.resolve();
+const starIcon = "M12 3.4 14.5 9l6 .5-4.6 4 1.4 5.9L12 16.6 6.7 19.4 8.1 13.5 3.5 9.5l6-.5Z";
+let stars = {added:[], removed:[], seeds:[]}, quickIds = [];
 const variants = new Map();
 let expanded = false, currentPages = [];
 const extraPaths = new Map();
@@ -323,33 +325,45 @@ function go(next, nextSub = "", {keepSectionView = false} = {}) {
   filterState = emptyFilters();
   render();
 }
-// Pins are saved with the app's own data, never in the players folder.
-function togglePinned(page, id) {
-  const on = !MenuState.isPinned(pins, page, id), before = pins;
+// The flask list and the star list are separate. Both are saved with the app's own data, never in the players folder.
+const marked = (kind, page, id) => MenuState.isPinned(kind === "star" ? quickIds : pins, page, id);
+function toggleMark(kind, page, id) {
+  const on = !marked(kind, page, id), before = {pins, stars}, star = kind === "star";
   const ids = on ? [MenuState.pinKey(page, id)] : [...new Set([id, ...page.ids])];
   const rows = () => Array.from($("list").querySelectorAll(".row"));
   const same = n => n.dataset.rid === page.rid && n.dataset.id === id;
   const at = rows().findIndex(same);
-  pins = on ? [...pins, ...ids] : pins.filter(key => !ids.includes(key));
+  if (star) stars = MenuState.star(stars, ids, on);
+  else pins = on ? [...pins, ...ids] : pins.filter(key => !ids.includes(key));
   render(true);
   const next = rows(), row = next.find(same) || next[Math.min(at, next.length - 1)];
-  (row?.querySelector(".pin") || $("list")).focus({preventScroll:true});
-  pinSaves = pinSaves.then(() => api("pins", {ids, pinned:on}, "The Experimental list could not be saved.")).catch(error => {
-    pins = on ? pins.filter(key => !ids.includes(key)) :
-      [...pins, ...before.filter(key => ids.includes(key) && !pins.includes(key))];
+  (row?.querySelector("." + kind) || $("list")).focus({preventScroll:true});
+  const list = star ? "Quick Settings" : "Experimental";
+  pinSaves = pinSaves.then(() => api(star ? "stars" : "pins", star ? {ids, starred:on} : {ids, pinned:on},
+    "The " + list + " list could not be saved.")).catch(error => {
+    // Put back only the settings this click touched. Later clicks have their own save.
+    const restore = (now, was) => [...now.filter(key => !ids.includes(key)), ...was.filter(key => ids.includes(key))];
+    if (star) stars = {...stars, added:restore(stars.added, before.stars.added),
+      removed:restore(stars.removed, before.stars.removed)};
+    else pins = restore(pins, before.pins);
     render(true);
-    modal("Experimental list not saved", error.message, [button("Close", () => $("dialog").close(), "primary")]);
+    modal(list + " list not saved", error.message, [button("Close", () => $("dialog").close(), "primary")]);
   });
 }
-function pinButton(page, id) {
-  const on = MenuState.isPinned(pins, page, id), ns = "http://www.w3.org/2000/svg";
-  const b = button("", event => {event.stopPropagation(); togglePinned(page, id);}, "pin" + (on ? " on" : ""));
-  b.title = on ? "Remove from Experimental" : "Add to Experimental";
+function markButtons(page, id) {
+  const marks = el("span", "marks");
+  marks.append(markButton("star", page, id), markButton("flask", page, id));
+  return marks;
+}
+function markButton(kind, page, id) {
+  const on = marked(kind, page, id), ns = "http://www.w3.org/2000/svg";
+  const b = button("", event => {event.stopPropagation(); toggleMark(kind, page, id);}, "pin " + kind + (on ? " on" : ""));
+  b.title = (on ? "Remove from " : "Add to ") + (kind === "star" ? "Quick Settings" : "Experimental");
   b.setAttribute("aria-label", b.title + ": " + page.label);
   b.setAttribute("aria-pressed", String(on));
   const svg = document.createElementNS(ns, "svg"), line = document.createElementNS(ns, "path");
   svg.setAttribute("viewBox", "0 0 24 24");
-  line.setAttribute("d", icons[trialTab]);
+  line.setAttribute("d", kind === "star" ? starIcon : icons[trialTab]);
   svg.append(line);
   b.append(svg);
   return b;
@@ -440,7 +454,7 @@ function control(page, id) {
     toggle.setAttribute("aria-expanded",String(!hidden));
     name.append(toggle);
   }
-  if (id) node.append(pinButton(page, id));
+  if (id) node.append(markButtons(page, id));
   node.append(name);
   const focus = () => showDetail(page,id,node);
   if (page.role === "advancedEntry") {
@@ -724,13 +738,21 @@ function render(keep = false) {
   if (!developer) {
     currentPages = withAdvancedEntries(MenuState.present(currentPages,controls,enabled));
     const all = withAdvancedEntries(MenuState.present(MenuState.visible(data.pages,data.extras,false,true),controls,enabled));
-    currentPages = MenuState.quick(currentPages,all,data.favorites);
     homes = [...all, ...homes];
   }
+  const past = currentPages.filter(p => p.tab === "Quick Settings");
+  currentPages = MenuState.quick(currentPages,homes,data.favorites,stars,raw);
+  const quickRows = currentPages.filter(p => p.tab === "Quick Settings");
+  quickIds = quickRows.flatMap(p => p.ids);
+  const nameRaw = list => {if (!developer) for (const p of list) if (p.evidence === "raw") p.label = showName(p.ids[0]);};
+  nameRaw(quickRows);
+  // Developer details also keeps the historical shortcut rows, below the user's list.
+  if (developer) currentPages.push(...past.filter(p => !quickRows.some(q => q.rid === p.rid))
+    .map(p => ({...p, section:"Historical shortcuts"})));
   children=MenuState.groupCounts(currentPages);
   const visible = mainPages();
   const pinned = tab === trialTab ? MenuState.pinnedPages(pins, trialTab, [visible, homes, raw]) : null;
-  if (pinned && !developer) for (const p of pinned.pages) if (p.evidence === "raw") p.label = showName(p.pin);
+  if (pinned) nameRaw(pinned.pages);
   const pages = pinned ? pinned.pages : tab === rawTab ? raw : visible.filter(p => p.tab === tab);
   const filterActive = activeFilterCount(filterState);
   // Filters cover every page, like search. Developer details adds records with no menu row.
@@ -769,7 +791,7 @@ function render(keep = false) {
     " could not be linked to a verified record."));
   if (browse && pinned?.missing && pinned.pages.length) list.append(el("p","muted footnote",
     pinned.missing + " saved setting" + (pinned.missing === 1 ? " is" : "s are") + " not in this config."));
-  const ctx = searchContext({developer, expanded, experimentalEnabled: enabled, favorites: data.favorites, changes});
+  const ctx = searchContext({developer, expanded, experimentalEnabled: enabled, favorites: data.favorites, quickIds, changes});
   const composed = composeRows({query, filters: filterState, sourcePages: source, searchPages: visible,
     raw: developer ? raw : [], controls, ctx, pickId: picked});
   let group, above = null, first, preferred, shown = 0;
@@ -820,6 +842,7 @@ function render(keep = false) {
     list.append(el("p","empty",browse && pinned && !pins.length ?
       "No Experimental settings yet. Use the flask on a setting to add it here." :
       browse && pinned ? "None of your saved settings exist in this config. They stay saved." :
+      browse && flatQuick ? "No Quick Settings yet. Use the star on a setting to add it here." :
       "No matching settings. Try another filter or search."));
   }
   list.scrollTop = keep ? scroll : 0;
@@ -1161,6 +1184,7 @@ function load(next) {
   data = next;
   controls = data.controls;
   pins = [...(data.pins || [])];
+  stars = {added:[], removed:[], seeds:[], ...data.stars};
   variants.clear();
   extraPaths.clear();
   for (const p of data.extras) for (const id of p.ids) extraPaths.set(id,p);

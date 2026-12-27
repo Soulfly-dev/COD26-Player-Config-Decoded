@@ -859,6 +859,55 @@ class Http(Base):
                 app.pin([X], True)
             self.assertEqual(path.read_text(encoding="utf-8"), text)
 
+    def test_quick_settings_stars_survive_a_relaunch(self):
+        before = tree(self.live)
+        app = self.ready()
+        worker, send, poll = self.start(app)
+        first = send("state")[1]["stars"]
+        seed = first["seeds"][0]
+        plain = next(i for i in app.session.model["controls"] if i not in first["seeds"])
+        self.assertEqual((first["added"], first["removed"]), ([], []))
+        self.assertEqual(send("stars", {"ids": [plain], "starred": True}), (200, {"added": [plain], "removed": []}))
+        self.assertEqual(send("stars", {"ids": [plain], "starred": True}), (200, {"added": [plain], "removed": []}))
+        self.assertEqual(send("stars", {"ids": [seed], "starred": False}), (200, {"added": [plain], "removed": [seed]}))
+        for bad in ({"ids": ["missing"], "starred": True}, {"ids": [], "starred": True}, {"ids": plain, "starred": True},
+                    {"ids": [plain], "starred": 1}, {"ids": [plain], "pinned": True}):
+            self.assertEqual(send("stars", bad)[0], 400)
+        # A new launch has a new address and reads the same lists.
+        again = self.ready()
+        netloc = self.netloc
+        send = self.start(again)[1]
+        self.assertNotEqual(self.netloc, netloc)
+        self.assertEqual(send("state")[1]["stars"], dict(first, added=[plain], removed=[seed]))
+        # Dropping the user's own star leaves no removal behind. Starring a removed favorite brings it back.
+        self.assertEqual(again.star([plain], False), {"added": [], "removed": [seed]})
+        self.assertEqual(again.star([seed], True), {"added": [seed], "removed": []})
+        self.assertEqual(tree(self.live), before)
+
+    def test_stars_and_pins_are_independent(self):
+        app = self.ready()
+        stars, pins = app.data_root / "stars.json", app.data_root / "pins.json"
+        app.pin([X], True)
+        self.assertFalse(stars.exists())
+        app.star([X], True)
+        app.pin([X], False)
+        state = json.loads(app.state())
+        self.assertEqual((state["pins"], state["stars"]["added"]), ([], [X]))
+        app.pin([X], True)
+        # One unreadable list is reported and kept. It does not affect the other.
+        for text in ("{broken", "[]", '{"1": []}', '{"1": {"added": []}}', '{"1": {"added": "x", "removed": []}}'):
+            stars.write_text(text, encoding="utf-8")
+            state = json.loads(app.state())
+            self.assertEqual((state["pins"], state["stars"]["added"]), ([X], []))
+            with self.assertRaisesRegex(ValueError, "Quick Settings"):
+                app.star([X], True)
+            self.assertEqual(stars.read_text(encoding="utf-8"), text)
+        stars.write_text(json.dumps({"7": {"added": ["other"], "removed": []}}), encoding="utf-8")
+        app.star([X], True)
+        self.assertEqual(json.loads(stars.read_text(encoding="utf-8")),
+                         {"7": {"added": ["other"], "removed": []}, ACCOUNT: {"added": [X], "removed": []}})
+        self.assertEqual(json.loads(pins.read_text(encoding="utf-8")), {ACCOUNT: [X]})
+
     def test_zip_routes(self):
         with TemporaryDirectory() as root:
             app = live.App(session=live.Session(example(), None, Path(root)))

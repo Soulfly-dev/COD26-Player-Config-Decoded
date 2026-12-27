@@ -127,13 +127,15 @@ dialog::backdrop{background:#05090dcc}
 #trialBar strong{font-weight:700}
 .middle .title.trialHead{scrollbar-gutter:auto;padding:16px 16px 16px 26px;gap:16px}
 .middle .title.trialHead h1{flex:none}
-.pin,.pin:hover:not(:disabled){flex:none;width:30px;height:30px;margin:0 -6px 0 -5px;padding:0;border:0;background:none;color:var(--dim);opacity:.4}
+.marks{display:flex;flex:none;margin:0 -6px 0 -5px}
+.pin,.pin:hover:not(:disabled){flex:none;width:26px;height:30px;padding:0;border:0;background:none;color:var(--dim);opacity:.4}
 .pin svg{width:17px;height:17px}
 .pin:hover:not(:disabled),.pin:focus-visible,.pin.on,.pin.on:hover:not(:disabled){opacity:1}
-.pin.on,.pin.on:hover:not(:disabled){color:var(--gold)}
+.pin.flask.on,.pin.flask.on:hover:not(:disabled){color:var(--gold)}
+.pin.star.on,.pin.star.on:hover:not(:disabled){color:var(--green)}
 .pin.on svg path{fill:currentColor}
-/* Rows without a stored setting have no flask. Their names still line up. */
-#list:has(.pin) .row:not(:has(.pin))>.name{margin-left:31px}
+/* Rows without a stored setting have no star or flask. Their names still line up. */
+#list:has(.pin) .row:not(:has(.pin))>.name{margin-left:53px}
 nav button.trial{color:var(--gold)}
 nav button.trial.active{background:#312b21;box-shadow:inset 3px 0 var(--gold)}
 .trialField .number input[type=number]{width:120px}
@@ -141,7 +143,7 @@ nav button.trial.active{background:#312b21;box-shadow:inset 3px 0 var(--gold)}
 .trialField .meta,.change .meta{line-height:1.45}
 .trialField .guide{color:var(--gold)}
 #inspect .trialNote{color:var(--gold);line-height:1.55;font-size:13px;margin:10px 0}
-@media(max-width:1150px){.middle .title.trialHead{padding-left:15px}#list:has(.pin) .row:not(:has(.pin))>.name{margin-left:25px}}
+@media(max-width:1150px){.middle .title.trialHead{padding-left:15px}#list:has(.pin) .row:not(:has(.pin))>.name{margin-left:47px}}
 @media(max-width:940px){.trialField .number input[type=number]{width:102px}.middle .title.trialHead{padding-block:12px;padding-right:12px;gap:12px}}
 @media(max-width:680px){.middle .title.trialHead{flex-wrap:wrap}#trialBar:not([hidden]){flex-basis:100%}}
 [hidden]{display:none!important}
