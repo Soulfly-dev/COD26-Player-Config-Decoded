@@ -32,7 +32,9 @@ Use Python 3.12 and run these commands from the extracted root. The editor uses 
 
 The editor also reads 238 native text assignments. On the reference layout, **544** of the combined 1,191 assignments support direct editing, **113** support copying from a compatible donor and **534** are read-only under standard rules. Counts vary by build and file signatures.
 
-**Experimental edits** adds 310 editable assignments, bringing the total to **852 of 1,191**. Another 23 standard controls gain extra choices. Trial-classified rows stay in their normal menu locations and appear with **Hidden settings**; the toggle only unlocks editing for values that are not writable under standard rules. The [trial guide](reencode/EXPERIMENTAL.md) explains the estimates and which values stay out of shared ZIPs.
+**Experimental edits** adds 308 editable assignments, bringing the total to **852 of 1,191**. Another 24 standard controls gain extra choices. Trial-classified rows stay in their normal menu locations and appear with **Hidden settings**; the toggle only unlocks editing for values that are not writable under standard rules. The [trial guide](reencode/EXPERIMENTAL.md) explains the estimates and which values stay out of shared ZIPs.
+
+The editor keeps **Developer details**, **Experimental edits** and **Hidden settings** in the side navigation. Filters sit in the search bar. Nested settings and captured advanced rows open from an Advanced bar on that page. Motion Sensor Function has its own Advanced page. Quick Settings shows the PC favorites list for the saved aiming input device.
 
 **Experimental** is the panel for settings you save while you try them. Use the flask on a setting to add or remove it. The banner reads "Track settings you're experimenting with in this panel for quick access." Pins are saved in this app's data folder on this PC and never enter the player files. There is no fixed Experimental catalog. [Quick Settings](reencode/README.md) is a separate list with its own star. See the [Experimental panel](reencode/EXPERIMENTAL.md).
 

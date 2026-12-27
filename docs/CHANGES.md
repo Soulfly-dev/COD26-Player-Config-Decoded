@@ -1,6 +1,10 @@
+# December 26, 2026 · Editor layout
+
+The editor now uses one page layout in every mode. **Developer details** adds record IDs, tags and All records without rearranging the page. Each setting is on its normal page or on that page's Advanced view. Advanced bars sit in the section their settings come from. Motion Sensor Function has its own Advanced page. Label-only headers are section headings. A setting with indented children carries the blue accent. Quick Settings shows the PC favorites list for the saved aiming input device and leaves out handheld copies the PC menu does not show. The three Custom Frame Rate Limit values stay indented under that setting on Display.
+
 # December 26, 2026 · Expanded editor access
 
-The [standard rules](../reencode/STANDARD.md) add nine editable records, paired delay tokens, more archived choices and the whole-GB download range. The [experimental guides](../reencode/EXPERIMENTAL.md) add 310 inputs beyond the standard 544, plus supplemental choices for 24 controls. Generate, Verify, selective recovery and Import account for the two matching delay tokens. The normal graphics menu exposes reflection and water components separately. Archive provenance requirements remain unchanged.
+The [standard rules](../reencode/STANDARD.md) add nine editable records, paired delay tokens, more archived choices and the whole-GB download range. The [experimental guides](../reencode/EXPERIMENTAL.md) add 308 inputs beyond the standard 544, plus supplemental choices for 24 controls. Generate, Verify, selective recovery and Import account for the two matching delay tokens. The normal graphics menu exposes reflection and water components separately. Archive provenance requirements remain unchanged.
 
 # December 26, 2026 · Pending delay captions
 
