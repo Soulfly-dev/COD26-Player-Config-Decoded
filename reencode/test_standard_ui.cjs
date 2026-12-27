@@ -96,7 +96,7 @@ for (const role of ["header","action","preset","account","keybind","device","pen
 }
 assert.equal(Display.roles.offmenu[0],"Not in game menu");
 assert.doesNotMatch(Display.roles.offmenu[1],/read-only|removed/i);
-assert.match(Display.risky,/another PC or player/);
+assert.match(require("./menu/state.js").TAGS.risky.meaning,/another PC or player/);
 assert.equal(Display.roles.pending[0],"Pending");
 const controls = {
   a:{name:"HDRMinLum",file:"g.cod26.1.0.l.txt",key:"HDRMinLum@0"},

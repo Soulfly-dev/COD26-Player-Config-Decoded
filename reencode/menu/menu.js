@@ -26,12 +26,12 @@ const icons = {
 const methods = {
   suggested:"Suggested category",
   "menu-id":"Menu ID", name:"Name match", inferred:"Inferred link", registry:"October registry",
-  profile:"Profile name", shared:"Shared declaration", candidate:"Candidate", none:"Unlinked", raw:"Exact record"
+  profile:"Profile name", shared:"Shared declaration", candidate:"Candidate link", none:"Unlinked", raw:"Exact record"
 };
 const rawTab = "All records", trialTab = "Experimental";
 let enabled = false, developer = false, pins = [], pinSaves = Promise.resolve();
 const variants = new Map();
-let expanded = false, currentPages = [];
+let expanded = false, currentPages = [], allPages = [];
 const extraPaths = new Map();
 const mainPages = () => currentPages;
 const variantKey = p => p.ids.join("|");
@@ -41,23 +41,45 @@ const place = id => mainPages().find(p => p.tab !== "Quick Settings" && !blocked
   paths.get(id)?.find(p => !blocked(p));
 const readableValue = (id, v, p = place(id)) => developer ? v : Display.format(p || {rid:""},controls[id],v);
 const showName = id => developer ? pageName(id) : place(id)?.label ||
-  (controls[id].confidence === "unidentified" ? "Unidentified setting" : Display.readable(controls[id].name));
+  (unidentified.has(id) ? "Unidentified setting " + unidentified.get(id) : Display.readable(controls[id].name));
+// Tags show in the details panel, the filters and, with Developer details, on rows.
+function tag(name) {
+  const {label, color, meaning} = MenuState.TAGS[name], node = el("span","tag",label);
+  node.style.setProperty("--tag",color);
+  node.title = meaning;
+  return node;
+}
+// A bare record takes its placement tags from its menu row, so every view of a setting agrees.
+const tagNames = (page, id) => MenuState.tagsOf(page.evidence === "raw" && place(id) || page, controls[id], controls);
+function tagNotes(names) {
+  const list = el("div","tagNotes");
+  for (const name of names) list.append(tag(name), el("span","muted",MenuState.TAGS[name].meaning));
+  return list;
+}
+// The one Developer details layout, used by the details panel and the review dialog.
+function developerDetails(page, id, draft = changed(id) ? value(id) : null) {
+  const c = controls[id], names = tagNames(page,id), list = el("dl","devDetails");
+  const links = (id ? paths.get(id) || [] : page.rid ? [page] : []).map(p => p.rid + " (" + evidence(p) + ")");
+  for (const [name, text] of Display.developerFields({c, draft, links, store:c && shortStore(c.file),
+    tags:names.map(n => MenuState.TAGS[n].label)})) {
+    const cell = el("dd",text === Display.NONE ? "none" : "",text);
+    if (name === "Tags" && names.length) cell.replaceChildren(...names.map(tag));
+    list.append(el("dt","",name), cell);
+  }
+  return list;
+}
 function renderInspector(details, {page, id, c, locked, navigation, developer: dev}) {
   const crumb = [page.subtab, page.section, page.parent].filter(Boolean).join(" / ");
-  if (!dev) {
-    details.replaceChildren(el("div","eyebrow",page.tab), el("h2","",page.label), el("p","muted",crumb));
-  } else {
-    const text = navigation ? "Menu group" : !c ? (page.variants ? "Signature missing" : "Unlinked") :
-      locked ? evidence(page) : activeTrial(c) ? "Experimental" : c.access;
-    const tone = locked || activeTrial(c) ? "pending" : c?.access === "EDIT" ? "edit" : c?.access === "COPY ONLY" ? "copy" : "";
-    const heading = page.evidence === "raw" && c?.trial ?
-      page.label.replaceAll("_"," ").replace(/([a-z])([A-Z])/g,"$1 $2") : page.label;
-    details.replaceChildren(el("span","badge " + tone,text), el("h2","",heading), el("p","muted",path(page)));
+  // Notes that name a record or menu ID are for Developer details.
+  const note = dev || !/\b[SO]\d{3}\b|[0-9A-F]{8}/.test(page.note || "") ? page.note : "";
+  details.replaceChildren(el("div","eyebrow",page.tab), el("h2","",page.label), el("p","muted",crumb));
+  if (dev) details.append(developerDetails(page, id));
+  else {
+    // An unresolved link says nothing about the setting, so only the row's own tags apply.
+    const names = locked ? MenuState.tagsOf(page, null, controls) : tagNames(page, id);
+    if (names.length) details.append(tagNotes(names));
   }
-  if (page.extra) {
-    details.append(el("p","muted footnote",c?.confidence === "candidate" ?
-      "Candidate name. This setting and its location are unconfirmed." : "Additional setting · Suggested location"));
-  }
+  if (page.extra) details.append(el("p","muted footnote","Additional setting · Suggested location"));
   if (!c || (!dev && locked)) {
     const shortcut = mainPages().find(p => p.rid === shortcuts[page.rid]) || data.extras.find(p => p.rid === shortcuts[page.rid]);
     if (!dev && shortcut && !mainPages().includes(shortcut) && !expanded) {
@@ -78,7 +100,7 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
       return;
     }
     const groupHint = navigation ? "Open this group to see its settings." : "";
-    details.append(el("p","empty",page.note || groupHint ||
+    details.append(el("p","empty",note || groupHint ||
       Display.roles[page.role]?.[1] || "This option is available in the game only."));
     return;
   }
@@ -92,9 +114,6 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
     parent.append(el("div","label",title), el("div","datum",content));
   }
   if (dev) {
-    field(block, "Stored value", c.current);
-    if (changed(id)) field(block, "Requested value", value(id));
-    if (c.domain) field(block, "Stored domain", c.domain);
     if (c.access === "COPY ONLY" && c.donor !== null) field(block, "Donor value", c.donor);
     if (c.incoming) field(block, "Preset value", c.incoming.value);
   } else {
@@ -105,7 +124,7 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
       line("Range", c.domain.split(" to ").map(v => readableValue(id, v, page)).join(" – "));
     }
   }
-  details.append(block);
+  if (block.children.length) details.append(block);
   if (dev && locked) details.append(el("p","muted","This link is unresolved. It cannot target an edit from this page."));
   if (dev) {
     if (c.trial && (!c.trial.supplement || enabled)) trialDetail(details, c, id, field);
@@ -116,8 +135,8 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
       "No compatible different value in this donor." : "Open with a donor ZIP to compare exact matches."));
     if (page.variants > 1) details.append(el("p","muted",page.variants + " linked records. Each selection targets one store and scope."));
   }
-  if (!(activeTrial(c) && page.role === "pending") && (page.note || Display.roles[page.role])) {
-    details.append(el("p","muted footnote",page.note || Display.roles[page.role][1]));
+  if (!(activeTrial(c) && page.role === "pending") && (note || Display.roles[page.role])) {
+    details.append(el("p","muted footnote",note || Display.roles[page.role][1]));
   }
   if (page.ids.length > 1) {
     const picker = el("select");
@@ -134,16 +153,20 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
     details.append(el("div","label","Saved version"), picker,
       el("p","muted footnote","Each version keeps its own value. Changes apply only to the one selected."));
   }
-  if (c.trial && enabled) details.append(el("p","pending footnote",c.trial.supplement ?
-    "Experimental choices are marked in the list." : "Experimental edit · " + c.trial.note));
-  else if (c.trial && !c.trial.supplement && !dev) {
+  const extraChoices = c.trial?.supplement && c.trial.choices.map(v => readableValue(id, v, page)).join(", ");
+  if (extraChoices) {
+    details.append(el("p",(enabled ? "pending" : "muted") + " footnote", enabled ?
+      "Experimental choices: " + extraChoices + ". The game may reject them." :
+      "Needs Experimental edits: " + extraChoices + "."));
+    if (!enabled) details.append(button("Enable experimental edits", confirmExperimental));
+  } else if (c.trial && enabled && !dev) details.append(el("p","pending footnote","Experimental edit · " + c.trial.note));
+  else if (c.trial && !dev) {
     details.append(el("p","muted footnote","This control requires experimental editing. The game may reset changes."));
     details.append(button("Enable experimental edits", confirmExperimental));
   } else if (dev && c.access === "COPY ONLY" && c.portable) {
     details.append(el("p","muted footnote", c.incoming || c.donor != null ?
       "Choose the original or a saved value." : "Import a backup or shared players folder to use a saved value for this setting."));
   }
-  if (dev && c.risky) details.append(el("p","pending footnote","Risky · " + Display.risky));
   if (c.local) details.append(el("p","muted footnote", MenuState.localNote(c)));
   if (changed(id)) details.append(button(dev ? "Restore original" : "Undo change", () => undo(id)));
   for (const p of paths.get(id) || []) {
@@ -152,11 +175,6 @@ function renderInspector(details, {page, id, c, locked, navigation, developer: d
     }
   }
   if (dev) {
-    field(details, "Field · " + c.confidence, c.name);
-    field(details, "Source", c.file + (c.section ? " / section " + c.section : ""));
-    field(details, "Key and type", c.key + " · " + c.kind);
-    field(details, "Descriptors", "A " + c.a + "    /    B " + c.b);
-    field(details, "Menu evidence", evidence(page) + (page.rid ? " · " + page.rid : ""));
     for (const h of c.historical) {
       field(details, "October caption", h.caption + (h.choices.length ? " · " + h.choices.map(x => x || "?").join(" / ") : ""));
     }
@@ -196,16 +214,10 @@ function disableExperimental() {
     (ids.length === 1 ? "" : "s") + " will be discarded.", [button("Keep editing", () => $("dialog").close()),
     button("Discard and turn off", off, "primary")]);
 }
-const fmt = n => String(Number(n.toPrecision(8)));
-function rangeText(t) {
-  if (t.choices) return t.choices.join(" / ");
-  if (!t.bounds) return "";
-  const [low,high,step] = t.bounds;
-  return fmt(low) + " – " + fmt(high) + " · step " + fmt(step);
-}
+const {fmt, rangeText} = Display;
 function trialDetail(details, c, id, field) {
   const t = c.trial;
-  field(details, t.basis, [rangeText(t), t.note].filter(Boolean).join(" · "));
+  details.append(el("p","muted footnote",t.note));
   if (t.scale !== 1) {
     const draft = value(id);
     const ui = draft !== "" && Number.isFinite(Number(draft)) ? fmt(Number(draft) * t.scale) : "—";
@@ -269,7 +281,7 @@ function trialNumber(node, c, id, set) {
   node.append(wrap);
 }
 const changes = new Map();
-const paths = new Map();
+const paths = new Map(), unidentified = new Map();
 let data, controls, raw, tab = "Quick Settings", sub = "", selected, selectedNode;
 const changed = id => changes.has(id);
 const value = id => changes.get(id) ?? controls[id].current;
@@ -278,7 +290,7 @@ const {blocked, group: groupKey, createFilters, cloneFilters, toggleFilter, togg
   activeFilterCount, filterChipLabel, FILTER_LABELS, searchContext, composeRows, normalFilterOptions,
   developerFilterOptions, isAdvancedRow, isChildOf, subtabHasAdvanced, hiddenBySectionView,
   sectionChrome, subsRowHidden, withAdvancedEntries} = MenuState;
-let filterState = createFilters(), filterPanelOpen = false;
+let filterState = createFilters(), filterPanelOpen = false, hiddenMatches = 0;
 const openedGroups = new Set();
 let children = new Map(), sectionView = "main", sectionTabsActive = false, groupsShown = false;
 // Links are navigation shortcuts only. They select no record and assign no value.
@@ -398,16 +410,6 @@ function control(page, id) {
   node.dataset.rid = page.rid;
   const name = el("div","name",page.label);
   if (page.extra) node.classList.add("additional");
-  if (developer) {
-    if (page.evidence === "raw" && c && ["unidentified","candidate"].includes(c.confidence)) {
-      name.prepend(el("span","badge pending",c.confidence),document.createTextNode(" "));
-    }
-    if (c?.risky) {
-      const badge = el("span","badge risky","Risky");
-      badge.title = Display.risky;
-      name.append(document.createTextNode(" "), badge);
-    }
-  }
   let context = [];
   if (developer) {
     if (page.parent) context.push(page.parent);
@@ -417,16 +419,20 @@ function control(page, id) {
       context.push(stamp(c));
       if (page.variants > 1 && c.name !== page.label) context.push(c.name);
     }
-    if (activeTrial(c)) context.push("Experimental");
-    else if (c && c.access !== "EDIT") context.push(c.access === "COPY ONLY" ? "Copy only" : "Read only");
   } else {
     context = page.parent ? [page.parent] : [];
     if (page.ids.length > 1 && id !== page.ids[0]) context.push(Display.variant(page,id,controls));
   }
   if (context.length) name.append(el("div","meta",context.join(" · ")));
+  const rowTags = developer ? tagNames(page,id).map(tag) : [];
+  if (rowTags.length) {
+    const line = el("div","tags");
+    line.append(...rowTags);
+    name.append(line);
+  }
   if (developer && c?.trial && enabled) {
     node.classList.add("trialField");
-    name.append(el("div","meta guide",[c.trial.basis,rangeText(c.trial)].filter(Boolean).join(" · ")));
+    name.append(el("div","meta guide",[Display.rangeSource(c.trial),rangeText(c.trial)].filter(Boolean).join(" · ")));
   }
   if (!sectionTabsActive && !groupsShown && !page.parent && (page.variants || page.keybindSlots || destination) &&
       children.has(groupKey(page))) {
@@ -452,11 +458,12 @@ function control(page, id) {
       $("closeAdvanced").focus({preventScroll:true});
     };
     node.onclick = openAdvanced;
-    node.onfocusin = focus;
+    node.addEventListener("focusin", focus);
     node.append(button("Open →", openAdvanced));
     return {node, focus: () => node.focus()};
   }
-  node.onclick = node.onfocusin = focus;
+  node.onclick = focus;
+  node.addEventListener("focusin", focus);
   node.onkeydown = e => {
     if (e.target === node && e.key === "Enter") node.querySelector("button:not(.pin),select,input[type=number]")?.focus();
   };
@@ -479,10 +486,8 @@ function control(page, id) {
   }
   function select(options) {
     const input = el("select");
-    for (const [token,label,trial] of options) {
-      const text = developer ? label : readableValue(id,token,page);
-      input.add(new Option(text + (trial ? " · Experimental" : ""), token));
-    }
+    for (const [token,label] of options)
+      input.add(new Option(developer ? label : readableValue(id,token,page), token));
     input.value = value(id);
     input.onchange = () => set(input.value);
     node.append(input);
@@ -525,7 +530,7 @@ function control(page, id) {
     } else node.append(el("span","value",readableValue(id,value(id),page)));
   } else if (activeTrial(c) && c.trial.choices) {
     const options = c.trial.supplement ? c.domain.slice(7).split(", ").map(x => [x,x]) : [];
-    for (const x of c.trial.choices) options.push([x,x,true]);
+    for (const x of c.trial.choices) options.push([x,x]);
     for (const x of [c.current,c.donor,c.incoming?.value]) {
       if (x != null && !options.some(([v]) => v === x)) options.push([x,x]);
     }
@@ -603,6 +608,22 @@ function currentFilterOptions() {
   const pages = currentPages.length ? currentPages : (data?.pages || []);
   return developer ? developerFilterOptions(pages, controls || {}) : normalFilterOptions(pages);
 }
+// Rows for a set of filters. They cover every page, like search. Tags also cover hidden rows and records
+// with no menu row, so a tag never comes back empty because of a display switch.
+function filterRows(filters, query, wide = MenuState.coversHidden(filters)) {
+  const pages = wide ? allPages : currentPages;
+  const linked = new Set(pages.filter(p => !blocked(p)).flatMap(p => p.ids));
+  let source = pages;
+  if (developer || filters.sets.tag?.length) {
+    const rest = raw.filter(p => !linked.has(p.ids[0]));
+    source = [...pages, ...(developer ? rest :
+      rest.map(p => ({...p, tab:"Not in the menu", section:"", label:showName(p.ids[0])})))];
+  }
+  return composeRows({query, filters, sourcePages:source, searchPages:developer ? pages : source,
+    raw:developer ? raw : [], controls, pickId:picked,
+    ctx:searchContext({developer, expanded, experimentalEnabled:enabled, favorites:data.favorites, changes})})
+    .filter(row => row.page.role !== "advancedEntry");
+}
 // The slim row above results. It exists only while a filter is on.
 function renderFilterBar(shown) {
   const active = activeFilterCount(filterState), host = $("filterChips");
@@ -614,6 +635,11 @@ function renderFilterBar(shown) {
   $("filterToggle").setAttribute("aria-label", active ? "Filters, " + active + " on" : "Filters");
   const matches = $("filterPanel").querySelector(".filterMatches");
   if (matches) matches.textContent = active ? count : "";
+  hiddenMatches = active && !developer && !expanded && !MenuState.coversHidden(filterState) ?
+    Math.max(0, filterRows(filterState, $("search").value.trim().toLowerCase(), true).length - shown) : 0;
+  const note = $("filterPanel").querySelector(".hiddenNote");
+  if (note) note.textContent = hiddenMatches ? hiddenMatches.toLocaleString("en-US") +
+    " more in hidden settings. Turn on Hidden settings to include them." : "";
   host.replaceChildren();
   for (const [group, values] of Object.entries(filterState.sets)) {
     for (const value of values) {
@@ -621,7 +647,8 @@ function renderFilterBar(shown) {
         const at = Array.from(host.children).indexOf(chip);
         setFilters(toggleFilter(filterState, group, value));
         (host.children[Math.min(at, host.children.length - 1)] || $("filterToggle")).focus({preventScroll:true});
-      }, "filterChip");
+      }, "filterChip" + (group === "tag" ? " tagChip" : ""));
+      if (group === "tag") chip.style.setProperty("--tag", MenuState.TAGS[value].color);
       chip.setAttribute("aria-label", "Remove filter: " + filterChipLabel(group, value));
       const mark = el("span", "", "×");
       mark.setAttribute("aria-hidden", "true");
@@ -647,6 +674,12 @@ function renderFilterPanel() {
       input.checked = isOn(opt.value);
       input.onchange = () => setFilters(toggle(filterState, opt.value));
       label.append(input, document.createTextNode(opt.label));
+      if (opt.color) {
+        label.classList.add("tagChip");
+        label.style.setProperty("--tag", opt.color);
+        label.title = opt.meaning;
+        label.append(el("span","filterCount",opt.count.toLocaleString("en-US")));
+      }
       list.append(label);
     }
     return list;
@@ -674,8 +707,15 @@ function renderFilterPanel() {
   });
   const plain = group => section(FILTER_LABELS[group], choices(options.filter(o => o.group === group),
     value => picked(group).includes(value), (state, value) => toggleFilter(state, group, value)));
+  // Each count is what that tag returns with the other groups and the search as they are.
+  const query = $("search").value.trim().toLowerCase();
+  for (const opt of options) if (opt.group === "tag")
+    opt.count = filterRows({sets:{...filterState.sets, tag:[opt.value]}}, query).length;
+  const status = plain("status"), tagged = plain("tag");
+  status.append(el("p","meta hiddenNote"));
+  tagged.append(el("p","meta","Includes hidden settings and records with no menu row."));
   panel.replaceChildren(head, section(FILTER_LABELS.category, choices(tabs, isOn, toggleCategory), ...narrowed),
-    plain("device"), plain("status"));
+    plain("device"), status, tagged);
   if (developer) {
     panel.append(el("p","filterDivider","Developer details"));
     for (const group of ["store","scope","type","confidence","access"]) panel.append(plain(group));
@@ -720,11 +760,13 @@ function render(keep = false) {
   $("experimental").checked = enabled;
   currentPages = MenuState.visible(data.pages,data.extras,developer,expanded,controls)
     .filter(p => developer || expanded || p.role !== "offmenu");
+  allPages = MenuState.visible(data.pages,data.extras,true,true,controls);
   let homes = [...data.pages, ...data.extras];
   if (!developer) {
     currentPages = withAdvancedEntries(MenuState.present(currentPages,controls,enabled));
     const all = withAdvancedEntries(MenuState.present(MenuState.visible(data.pages,data.extras,false,true),controls,enabled));
     currentPages = MenuState.quick(currentPages,all,data.favorites);
+    allPages = MenuState.quick(all,all,data.favorites);
     homes = [...all, ...homes];
   }
   children=MenuState.groupCounts(currentPages);
@@ -733,12 +775,6 @@ function render(keep = false) {
   if (pinned && !developer) for (const p of pinned.pages) if (p.evidence === "raw") p.label = showName(p.pin);
   const pages = pinned ? pinned.pages : tab === rawTab ? raw : visible.filter(p => p.tab === tab);
   const filterActive = activeFilterCount(filterState);
-  // Filters cover every page, like search. Developer details adds records with no menu row.
-  let source = pages;
-  if (filterActive) {
-    const linked = new Set(visible.filter(p => !blocked(p)).flatMap(p => p.ids));
-    source = developer ? [...visible, ...raw.filter(p => !linked.has(p.ids[0]))] : visible;
-  }
   const flatQuick=tab==="Quick Settings";
   const subs = flatQuick || pinned ? [""] : [...new Set(pages.map(p => p.subtab))];
   if (!subs.includes(sub)) sub = subs[0];
@@ -770,8 +806,8 @@ function render(keep = false) {
   if (browse && pinned?.missing && pinned.pages.length) list.append(el("p","muted footnote",
     pinned.missing + " saved setting" + (pinned.missing === 1 ? " is" : "s are") + " not in this config."));
   const ctx = searchContext({developer, expanded, experimentalEnabled: enabled, favorites: data.favorites, changes});
-  const composed = composeRows({query, filters: filterState, sourcePages: source, searchPages: visible,
-    raw: developer ? raw : [], controls, ctx, pickId: picked});
+  const composed = filterActive ? filterRows(filterState, query) : composeRows({query, filters: filterState,
+    sourcePages: pages, searchPages: visible, raw: developer ? raw : [], controls, ctx, pickId: picked});
   let group, above = null, first, preferred, shown = 0;
   const jumpMenu = $("jumpSection"), headings = [];
   jumpMenu.replaceChildren(new Option("Jump to section",""));
@@ -820,6 +856,8 @@ function render(keep = false) {
     list.append(el("p","empty",browse && pinned && !pins.length ?
       "No Experimental settings yet. Use the flask on a setting to add it here." :
       browse && pinned ? "None of your saved settings exist in this config. They stay saved." :
+      hiddenMatches ? "No listed settings match. " + hiddenMatches.toLocaleString("en-US") +
+        " more in hidden settings. Turn on Hidden settings to include them." :
       "No matching settings. Try another filter or search."));
   }
   list.scrollTop = keep ? scroll : 0;
@@ -835,16 +873,17 @@ function modal(title, message, buttons = []) {
 function showChange(id, before, after, removable) {
   const row = el("div","change"), label = el("div","",showName(id));
   const c = controls[id];
-  if (developer && needsTrial(id,after)) {
-    label.replaceChildren(document.createTextNode(c.name));
-    label.append(el("div","meta pending","Experimental · " + c.trial.basis +
-      (c.confidence === "candidate" ? " · candidate name" : "")));
-  }
   const p = place(id);
-  const context = developer ? stamp(c) : [p?.tab,p?.subtab,p?.extra && p.section,
+  const context = developer ? needsTrial(id,after) && "Experimental edit" : [p?.tab,p?.subtab,p?.extra && p.section,
     p?.extra && c.confidence === "candidate" && "Candidate",p?.ids.length > 1 && Display.variant(p,id,controls),
     needsTrial(id,after) && "Experimental"].filter(Boolean).join(" · ");
   if (context) label.append(el("div","meta",context));
+  if (developer) {
+    const more = el("details","changeDetails");
+    more.append(el("summary","meta","Developer details"),
+      developerDetails(p || raw.find(r => r.ids[0] === id), id, after));
+    label.append(more);
+  }
   row.append(label,el("span","value",readableValue(id,before) + " → " + readableValue(id,after)));
   if (removable) row.append(button("Undo", () => {undo(id); review();}));
   $("changes").append(row);
@@ -1182,6 +1221,8 @@ function load(next) {
       parent:"",evidence:"raw",label:c.name,terms:[id,c.name,...aliases.map(p=>p.label),
         ...c.historical.map(h=>h.caption)].join(" ").toLowerCase()};
   });
+  unidentified.clear();
+  for (const p of raw) if (controls[p.ids[0]].confidence === "unidentified") unidentified.set(p.ids[0], unidentified.size + 1);
   const counts = data.counts;
   $("scope").replaceChildren(el("strong","",raw.length.toLocaleString("en-US") + " assignments"),
     document.createTextNode(counts.EDIT + " editable · " + counts["COPY ONLY"] + " copy only"),

@@ -51,6 +51,20 @@ On the reference layout, 372 assignments have Import slots and 343 qualify for S
 
 ## Labels and badges
 
+Tags show in the details panel and in filters. Rows show them only with **Developer details** on. Labels, meanings and colors come from `TAGS` in [state.js](menu/state.js).
+
+| Tag | Meaning | Source |
+|---|---|---|
+| Candidate | The name is a likely match that is not confirmed | Name status `candidate` |
+| Unidentified | No known name matches the record | Name status `unidentified` |
+| Risky | Tied to this PC or account and held back on import | `specifics.risky` |
+| Inferred range | Limits come from older menus or related settings | Trial guides `Inferred range` and `Estimated range` |
+| Experimental | Some or all values need **Experimental edits** | Any trial guide |
+| Copy only | Takes a matching saved value | Standard access |
+| Read only | No reviewed rule allows a standard edit | Standard access |
+| Pending | More evidence is needed before every choice can be edited | Menu role `pending` |
+| Hidden | Listed in its category only with **Hidden settings** on | Menu placement |
+
 **Pending** indicates missing evidence. An action, header, account setting, keybind, device label or preset can appear without a direct editor input. The code uses `MW4` for one menu reference. Labels and availability can differ across game builds. **Hidden settings** affects placement only.
 
 **Risky** marks certain bounded settings that import rules keep local. A missing badge gives no guarantee of game acceptance or portability. Free-text device strings, for example, can lack declared limits.

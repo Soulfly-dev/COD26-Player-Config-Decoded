@@ -24,7 +24,7 @@ The checkbox affects 333 main-profile signatures. It adds inputs on 235 read-onl
 
 The six motion guides are horizontal and vertical sensitivity (0–40), steadying threshold (0–180), initial scale (0–1), flick threshold (0.1–0.95) and flick time (0.1–5). Historical menus and related fields inform these estimates. They do not prove current endpoints or precision. Game Chat Voice still lacks a confirmed link. Its separately named Voice Mute Strategy control is available for an isolated trial.
 
-Turn on **Experimental edits** and confirm. Use **Hidden settings** for additional rows. Dropdowns mark trial options. Enter numeric values in stored units. Review changes and check the generated copy before any swap. A changed descriptor, scope, tag or width can disqualify a field. Ping Wheel Delay now uses the [paired standard rules](STANDARD.md).
+Turn on **Experimental edits** and confirm. Use **Hidden settings** for additional rows. Dropdowns then include the trial options, and the details panel names them. Enter numeric values in stored units. Review changes and check the generated copy before any swap. A changed descriptor, scope, tag or width can disqualify a field. Ping Wheel Delay now uses the [paired standard rules](STANDARD.md).
 
 ## How to read the guides
 
