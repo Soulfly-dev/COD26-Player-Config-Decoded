@@ -156,6 +156,7 @@ const Display = (() => {
       if ((p.rid === "S197" && v === "350") || (["S093","S196"].includes(p.rid) && v === "250")) return "Moderate";
       if (p.rid === "S197" && v === "200") return "Short";
       if (p.rid === "S093" && v === "100") return "Short";
+      if (p.rid === "S196" && v === "100") return "Short";
       if (p.rid === "S196" && v === "1000") return "Longest";
       return number(Number(v)*scale(p,c));
     }

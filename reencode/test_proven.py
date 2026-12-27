@@ -28,6 +28,9 @@ SPRINT_KBM = MAIN + "/1/FE942404@1/string"
 SPRINT_PAD = MAIN + "/1/71618A92@1/string"
 MELEE_KBM = MAIN + "/1/60F29094@2/string"
 MELEE_PAD = MAIN + "/1/94A393E2@2/string"
+TACTICAL_KBM = MAIN + "/1/52D965B9@1/string"
+SPRINT_PAD_BOOL = MAIN + "/1/FDEB806F@1/bool"
+SPRINT_PAD_STR = MAIN + "/1/FDEB806F@2/string"
 VOICE = MAIN + "/1/5540EDDC@0/string"
 WALL = MAIN + "/1/E02D92C1@0/string"
 ROLL = MAIN + "/1/10CF77F5@0/string"
@@ -70,6 +73,18 @@ def proven(limit=b"1024"):
         item(0x1E790B0B, 9, b"long\0", 21780, 11445, scope=0),
         item(0x70A09DA3, 9, b"short\0", 21780, 11445, scope=0),
         item(0x3C6BFC3A, 9, b"buttons_nomad_lefty_alt\0", 37804, 39783),
+        item(0x52D965B9, 9, b"disabled\0", 53916, 7764),
+        item(0x10BD1EB6, 9, b"always\0", 16431, 7764),
+        item(0xA7138DEC, 9, b"ads_melee\0", 5663, 43096),
+        item(0x9AF06424, 9, b"none\0", 18044, 7764),
+        item(0xFDEB806F, 1, bytes([0]), 17649, 48403),
+        item(0xFDEB806F, 9, b"off\0", 56896, 7764, scope=2),
+        item(0xF01DD007, 1, bytes([0]), 17649, 48403),
+        item(0xF01DD007, 9, b"off\0", 56896, 7764, scope=2),
+        item(0x01DD01AD, 1, bytes([1]), 17649, 20945),
+        item(0x9C5B4265, 1, bytes([0]), 17649, 48403),
+        item(0xB531D428, 1, bytes([1]), 17649, 20945),
+        item(0xF2056CD9, 1, bytes([0]), 57752, 48403, scope=0),
     ) + frame() + frame()
     data[PM] = frame(
         item(0xFE942404, 9, b"single_tap_sprint\0", 50564, 43096, scope=0),
@@ -226,6 +241,42 @@ class Recorded(unittest.TestCase):
         self.assertEqual(back[MAIN], src[MAIN])
         with self.assertRaises(ValueError):
             editor.assemble(src, None, {"edits": {MANTLE_KBM: "none"}, "copies": []})
+
+
+class CombatInteraction(unittest.TestCase):
+    def test_tactical_stance_behavior_keyboard_writes_disabled_and_respawn(self):
+        src = proven()
+        state = editor.model(src)
+        self.assertEqual(state["controls"][TACTICAL_KBM]["access"], "EDIT")
+        self.assertEqual(state["controls"][TACTICAL_KBM]["current"], "disabled")
+        out, _ = editor.assemble(src, None, {"edits": {TACTICAL_KBM: "upon death"}, "copies": []})
+        self.assertEqual(editor.model(out)["controls"][TACTICAL_KBM]["current"], "upon death")
+        back, _ = editor.assemble(out, None, {"edits": {TACTICAL_KBM: "disabled"}, "copies": []})
+        self.assertEqual(back[MAIN], src[MAIN])
+
+    def test_sprint_cancel_reload_shows_bool_and_archived_string_sibling(self):
+        src = proven()
+        state = editor.model(src)
+        pages = pages_of(state)
+        for rid, sid_bool, sid_str in (("S189", SPRINT_PAD_BOOL, SPRINT_PAD_STR),
+                                       ("O078", MAIN + "/1/F01DD007@1/bool", MAIN + "/1/F01DD007@2/string")):
+            self.assertEqual(pages[rid].get("role"), "pending", rid)
+            self.assertIn(sid_bool, pages[rid]["ids"])
+            self.assertIn(sid_str, pages[rid]["ids"])
+            self.assertEqual(state["controls"][sid_bool]["current"], "false")
+            self.assertEqual(state["controls"][sid_str]["current"], "off")
+            self.assertNotEqual(state["controls"][sid_bool]["access"], "EDIT")
+
+    def test_workstream_five_rows_keep_documented_access(self):
+        src = proven()
+        state = editor.model(src)
+        pages = pages_of(state)
+        self.assertEqual(state["controls"][MAIN + "/1/10BD1EB6@1/string"]["access"], "EDIT")
+        self.assertEqual(state["controls"][MAIN + "/1/A7138DEC@1/string"]["current"], "ads_melee")
+        self.assertEqual(state["controls"][MAIN + "/1/9AF06424@1/string"]["access"], "EDIT")
+        self.assertEqual(state["controls"][MAIN + "/1/802B84C4@1/string"]["access"], "EDIT")
+        for rid in ("S082", "S129", "S198"):
+            self.assertEqual(pages[rid].get("role"), "pending", rid)
 
 
 class Guards(unittest.TestCase):

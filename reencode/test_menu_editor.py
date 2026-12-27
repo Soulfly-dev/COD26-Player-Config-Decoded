@@ -77,7 +77,7 @@ class MenuTests(unittest.TestCase):
     def test_donor_only_is_not_free_form(self):
         base, donor = generated(0), generated(1)
         picks = list(differences(base, donor))
-        self.assertEqual(len(picks), 115)
+        self.assertEqual(len(picks), 114)
         with self.assertRaises(ValueError):
             editor.assemble(base, donor, request(picks[0], "other"))
         for source, selection in [(None, picks), (base, picks), (donor, picks * 2)]:
@@ -129,7 +129,7 @@ class MenuTests(unittest.TestCase):
         src = stage.read_snapshot(path, "Live")[1]
         donor = stage.read_snapshot(path, "Oct", profiles_only=True)[1]
         state = editor.model(src, donor)
-        self.assertEqual(state["counts"], {"EDIT": 542, "COPY ONLY": 115, "READ ONLY": 534})
+        self.assertEqual(state["counts"], {"EDIT": 543, "COPY ONLY": 114, "READ ONLY": 534})
         self.assertEqual(state["alternatives"], 13)
         self.assertTrue(all(len(p["ids"]) == p["variants"] for p in state["pages"]))
         ids = {sid for p in state["pages"] if p["evidence"] not in ("candidate", "shared")

@@ -293,8 +293,16 @@ const MenuState = (() => {
     const labels = {
       S244:{ReflectionProbeRelighting:"Reflection Probe Relighting",ReflectionProbeHalfResolution:"Half Resolution Reflections"},
       S249:{WaterCausticsMode:"Water Caustics",WaterWaveWetness:"Wave Wetness"},
-      S082:{ToggleQuickInventory:"Toggle Quick Inventory",ToggleQuickInventoryDynamic:"Dynamic Inventory Toggle"}
+      S082:{ToggleQuickInventory:"Toggle Quick Inventory",ToggleQuickInventoryDynamic:"Dynamic Inventory Toggle"},
+      S189:{SprintCancelsReloadGpad:"Tac-Sprint Cancels Reload"},
+      O078:{SprintCancelsReloadKBM:"Tac-Sprint Cancels Reload"}
     };
+    if (["S189","O078"].includes(page.rid)) {
+      const primary = page.ids.filter(id => controls[id]?.kind === "bool");
+      if (primary.length === 1)
+        return [{...page, ids:primary, variants:1,
+          note:"A separate string record stores off or on with the Boolean choice."}];
+    }
     if (["S093","S196"].includes(page.rid)) {
       const primary = page.ids.filter(id => controls[id]?.kind === "i32");
       if (primary.length === 1 && controls[primary[0]].access === "EDIT")

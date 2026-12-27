@@ -106,12 +106,12 @@ class Files(unittest.TestCase):
         incoming = presets.recorded(editor.model(other), editor.records(other))
         rows = editor.records(base)
         result = presets.preview(target, rows, incoming)
-        self.assertEqual(len(result["choices"]), 22)
+        self.assertEqual(len(result["choices"]), 21)
         plan = dict(edits={},copies=[],choices=result["choices"])
         actual, audit = editor.assemble(base,None,plan)
         expected, _ = editor.transfer(base,other,list(result["choices"]))
         self.assertEqual(actual,expected)
-        self.assertEqual(len(audit["changes"]), 22)
+        self.assertEqual(len(audit["changes"]), 21)
         one, two = list(result["choices"])[:2]
         slot = target["controls"][one]["portable"]["slot"]
         original = result["choices"][one]["choice"]

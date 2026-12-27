@@ -119,12 +119,12 @@ class Coverage(unittest.TestCase):
         self.assertEqual({signature(r) for r in rows.values()}, set(expected))
         self.assertEqual(len(rows), 1191)
         self.assertEqual(Counter(c["access"] for c in controls.values()),
-                         {"EDIT": 542, "COPY ONLY": 115, "READ ONLY": 534})
-        self.assertEqual(sum(bool(c.get("trial")) for c in controls.values()), 333)
+                         {"EDIT": 543, "COPY ONLY": 114, "READ ONLY": 534})
+        self.assertEqual(sum(bool(c.get("trial")) for c in controls.values()), 332)
         self.assertEqual((len(pages), len(visible)), (413, 395))
         self.assertEqual(sum(bool(p["ids"]) for p in visible), 361)
         self.assertEqual(sum("portable" in c for c in controls.values()), 372)
-        self.assertEqual(sum(presets.shareable(c) for c in controls.values()), 341)
+        self.assertEqual(sum(presets.shareable(c) for c in controls.values()), 342)
         self.assertEqual(sum(p.get("role") == "pending" for p in visible), 29)
         editable = [p for p in visible if not p.get("role")]
         self.assertEqual(len(editable), 331)
@@ -155,9 +155,9 @@ class Coverage(unittest.TestCase):
         data = synthetic()
         edits = {editor.key(e): str(alternate(e)).lower() if e["kind"] == "bool" else str(alternate(e))
                  for e in stage.inspect(data)["controls"]}
-        self.assertEqual(len(edits), 542)
+        self.assertEqual(len(edits), 543)
         source, report = editor.assemble(data, None, dict(edits=edits, copies=[]))
-        self.assertEqual(len(report["changes"]), 544)
+        self.assertEqual(len(report["changes"]), 545)
         state, rows = editor.model(data), editor.records(data)
         values = presets.read_share(live.shared_zip(source))
         result = presets.preview_share(state, rows, values)

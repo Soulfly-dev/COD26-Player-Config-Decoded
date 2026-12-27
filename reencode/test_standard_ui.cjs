@@ -56,7 +56,7 @@ labels("S327","i32",{0:"Fade after 10 seconds", 1:"Never Disappear"});
 // Pending rows keep plain values. No label order is assumed.
 labels("S252","f32",{"1":"1"});
 labels("S093","i32",{"100":"Short","250":"Moderate","500":"500"});
-labels("S196","i32",{"1000":"Longest","250":"Moderate","100":"100"});
+labels("S196","i32",{"1000":"Longest","250":"Moderate","100":"Short"});
 labels("S197","i32",{"200":"Short","350":"Moderate","1000":"1000"});
 labels("S092","i32",{"1000":"1000","350":"350"});
 assert.equal(field("S093","string","short"),"Short");

@@ -1035,7 +1035,7 @@ SwimDiveFromNonSprintKBM,direct,g.cod26.1.0.b,1,677CE9E2@1,bool,registry_bool,ma
 TacticalADSGamepadSensitivityMultiplier,direct,g.cod26.1.0.b,1,B8AF9E7F@1,f32,peer,map,,24622,21371,,S120
 TacticalAdsMouseSensitivityMultiplier,direct,g.cod26.1.0.l.txt,0,TacticalAdsMouseSensitivityMultiplier@1,f32,native,native,,24622,21371,,S024
 TacticalADSResetBehaviorGpad,direct,g.cod26.1.0.b,1,AD3D5351@1,string,observed,map,#hash_68dad854f574cd64,53916,7764,,S175
-TacticalADSResetBehaviorKBM,copy only,g.cod26.1.0.b,1,52D965B9@1,string,donor,map,#hash_5d591458abdbeafb,53916,7764,Candidate choices,S074
+TacticalADSResetBehaviorKBM,direct,g.cod26.1.0.b,1,52D965B9@1,string,observed,map,#hash_5d591458abdbeafb,53916,7764,,S074
 TacticalSprintGpad,direct,g.cod26.1.0.b,1,71618A92@1,string,observed,map,#hash_360b80da000500df,31582,11445,Candidate choices,S166
 TacticalSprintGpad,copy only,g.cod26.pm.1.0.b,1,71618A92@0,string,donor,map,#hash_360b80da000500df,50564,43096,,S166
 TacticalSprintKBM,direct,g.cod26.1.0.b,1,FE942404@1,string,observed,map,#hash_66786af120d15857,31582,11445,Candidate choices,S058
