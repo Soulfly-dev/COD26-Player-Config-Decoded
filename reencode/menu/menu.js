@@ -213,8 +213,8 @@ let data, controls, raw, tab = "Quick Settings", sub = "", selected, selectedNod
 const changed = id => changes.has(id);
 const value = id => changes.get(id) ?? controls[id].current;
 const {blocked, group: groupKey} = MenuState;
-const collapsed = new Set();
-const children = new Map();
+const openedGroups = new Set();
+let children = new Map();
 // Links are navigation shortcuts only. They select no record and assign no value.
 const shortcuts = {
   S028:"O051", S080:"O074", S088:"S089", S123:"S128", S142:"O007", "S160-more":"S162",
@@ -230,7 +230,7 @@ function jump(page, id) {
   page = mainPages().find(p => p.tab === page.tab && p.rid === page.rid && (!id || p.ids.includes(id))) ||
     (id && mainPages().find(p => p.tab === page.tab && p.ids.includes(id))) || page;
   if (id && page.ids.includes(id)) variants.set(variantKey(page),id);
-  collapsed.delete(groupKey(page));
+  if (page.parent) openedGroups.add(groupKey(page));
   go(page.tab,page.subtab);
   const target = Array.from($("list").children).find(n => n.dataset.rid === page.rid &&
     (!id || n.dataset.id === id));
@@ -344,6 +344,7 @@ function undo(id) {
 }
 function control(page, id) {
   const c = controls[id], node = el("div","row");
+  const destination = mainPages().find(p => p.rid === shortcuts[page.rid]);
   node.tabIndex = 0;
   node.dataset.id = id || "";
   node.dataset.rid = page.rid;
@@ -381,11 +382,11 @@ function control(page, id) {
     node.classList.add("trialField");
     name.append(el("div","meta guide",[c.trial.basis,rangeText(c.trial)].filter(Boolean).join(" · ")));
   }
-  if (!page.parent && (page.variants || page.keybindSlots) && children.has(groupKey(page))) {
-    const group=groupKey(page), hidden=collapsed.has(group);
+  if (!page.parent && (page.variants || page.keybindSlots || destination) && children.has(groupKey(page))) {
+    const group=groupKey(page), hidden=!openedGroups.has(group);
     const toggle=button(hidden ? "Show related settings" : "Hide related settings",event=>{
       event.stopPropagation();
-      if (hidden) collapsed.delete(group); else collapsed.add(group);
+      if (hidden) openedGroups.add(group); else openedGroups.delete(group);
       render(true);
       $("list").querySelector('[data-rid="' + page.rid + '"]')?.focus();
     },"groupToggle");
@@ -404,7 +405,7 @@ function control(page, id) {
     node.classList.toggle("dirty",changed(id));
     for (const sibling of $("list").querySelectorAll(".row")) {
       if (sibling !== node && sibling.dataset.id === id) {
-        const alias = mainPages().find(p => p.rid === sibling.dataset.rid);
+        const alias = mainPages().find(p => p.rid === sibling.dataset.rid && p.ids.includes(id));
         const linked = alias || raw.find(p => p.ids[0] === id);
         if (linked) sibling.replaceWith(control(linked,id).node);
       }
@@ -419,14 +420,13 @@ function control(page, id) {
     input.onchange = () => set(input.value);
     node.append(input);
   }
-  const destination = mainPages().find(p => p.rid === shortcuts[page.rid]);
   if (!page.variants && destination) {
     node.append(button("Open →", event => {event.stopPropagation(); jump(destination);}));
   } else if (!page.variants && !page.keybindSlots && !page.parent && children.has(groupKey(page))) {
-    const group = groupKey(page), hidden = collapsed.has(group);
+    const group = groupKey(page), hidden = !openedGroups.has(group);
     const toggle = button((hidden ? "Show " : "Hide ") + children.get(group), event => {
       event.stopPropagation();
-      if (hidden) collapsed.delete(group); else collapsed.add(group);
+      if (hidden) openedGroups.add(group); else openedGroups.delete(group);
       render(true);
       $("list").querySelector('[data-rid="' + page.rid + '"]')?.focus();
     });
@@ -550,34 +550,33 @@ function render(keep = false) {
     const all = MenuState.present(MenuState.visible(data.pages,data.extras,false,true),controls);
     currentPages = MenuState.quick(currentPages,all,data.favorites);
   }
-  children.clear();
-  for (const p of currentPages) if (p.parent) children.set(groupKey(p),(children.get(groupKey(p)) || 0)+1);
+  children=MenuState.groupCounts(currentPages);
   const visible = mainPages();
   const pages = tab === trialTab ? trialPages : tab === rawTab ? raw : visible.filter(p => p.tab === tab);
-  const subs = [...new Set(pages.map(p => p.subtab))];
-  if (tab === "Quick Settings" && !developer && !query && data.favorites?.some(list=>list.occupied)) {
-    for (const list of data.favorites) if (list.occupied && !subs.includes(list.label)) subs.unshift(list.label);
-  }
+  const flatQuick=tab==="Quick Settings";
+  const subs = flatQuick ? [""] : [...new Set(pages.map(p => p.subtab))];
   if (!subs.includes(sub)) sub = subs[0];
   $("title").textContent = query ? "Search results" : tab;
   $("subs").replaceChildren();
+  $("subs").hidden=!!query || subs.length<2;
   if (!query && subs.length > 1) for (const t of subs) {
     $("subs").append(button(t || "General", () => {sub=t; render();}, t === sub ? "active" : ""));
   }
   list.replaceChildren();
   if (!query && tab==="Keyboard & Mouse" && sub==="Keybinds" && !developer)
     list.append(el("p","muted footnote",MenuState.keybindNote(data.keybinds)));
-  const favoriteList = !query && !developer && tab === "Quick Settings" && data.favorites?.find(list=>list.label===sub);
-  if (favoriteList?.unresolved) list.append(el("p","muted footnote",
-    favoriteList.unresolved + " saved favorite" + (favoriteList.unresolved===1 ? "" : "s") +
+  const unresolvedFavorites = !query && !developer && flatQuick ?
+    (data.favorites || []).reduce((n,list)=>n+(list.unresolved || 0),0) : 0;
+  if (unresolvedFavorites) list.append(el("p","muted footnote",
+    unresolvedFavorites + " saved favorite" + (unresolvedFavorites===1 ? "" : "s") +
     " could not be linked to a verified record."));
   let group, first, preferred;
   const jumpMenu = $("jumpSection"), headings = [];
   jumpMenu.replaceChildren(new Option("Jump to section",""));
   const results = query ? MenuState.search(query,visible,developer ? raw : []) : [];
   for (const page of query ? results : pages) {
-    if (!query && page.subtab !== sub) continue;
-    if (!query && page.parent && collapsed.has(groupKey(page)) && !$("filter").selectedIndex) continue;
+    if (!query && !flatQuick && page.subtab !== sub) continue;
+    if (MenuState.hiddenByGroup(page,children,openedGroups,!!query || !!$("filter").selectedIndex)) continue;
     for (const id of page.ids.length ? (developer ? page.ids : [picked(page)]) : [null]) {
 
       if (!matches(page, id)) continue;
@@ -956,11 +955,9 @@ function load(next) {
   changes.clear();
   paths.clear();
   children.clear();
-  collapsed.clear();
+  openedGroups.clear();
   selected = selectedNode = null;
-  for (const p of data.pages) {
-    if (p.parent) children.set(groupKey(p), (children.get(groupKey(p)) || 0) + 1);
-  }
+  children=MenuState.groupCounts(data.pages);
   for (const p of data.pages) for (const id of p.ids) {
     if (!paths.has(id)) paths.set(id,[]);
     paths.get(id).push(p);

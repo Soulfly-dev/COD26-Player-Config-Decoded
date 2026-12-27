@@ -87,9 +87,10 @@ Developer details continues to expose the historical source menu rows.
 Unmapped game options and inferred values remain subject to the existing access rules.
 
 When a recognized, checksum-valid COD26 favorites container is present, Quick
-Settings displays saved lists for PC and console input devices. Only populated
-lists are offered, with a separate Shortcuts tab for the older default set.
-Unresolved tokens are counted rather than guessed. Reading favorites changes
+Settings displays one flat list of resolved favorites from the PC and console
+input lists, grouped by settings category and deduplicated by exact selector.
+The older shortcuts are a fallback when no favorite resolves. Unresolved
+tokens are counted rather than guessed. Reading favorites changes
 neither their stored IDs nor their order in the configuration. The editor does
 not write the favorites container.
 
@@ -142,3 +143,8 @@ write rules, import slots or inferred binding values. The existing Keybinds
 Preset and System Key Behavior rows retain their canonical selectors.
 The current Mouse layout also exposes the native Use System Mouse Cursor and
 Constrain Mouse to Game Window controls via exact system-record signatures.
+
+Expandable settings groups start closed. The user can expand them individually;
+search and access filters can still find child settings, and a direct navigation
+shortcut to a child automatically reveals its group. Historical child rows
+without a reachable parent remain visible.

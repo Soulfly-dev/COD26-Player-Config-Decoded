@@ -552,6 +552,7 @@ const MenuState = (() => {
         r("O189",hud,h),r("O190",hud,h,{parent:"Custom Ping Duration"}),r("O191",hud,h),
         m("S328-camo",hud,h,"Respawn Camo"),m("S328-loot",hud,h,"Loot Card Display"),
         r("S319",hud,cross,{label:cross}),r("S320",hud,cross,{parent:cross}),
+        r("S321",hud,cross,{parent:cross}),
         r("S322",hud,cross,{label:"Crosshair Dot Scale (stored)",parent:cross,
           note:"The numeric scale and text variant are separate. Menu choice mapping is not yet confirmed."}),
         r("O196",hud,cross,{parent:cross}),r("O197",hud,cross,{parent:cross}),
@@ -608,25 +609,36 @@ const MenuState = (() => {
     return pages;
   }
   function quick(pages, all, favorites) {
-    if (!favorites?.some(list => list.occupied)) return pages;
-    const defaults = pages.filter(p => p.tab === "Quick Settings").map(p=>({...p,subtab:"Shortcuts"}));
-    const normal = pages.filter(p => p.tab !== "Quick Settings");
-    const saved = favorites.filter(list=>list.occupied).flatMap(list => {
+    const normal=pages.filter(p=>p.tab!=="Quick Settings");
+    const defaults=pages.filter(p=>p.tab==="Quick Settings");
+    const sections=new Map(), seen=new Set();
+    for (const list of (favorites || []).filter(list=>list.occupied)) {
       const controller=list.label.endsWith("Controller");
-      const sections=new Map();
       for (const id of list.ids) {
+        if (seen.has(id)) continue;
         const candidates=[...normal,...all].filter(p=>!blocked(p) && p.ids.includes(id));
         const source=candidates.find(p=>p.tab===(controller ? "Controller" : "Keyboard & Mouse")) ||
           candidates.find(p=>p.tab!=="Quick Settings") || candidates[0];
         if (!source) continue;
+        seen.add(id);
         const section=source.tab==="Quick Settings" ? source.section : source.tab;
         if (!sections.has(section)) sections.set(section,[]);
-        sections.get(section).push({...source,tab:"Quick Settings",subtab:list.label,section,parent:"",
-          ids:[id],variants:1, label:source.rid==="O002" ? "Controller Vibration (Handheld)" : source.label});
+        sections.get(section).push({...source,tab:"Quick Settings",subtab:"",section,parent:"",
+          ids:[id],variants:1,label:source.rid==="O002" ? "Controller Vibration (Handheld)" : source.label});
       }
-      return [...sections.values()].flat();
-    });
-    return [...saved,...defaults,...normal];
+    }
+    // The PC menu uses one list grouped by settings category, not device tabs.
+    // Only fall back to historical shortcuts when no saved favorite resolves.
+    if (!seen.size) {
+      if (!defaults.length) return pages;
+      for (const p of defaults) {
+        if (!sections.has(p.section)) sections.set(p.section,[]);
+        sections.get(p.section).push({...p,subtab:""});
+      }
+    }
+    const order=["Controller","Keyboard & Mouse","Graphics","Audio","Interface","Account & Network"];
+    const groups=[...order.filter(s=>sections.has(s)),...[...sections.keys()].filter(s=>!order.includes(s))];
+    return [...groups.flatMap(s=>sections.get(s)),...normal];
   }
   function keybindNote(info) {
     const note="Unknown means not decoded, not unbound. Change individual bindings in the game. The editor preserves the file unchanged.";
@@ -638,6 +650,19 @@ const MenuState = (() => {
   }
   function group(page) {
     return JSON.stringify([page.tab, page.subtab, page.parent || page.label]);
+  }
+  function groupCounts(pages) {
+    // An orphaned historical child has no reachable expand control. Leave it
+    // visible rather than hiding a setting that the user cannot reveal.
+    const parents=new Set(pages.filter(p=>!p.parent).map(group));
+    const counts=new Map();
+    for (const p of pages) if (p.parent && parents.has(group(p)))
+      counts.set(group(p),(counts.get(group(p)) || 0)+1);
+    return counts;
+  }
+  function hiddenByGroup(page,counts,opened,showAll=false) {
+    const key=group(page);
+    return !showAll && !!page.parent && counts.has(key) && !opened.has(key);
   }
   function percent(job) {
     const step = Number(job?.step), total = Number(job?.total);
@@ -822,7 +847,7 @@ const MenuState = (() => {
     end.setUint32(16, offset, true);
     return [...parts, ...central, end];
   }
-  return {blocked, request, search, visible, present, quick, keybindNote, group, percent, panel, accountName, account, switchPrompt, importNotes, localNote,
+  return {blocked, request, search, visible, present, quick, keybindNote, group, groupCounts, hiddenByGroup, percent, panel, accountName, account, switchPrompt, importNotes, localNote,
     flow, next, busy, crc32, zip};
 })();
 if (typeof module !== "undefined") module.exports = MenuState;

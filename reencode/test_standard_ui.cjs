@@ -353,3 +353,54 @@ assert.equal(Display.format({rid:"O196"},{kind:"f32"},"1"),"100");
   assert.deepEqual(MenuState.visible(pages,[],true,false,controls),pages);
 }
 console.log("Passed full keybind action catalog, context separation and native cursor signatures");
+
+// Quick Settings has one flat list; default shortcuts are a fallback only.
+{
+  const S=require("./menu/state.js");
+  const p=(rid,tab,ids,label=rid,parent="",subtab="")=>({rid,tab,subtab,section:tab,label,parent,ids,
+    variants:ids.length,evidence:ids.length?"name":"none"});
+  const defaults={...p("S013","Quick Settings",["fov","pm-fov"],"Field of View"),section:"Graphics"};
+  const mouse=p("S016","Keyboard & Mouse",["mouse"],"Mouse Sensitivity","","Mouse");
+  const pad=p("S095","Controller",["stick"],"Stick Sensitivity","","Controller");
+  const fov=p("S250","Graphics",["fov"],"Field of View","","View");
+  const rows=[defaults,mouse,pad,fov];
+  const favoriteLists=[
+    {label:"PC Keyboard & Mouse",ids:["mouse","fov"],occupied:2},
+    {label:"PC Controller",ids:["stick","fov"],occupied:2},
+    {label:"Console Controller",ids:["stick","missing"],occupied:2,unresolved:1}
+  ];
+  const quick=S.quick(rows,rows,favoriteLists).filter(p=>p.tab==="Quick Settings");
+  assert.deepEqual(quick.map(p=>[p.section,p.subtab,p.ids]),[
+    ["Controller","",["stick"]],["Keyboard & Mouse","",["mouse"]],["Graphics","",["fov"]]
+  ]);
+  assert.deepEqual(S.quick(rows,rows,[{label:"PC Controller",ids:[],occupied:1,unresolved:1}]),rows);
+  assert.deepEqual(S.quick(rows,rows,[]),rows);
+  const fallback=S.quick([defaults,{...pad,tab:"Quick Settings",section:"Controller"},
+    {...mouse,tab:"Quick Settings",section:"Keyboard & Mouse"},pad,mouse],[],[]);
+  assert.deepEqual(fallback.filter(p=>p.tab==="Quick Settings").map(p=>[p.section,p.subtab]),[
+    ["Controller",""],["Keyboard & Mouse",""],["Graphics",""]
+  ]);
+  assert.deepEqual(defaults.ids,["fov","pm-fov"]);
+  assert.equal(mouse.tab,"Keyboard & Mouse");
+}
+
+// Only children with reachable expandable parents are hidden on a fresh view.
+{
+  const S=require("./menu/state.js");
+  const page=(rid,label,parent="",subtab="Aiming")=>({rid,label,parent,tab:"Controller",subtab});
+  const root=page("root","Sensitivity"), child=page("child","Multiplier","Sensitivity"),
+    orphan=page("orphan","Other","Missing parent"), other=page("other","Other sensitivity","Sensitivity","Movement");
+  const groups=S.groupCounts([root,child,orphan,other]);
+  const opened=new Set();
+  assert.equal(groups.get(S.group(root)),1);
+  assert.equal(S.hiddenByGroup(root,groups,opened),false);
+  assert.equal(S.hiddenByGroup(child,groups,opened),true);
+  assert.equal(S.hiddenByGroup(orphan,groups,opened),false);
+  assert.equal(S.hiddenByGroup(other,groups,opened),false);
+  assert.equal(S.hiddenByGroup(child,groups,opened,true),false);
+  opened.add(S.group(root));
+  assert.equal(S.hiddenByGroup(child,groups,opened),false);
+  opened.delete(S.group(root));
+  assert.equal(S.hiddenByGroup(child,groups,opened),true);
+}
+console.log("Passed flat deduplicated Quick Settings and closed-by-default reachable groups");
