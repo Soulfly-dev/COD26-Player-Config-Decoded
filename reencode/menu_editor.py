@@ -16,6 +16,7 @@ import zlib
 
 import stage
 import experimental
+import favorites
 import presets
 import specifics
 import branches
@@ -99,7 +100,9 @@ def model(data, donor=None):
     pages = [dict(page, label=branches.MW4.get(page["rid"], page["label"]),
                   ids=[matching[s] for s in links if s in matching])
              for page, links in standard.PAGES.values()]
-    return dict(pages=pages, extras=standard.extras(pages, controls), controls=controls, donor=bool(donor), alternatives=len(alternatives),
+    extras = standard.extras(pages, controls)
+    return dict(pages=pages, extras=extras, favorites=favorites.lists(data, pages + extras, controls),
+                controls=controls, donor=bool(donor), alternatives=len(alternatives),
                 counts=Counter(c["access"] for c in controls.values()))
 
 

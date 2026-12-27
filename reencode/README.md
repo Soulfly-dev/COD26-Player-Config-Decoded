@@ -77,3 +77,18 @@ If the install fails after moving the original, the editor attempts restoration.
 - **Portable Windows build** — `python -B pack_portable.py --smoke` downloads and checks a pinned Windows x64 Python runtime, packages an allowlist of source files and tests the launcher with a synthetic folder. The default ZIP is under `%LOCALAPPDATA%\COD26-Research\dist`. Keep build outputs outside Git.
 
 Verification establishes what the tools wrote. Check the game separately for acceptance, persistence and effects. Changing the file can still lead to a reset.
+
+### Current controller navigation and Quick Settings
+
+The standard editor view follows the observed controller tab order for aiming,
+movement, combat and motion-sensor controls. Weapon Mount Exit (Movement)
+and (View) are separate controls targeting their existing exact signatures.
+Developer details continues to expose the historical source menu rows.
+Unmapped game options and inferred values remain subject to the existing access rules.
+
+When a recognized, checksum-valid COD26 favorites container is present, Quick
+Settings displays saved lists for PC and console input devices. Only populated
+lists are offered, with a separate Shortcuts tab for the older default set.
+Unresolved tokens are counted rather than guessed. Reading favorites changes
+neither their stored IDs nor their order in the configuration. The editor does
+not write the favorites container.

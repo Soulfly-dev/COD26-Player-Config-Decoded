@@ -36,7 +36,7 @@ const extraPaths = new Map();
 const mainPages = () => currentPages;
 const variantKey = p => p.ids.join("|");
 const picked = p => variants.get(variantKey(p)) || p.ids[0];
-const place = id => paths.get(id)?.find(p => p.rid.startsWith("S") && !blocked(p) && p.tab !== "Quick Settings") ||
+const place = id => mainPages().find(p => p.tab !== "Quick Settings" && !blocked(p) && p.ids.includes(id)) || paths.get(id)?.find(p => p.rid.startsWith("S") && !blocked(p) && p.tab !== "Quick Settings") ||
   paths.get(id)?.find(p => p.rid.startsWith("S") && !blocked(p)) || extraPaths.get(id) ||
   paths.get(id)?.find(p => !blocked(p));
 const readableValue = (id, v, p = place(id)) => developer ? v : Display.format(p || {rid:""},controls[id],v);
@@ -50,8 +50,8 @@ function accessibleDetail(details,page,id,c,navigation) {
       "Candidate name. This setting and its location are unconfirmed." : "Additional setting · Suggested location"));
   }
   if (!c || blocked(page)) {
-    const shortcut = data.extras.find(p => p.rid === shortcuts[page.rid]);
-    if (shortcut && !expanded) {
+    const shortcut = mainPages().find(p => p.rid === shortcuts[page.rid]) || data.extras.find(p => p.rid === shortcuts[page.rid]);
+    if (shortcut && !mainPages().includes(shortcut) && !expanded) {
       details.append(button("Show related settings", () => {
         $("hiddenSettings").checked = expanded = true;
         jump(shortcut);
@@ -217,11 +217,13 @@ const collapsed = new Set();
 const children = new Map();
 // Links are navigation shortcuts only. They select no record and assign no value.
 const shortcuts = {
-  S028:"O051", S080:"O074", S088:"S089", S123:"S124", S142:"O007",
+  S028:"O051", S080:"O074", S088:"S089", S123:"S128", S142:"O007", "S160-more":"S162",
   S184:"S185", S194:"S195", S314:"O099"
 };
 function jump(page, id) {
   if (expanded && !page.rid.startsWith("S") && !page.extra) page = extraPaths.get(id) || page;
+  page = mainPages().find(p => p.tab === page.tab && p.rid === page.rid && (!id || p.ids.includes(id))) ||
+    (id && mainPages().find(p => p.tab === page.tab && p.ids.includes(id))) || page;
   if (id && page.ids.includes(id)) variants.set(variantKey(page),id);
   collapsed.delete(groupKey(page));
   go(page.tab,page.subtab);
@@ -374,6 +376,17 @@ function control(page, id) {
     node.classList.add("trialField");
     name.append(el("div","meta guide",[c.trial.basis,rangeText(c.trial)].filter(Boolean).join(" · ")));
   }
+  if (!page.parent && page.variants && children.has(groupKey(page))) {
+    const group=groupKey(page), hidden=collapsed.has(group);
+    const toggle=button(hidden ? "Show related settings" : "Hide related settings",event=>{
+      event.stopPropagation();
+      if (hidden) collapsed.delete(group); else collapsed.add(group);
+      render(true);
+      $("list").querySelector('[data-rid="' + page.rid + '"]')?.focus();
+    },"groupToggle");
+    toggle.setAttribute("aria-expanded",String(!hidden));
+    name.append(toggle);
+  }
   node.append(name);
   const focus = () => showDetail(page,id,node);
   node.onclick = node.onfocusin = focus;
@@ -516,11 +529,21 @@ function render(keep = false) {
   $("experimental").checked = enabled;
   $("trialTitle").textContent = trialPages.length + " matching fields · " + (enabled ? "Trial edits enabled" : "Preview");
   $("trialHelp").textContent = "Use stored units. Ranges are estimates. Game acceptance is untested.";
-  currentPages = MenuState.visible(data.pages,data.extras,developer,expanded)
+  currentPages = MenuState.visible(data.pages,data.extras,developer,expanded,controls)
     .filter(p => developer || expanded || p.role !== "offmenu");
+  if (!developer) {
+    currentPages = MenuState.present(currentPages,controls);
+    const all = MenuState.present(MenuState.visible(data.pages,data.extras,false,true),controls);
+    currentPages = MenuState.quick(currentPages,all,data.favorites);
+  }
+  children.clear();
+  for (const p of currentPages) if (p.parent) children.set(groupKey(p),(children.get(groupKey(p)) || 0)+1);
   const visible = mainPages();
   const pages = tab === trialTab ? trialPages : tab === rawTab ? raw : visible.filter(p => p.tab === tab);
   const subs = [...new Set(pages.map(p => p.subtab))];
+  if (tab === "Quick Settings" && !developer && !query && data.favorites?.some(list=>list.occupied)) {
+    for (const list of data.favorites) if (list.occupied && !subs.includes(list.label)) subs.unshift(list.label);
+  }
   if (!subs.includes(sub)) sub = subs[0];
   $("title").textContent = query ? "Search results" : tab;
   $("subs").replaceChildren();
@@ -528,6 +551,10 @@ function render(keep = false) {
     $("subs").append(button(t || "General", () => {sub=t; render();}, t === sub ? "active" : ""));
   }
   list.replaceChildren();
+  const favoriteList = !query && !developer && tab === "Quick Settings" && data.favorites?.find(list=>list.label===sub);
+  if (favoriteList?.unresolved) list.append(el("p","muted footnote",
+    favoriteList.unresolved + " saved favorite" + (favoriteList.unresolved===1 ? "" : "s") +
+    " could not be linked to a verified record."));
   let group, first, preferred;
   const jumpMenu = $("jumpSection"), headings = [];
   jumpMenu.replaceChildren(new Option("Jump to section",""));
@@ -551,7 +578,7 @@ function render(keep = false) {
       const row = control(page, id);
       list.append(row.node);
       first ||= row.focus;
-      if (keep && prev?.id === id && prev.page === page) preferred = row.focus;
+      if (keep && prev?.id === id && prev.page.rid === page.rid && prev.page.tab === page.tab && prev.page.subtab === page.subtab) preferred = row.focus;
     }
   }
   jumpMenu.hidden = headings.length < 4;

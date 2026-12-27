@@ -38,14 +38,130 @@ const MenuState = (() => {
     });
     return results.concat(raw.filter(p => !matched.has(p.ids[0]) && p.terms.includes(query)));
   }
-  function visible(pages, extras, developer, expanded) {
+  function visible(pages, extras, developer, expanded, controls = {}) {
     if (!expanded && developer) return pages;
     const byAnchor = new Map();
-    for (const p of expanded ? extras : extras.filter(p => p.standard)) {
+    const currentMenuNames = new Set(["GyroBehaviorWeapon","GyroBehaviorWeaponSensitivityHip",
+      "GyroBehaviorWeaponSensitivityADS","GyroTurretVehicleEnabled"]);
+    for (const p of expanded ? extras : extras.filter(p => p.standard ||
+      (!developer && p.evidence==="suggested" && currentMenuNames.has(controls[p.ids[0]]?.name)))) {
       if (!byAnchor.has(p.after)) byAnchor.set(p.after,[]);
       byAnchor.get(p.after).push(p);
     }
     return pages.filter(p => p.rid.startsWith("S")).flatMap(p => [p,...(byAnchor.get(p.rid) || [])]);
+  }
+  // Presentation only. Keep the canonical menu IDs, exact selectors and writer rules intact.
+  // Current in-game captures supersede the older registry's layout, not its stored-value evidence.
+  function present(pages, controls) {
+    const movement = "Movement Behaviors", combat = "Combat Behaviors";
+    const motion = "Motion Sensor Function Aiming";
+    const weapon = "Motion Sensor Function: Weapon Control", camera = "Motion Sensor Function: Camera Control";
+    const zoom = "Motion Sensor Function Custom Sensitivity Per Zoom";
+    const flick = "Flick Stick Activation";
+    const byRid = new Map(pages.map(p => [p.rid,p]));
+    const moved = new Map();
+    const move = (rid, props) => {if (byRid.has(rid)) moved.set(rid,{...byRid.get(rid),...props});};
+    move("S174",{subtab:"Aiming",section:"Aiming"});
+    for (const rid of ["S122","S124","S125","S126","S127"]) move(rid,{
+      section:"Aiming",parent:rid === "S124" ? "" : "Look Inversion"});
+    move("S161",{subtab:"Combat",section:combat+" / More"});
+    move("S141",{section:camera});
+    move("S142",{section:camera,label:"Motion Sensor Function Advanced Settings"});
+    move("S187",{section:combat+" / More"});
+    move("O037",{section:movement+" / More",label:"Combat Roll Behavior"});
+    move("O041",{section:combat+" / More"});
+    for (let n=7;n<=29;n++) {
+      const rid="O"+String(n).padStart(3,"0");
+      move(rid,{section:motion,parent:n>=17 && n<=22 ? zoom : n>=26 ? flick : ""});
+    }
+    move("O016",{label:zoom});
+    move("O021",{label:"Motion Sensor Function ADS Sens. Multiplier (8x-9x Zoom)"});
+    const names = {
+      GyroBehaviorWeapon:[weapon,"Motion Sensor Function Behavior"],
+      GyroBehaviorWeaponSensitivityHip:[weapon,"Hip Sensitivity"],
+      GyroBehaviorWeaponSensitivityADS:[weapon,"ADS Sensitivity"],
+      AdsGyroSensitivityMultiplier:[motion,"Motion Sensor Function ADS Sensitivity Multiplier"],
+      GyroTurretVehicleEnabled:[motion,"Turret Vehicle Motion Controls"]
+    };
+    const named = new Map();
+    for (const p of pages) {
+      if (p.tab !== "Controller" || p.subtab !== "Aiming" || !p.ids.length) continue;
+      const name=controls[p.ids[0]]?.name;
+      if (p.extra && Object.hasOwn(names,name)) {
+        const [section,label] = names[name];
+        const row={...p,section,label};
+        named.set(name,row);
+        moved.set(p.rid,row);
+      }
+    }
+    // The old multiplier was only exposed in Quick Settings. Reuse its exact linked selector.
+    if (!named.has("AdsGyroSensitivityMultiplier") && byRid.has("S012")) {
+      const row={...byRid.get("S012"),rid:"S012-aiming",tab:"Controller",subtab:"Aiming",
+        section:motion,label:names.AdsGyroSensitivityMultiplier[1]};
+      named.set("AdsGyroSensitivityMultiplier",row);
+    }
+    const at = rid => moved.get(rid) || byRid.get(rid);
+    const gyro = [...Array.from({length:8},(_,i)=>at("O"+String(7+i).padStart(3,"0"))),
+      named.get("AdsGyroSensitivityMultiplier"),
+      ...Array.from({length:15},(_,i)=>at("O"+String(15+i).padStart(3,"0"))),
+      named.get("GyroTurretVehicleEnabled")].filter(Boolean);
+    const aims = [at("S174"), ...Array.from({length:8},(_,i)=>at("S"+(114+i))),
+      at("S124"),at("S122"),at("S125"),at("S126"),at("S127"),at("S123"),
+      ...Array.from({length:13},(_,i)=>at("S"+(128+i))),
+      named.get("GyroBehaviorWeapon"),named.get("GyroBehaviorWeaponSensitivityHip"),
+      named.get("GyroBehaviorWeaponSensitivityADS"),at("S141"),at("S142"),...gyro].filter(Boolean);
+    const advanced = byRid.has("S160") && {...byRid.get("S160"),rid:"S160-more",ids:[],variants:0,
+      label:"Movement Advanced Settings",evidence:"none",role:"header",parent:""};
+    const moveRows = [...Array.from({length:6},(_,i)=>at("S"+(155+i))),advanced,
+      ...Array.from({length:6},(_,i)=>at("S"+(162+i))),at("O037"),at("S168"),
+      ...Array.from({length:12},(_,i)=>at("S"+(143+i))),
+      ...Array.from({length:5},(_,i)=>at("S"+(169+i)))].filter(Boolean);
+    const splitMount = p => {
+      if (!p) return [];
+      // A missing or drifted descriptor must never redirect one row to the other.
+      return [["28B0BF82@0","Movement"],["3704E632@0","View"]].map(([key,suffix],index)=>({
+        ...p,rid:index ? "S187-view" : "S187",
+        label:"Weapon Mount Exit ("+suffix+")",variants:1,ids:p.ids.filter(id=>controls[id]?.key===key)
+      }));
+    };
+    const combatRows=[...Array.from({length:12},(_,i)=>at("S"+(175+i))),...splitMount(at("S187")),
+      at("S188"),at("S161"),at("S190"),at("S191"),at("S189"),at("S192"),at("O041"),
+      ...Array.from({length:6},(_,i)=>at("S"+(193+i)))].filter(Boolean);
+    // The extra records that are not in the capture are retained, never discarded.
+    const sections=new Map([["Aiming",aims],["Movement",moveRows],["Combat",combatRows]]);
+    const used=new Set([...aims,...moveRows,...combatRows].map(p=>p.rid));
+    const done=new Set();
+    return pages.flatMap(p => {
+      if (p.tab !== "Controller" || !sections.has(p.subtab)) return [p];
+      const result=[];
+      if (!done.has(p.subtab)) {
+        done.add(p.subtab);
+        result.push(...sections.get(p.subtab));
+      }
+      if (!used.has(p.rid)) result.push(p);
+      return result;
+    });
+  }
+  function quick(pages, all, favorites) {
+    if (!favorites?.some(list => list.occupied)) return pages;
+    const defaults = pages.filter(p => p.tab === "Quick Settings").map(p=>({...p,subtab:"Shortcuts"}));
+    const normal = pages.filter(p => p.tab !== "Quick Settings");
+    const saved = favorites.filter(list=>list.occupied).flatMap(list => {
+      const controller=list.label.endsWith("Controller");
+      const sections=new Map();
+      for (const id of list.ids) {
+        const candidates=[...normal,...all].filter(p=>!blocked(p) && p.ids.includes(id));
+        const source=candidates.find(p=>p.tab===(controller ? "Controller" : "Keyboard & Mouse")) ||
+          candidates.find(p=>p.tab!=="Quick Settings") || candidates[0];
+        if (!source) continue;
+        const section=source.tab==="Quick Settings" ? source.section : source.tab;
+        if (!sections.has(section)) sections.set(section,[]);
+        sections.get(section).push({...source,tab:"Quick Settings",subtab:list.label,section,parent:"",
+          ids:[id],variants:1, label:source.rid==="O002" ? "Controller Vibration (Handheld)" : source.label});
+      }
+      return [...sections.values()].flat();
+    });
+    return [...saved,...defaults,...normal];
   }
   function group(page) {
     return JSON.stringify([page.tab, page.subtab, page.parent || page.label]);
@@ -233,7 +349,7 @@ const MenuState = (() => {
     end.setUint32(16, offset, true);
     return [...parts, ...central, end];
   }
-  return {blocked, request, search, visible, group, percent, panel, accountName, account, switchPrompt, importNotes, localNote,
+  return {blocked, request, search, visible, present, quick, group, percent, panel, accountName, account, switchPrompt, importNotes, localNote,
     flow, next, busy, crc32, zip};
 })();
 if (typeof module !== "undefined") module.exports = MenuState;

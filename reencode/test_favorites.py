@@ -1,0 +1,57 @@
+"""Synthetic favorite containers; no account data or writes to favorites."""
+import struct
+import unittest
+import zlib
+
+import favorites
+import menu_editor as editor
+from identifiers import option_id
+from layouts import FAVORITES_ARCHIVE
+from test_stage import container
+from test_transfer import synthetic
+
+
+def with_favorites(data, entries, archive=FAVORITES_ARCHIVE):
+    buf = bytearray(container(519))
+    struct.pack_into("<Q", buf, 19, int(archive, 16))
+    for slot, token in entries:
+        struct.pack_into("<Q", buf, 38 + slot * 8, int(token, 16))
+    struct.pack_into("<I", buf, 12, zlib.crc32(buf[16:]))
+    return dict(data, **{favorites.FILE: bytes(buf)})
+
+
+class FavoritesTests(unittest.TestCase):
+    def test_resolve_independent_lists_and_leave_unknown_tokens_unresolved(self):
+        base = with_favorites(synthetic(), [
+            (0, option_id("look_horz_sens")),
+            (1, option_id("fov")),
+            (2, "0123456789ABCDEF"),
+            (3, option_id("look_horz_sens")),
+            (15, option_id("mouse_acceleration")),
+            (31, option_id("gyro_behavior_weapon_sensitivity_hip")),
+        ])
+        original = base.copy()
+        m = editor.model(base)
+        lists = m["favorites"]
+        self.assertEqual([(p["occupied"], len(p["ids"]), p["unresolved"]) for p in lists],
+                         [(4, 2, 1), (1, 1, 0), (1, 1, 0), (0, 0, 0)])
+        self.assertEqual([m["controls"][sid]["name"] for sid in lists[0]["ids"]],
+                         ["HorizontalStickSensitivity", "Fov"])
+        self.assertEqual(m["controls"][lists[2]["ids"][0]]["access"], "READ ONLY")
+        self.assertEqual(base, original)
+        self.assertNotIn("0123456789ABCDEF", str(lists))
+
+    def test_invalid_crc_unknown_schema_and_descriptor_drift(self):
+        data = synthetic()
+        entries = [(0, option_id("fov"))]
+        base = with_favorites(data, entries)
+        m = editor.model(base)
+        sid = m["favorites"][0]["ids"][0]
+        self.assertTrue(sid.endswith("Fov@1/f32"))
+        m["controls"][sid]["b"] += 1
+        self.assertEqual(favorites.lists(base, m["pages"] + m["extras"], m["controls"])[0]["unresolved"], 1)
+        bad = bytearray(base[favorites.FILE]); bad[50] ^= 1
+        # Optional favorites are not needed to render the standard menu.
+        self.assertEqual(favorites.lists(dict(base, **{favorites.FILE:bytes(bad)}), m["pages"], m["controls"]), [])
+        self.assertEqual(favorites.lists(with_favorites(data, entries, archive="0123456789ABCDEF"),
+                                         m["pages"], m["controls"]), [])

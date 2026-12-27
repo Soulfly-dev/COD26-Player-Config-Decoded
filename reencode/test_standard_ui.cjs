@@ -104,3 +104,53 @@ const page = {ids:Object.keys(controls)};
 assert.deepEqual(page.ids.map(id => Display.variant(page,id,controls)),
   ["Minimum Luminance","Quality","Warzone","Selected device"]);
 console.log("Passed MW4 roles and variant names");
+
+// Current capture corrects navigation only; separate Mount Exit rows use exact selectors.
+{
+  const MenuState=require("./menu/state.js");
+  const row=(rid,subtab,section,label,ids=[],parent="")=>({
+    rid,tab:"Controller",subtab,section,label,ids,parent,variants:ids.length,evidence:ids.length?"name":"none"
+  });
+  const controls={move:{key:"28B0BF82@0"},view:{key:"3704E632@0"},weapon:{
+    name:"GyroBehaviorWeaponSensitivityHip",access:"READ ONLY"},mouse:{key:"MouseAcceleration@1"}};
+  const rows=[
+    row("S114","Aiming","Aiming","Sensitivity Multiplier"),
+    row("S122","Aiming","Aiming","Look Inversion (On Foot)"),
+    row("S123","Aiming","Aiming","Aiming Advanced Settings"),
+    row("S124","Aiming","Aiming / More","Look Inversion"),
+    row("S128","Aiming","Aiming / More","ADS Transition Timing"),
+    row("S142","Aiming","Motion Sensor","Motion Sensor Advanced Settings"),
+    row("S143","Movement","Intelligent Movement","Sprint Assist"),
+    row("S155","Movement","Movement Behaviors","Slide/Dive Behavior"),
+    row("S160","Movement","Movement Behaviors","Parachute Automatic Behavior"),
+    row("S161","Movement","Movement Behaviors","Mantle Cancels Reload"),
+    row("S162","Movement","Movement Behaviors / More","Sprint/Tactical Sprint Behavior"),
+    row("S174","Combat","Combat Behaviors","Aim Down Sight Behavior"),
+    row("S187","Combat","Combat Behaviors / More","Weapon Mount Exit",["move","view"]),
+    {...row("H1","Aiming","Motion Sensor • Advanced","Old label",["weapon"]),extra:true},
+    row("S189","Combat","Combat Behaviors / More","Tac-Sprint Cancels Reload"),
+  ];
+  const shown=MenuState.present(rows,controls);
+  assert.equal(shown[0].rid,"S174");
+  assert.ok(shown.findIndex(p=>p.rid==="S124")<shown.findIndex(p=>p.rid==="S122"));
+  assert.equal(shown.find(p=>p.rid==="S122").parent,"Look Inversion");
+  assert.ok(shown.findIndex(p=>p.rid==="S155")<shown.findIndex(p=>p.rid==="S143"));
+  assert.equal(shown.find(p=>p.rid==="S161").subtab,"Combat");
+  assert.deepEqual(shown.filter(p=>p.rid.startsWith("S187")).map(p=>[p.label,p.ids]),[
+    ["Weapon Mount Exit (Movement)",["move"]],["Weapon Mount Exit (View)",["view"]]
+  ]);
+  const missing=MenuState.present(rows.map(p=>p.rid==="S187"?{...p,ids:["view"]}:p),controls);
+  assert.deepEqual(missing.find(p=>p.rid==="S187").ids,[]);
+  assert.deepEqual(missing.find(p=>p.rid==="S187-view").ids,["view"]);
+  assert.equal(shown.find(p=>p.rid==="H1").label,"Hip Sensitivity");
+  assert.equal(rows.find(p=>p.rid==="S174").subtab,"Combat");
+  assert.deepEqual(rows.find(p=>p.rid==="S187").ids,["move","view"]);
+  const favorites=[{label:"PC Controller",ids:["view","weapon"],occupied:3,unresolved:1}];
+  const quick=MenuState.quick(shown,shown,favorites);
+  assert.deepEqual(quick.filter(p=>p.tab==="Quick Settings").map(p=>[p.label,p.ids]),[
+    ["Weapon Mount Exit (View)",["view"]],["Hip Sensitivity",["weapon"]]
+  ]);
+  assert.equal(controls.weapon.access,"READ ONLY");
+  assert.equal(MenuState.quick(shown,shown,[]),shown);
+}
+console.log("Passed current controller navigation and read-only favorites projection");

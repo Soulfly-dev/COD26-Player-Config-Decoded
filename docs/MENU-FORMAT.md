@@ -32,3 +32,11 @@ Include the trailing underscore. The two downs tokens end with `downs_mp` and `d
 The `shader_quality`, `texture_res` and `reflection_probes_quality` names all match IDs in the quality block. Their COD26 code bytes are 3, 1 and 2 respectively. A name match does not prove what a particular code means in the UI.
 
 The public COD26 archive contains text views. Newly listed numeric IDs are limited to full name matches. Anyone can recompute the IDs from these labels. The separate comparison to the original COD26 binary files requires those files. The COD25 binaries are included in the public archive and can be checked directly.
+
+The editor uses the verified COD26 archive identifier and payload CRC to read
+the four 15-slot favorites lists. Historical registry tokens resolve only to
+unambiguous primary selectors already linked to an editor row. Explicit current
+signature aliases cover known input, FOV, mouse acceleration, film grain and
+weapon motion-sensor favorites. Zero slots are ignored and unknown or ambiguous
+tokens are reported as unresolved. This is a read-only navigation feature, not
+a favorites writer or a new permission to edit values.
