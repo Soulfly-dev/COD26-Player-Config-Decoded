@@ -858,6 +858,42 @@ class Http(Base):
                 self.assertEqual((status, preview["values"][X]), (200, "1.75"))
                 self.assertEqual(send("restore", {"file": "missing.zip"})[0], 400)
 
+    def test_duplicate_zip_names_select_the_listed_download(self):
+        app = self.ready()
+        _, send, _ = self.start(app)
+        folders = [self.tmp / "Downloads", self.tmp / "OneDrive" / "Downloads"]
+        for folder in folders:
+            folder.mkdir(parents=True)
+        name = "COD26-Share.zip"
+        original = live.shared_zip(app.session.data)
+        changed = live.shared_zip(editor.assemble(app.session.data, None, REQUEST)[0])
+        for index, (folder, raw) in enumerate(zip(folders, (original, changed))):
+            path = folder / name
+            path.write_bytes(raw)
+            os.utime(path, (1700000000 + index * 60,) * 2)
+        with mock.patch.object(live, "downloads_dirs", return_value=folders):
+            status, listed = send("import-downloads", {})
+            self.assertEqual(status, 200)
+            newest, older = listed["files"]
+            self.assertNotEqual(newest["source"], older["source"])
+            for entry, value in [(newest, "1.75"), (older, "2.5")]:
+                status, preview = send("restore", {"file": name, "source": entry["source"]})
+                self.assertEqual((status, preview["values"][X]), (200, value))
+            self.assertEqual(send("restore", {"file": name})[0], 400)
+            (folders[1] / name).unlink()
+            self.assertEqual(send("restore", {"file": name, "source": newest["source"]})[0], 400)
+
+    def test_download_scan_and_read_use_the_same_preferred_account(self):
+        plant(self.live, OTHER)
+        raw = live.folder_zip(self.live)
+        folder = self.tmp / "Downloads"
+        folder.mkdir()
+        (folder / "players.zip").write_bytes(raw)
+        with mock.patch.object(live, "downloads_dirs", return_value=[folder]):
+            self.assertEqual(live.scan_import_downloads(), [])
+            [entry] = live.scan_import_downloads(prefer=ACCOUNT)
+            self.assertEqual(live.read_import_download_bytes(entry["file"], entry["source"], ACCOUNT), raw)
+
     def test_experimental_pins_survive_a_relaunch(self):
         before = tree(self.live)
         app = self.ready()

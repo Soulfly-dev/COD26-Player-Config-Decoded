@@ -17,7 +17,7 @@ assert.match(portable, /importZipChoose/);
 assert.doesNotMatch(portable, /button\("Back", importModes\)/);
 assert.doesNotMatch(portable, /From your archive/);
 assert.match(portable, /api\("import-downloads"/);
-assert.match(portable, /api\("restore",\{file:entry\.file\}\)/);
+assert.match(portable, /api\("restore",\{file:entry\.file,source:entry\.source\}\)/);
 assert.doesNotMatch(portable, /Choose players folder/);
 assert.doesNotMatch(portable, /api\("restore",\{archive:entry\.id\}\)/);
 assert.match(portable, /compatible settings/);

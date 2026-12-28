@@ -19,6 +19,7 @@ import tempfile
 import threading
 import traceback
 import zipfile
+import zlib
 from collections import Counter
 
 import menu_editor as editor
@@ -870,7 +871,13 @@ def import_zip_kind_path(path, prefer=None, raw=None):
         source = path if raw is None else io.BytesIO(raw)
         with zipfile.ZipFile(source) as z:
             if presets.SHARE_FILE in z.namelist():
-                body = raw if raw is not None else path.read_bytes()
+                if raw is None:
+                    with path.open("rb") as stream:
+                        body = stream.read(FOLDER_LIMIT + 1)
+                    if len(body) > FOLDER_LIMIT:
+                        return None
+                else:
+                    body = raw
                 try:
                     if presets.read_share_sheet(body) is not None:
                         return "share"
@@ -878,67 +885,77 @@ def import_zip_kind_path(path, prefer=None, raw=None):
                     return None
             parse_players_zip(z, prefer, read=False)
             return "players"
-    except ERRORS:
+    except ERRORS + (RuntimeError, EOFError, zipfile.LargeZipFile, zlib.error):
         return None
 
 
 IMPORT_SCAN_LIMIT = 40
 
 
-def scan_import_downloads(limit=IMPORT_SCAN_LIMIT):
+def download_source(path, info):
+    """Distinguish same-named downloads without sending local paths to the page."""
+    version = str((info.st_mtime_ns, info.st_size)).encode()
+    return stage.fingerprint(os.fsencode(path) + b"\0" + version)
+
+
+def scan_import_downloads(limit=IMPORT_SCAN_LIMIT, prefer=None):
     pending = []
     seen = set()
     for folder in downloads_dirs():
         try:
             for path in folder.glob("*.zip"):
-                key = os.path.normcase(str(path.resolve()))
-                if key in seen:
-                    continue
-                seen.add(key)
                 try:
+                    if is_link(path) or not path.is_file():
+                        continue
                     st = path.stat()
                 except OSError:
                     continue
-                if path.is_file():
-                    pending.append((st.st_mtime, path))
+                key = os.path.normcase(str(path))
+                if key in seen:
+                    continue
+                seen.add(key)
+                if 0 < st.st_size <= FOLDER_LIMIT:
+                    pending.append((st, path))
         except OSError:
             continue
-    pending.sort(key=lambda item: item[0], reverse=True)
+    pending.sort(key=lambda item: item[0].st_mtime_ns, reverse=True)
     found = []
-    for mtime, path in pending:
-        try:
-            st = path.stat()
-        except OSError:
-            continue
-        try:
-            kind = import_zip_kind_path(path)
-        except OSError:
-            continue
+    for st, path in pending:
+        kind = import_zip_kind_path(path, prefer)
         if not kind:
             continue
-        stamp = datetime.datetime.fromtimestamp(mtime)
-        found.append(dict(file=path.name, modified=stamp.strftime("%Y-%m-%d %H:%M"),
+        try:
+            stamp = datetime.datetime.fromtimestamp(st.st_mtime)
+        except (ValueError, OverflowError, OSError):
+            continue
+        found.append(dict(file=path.name, source=download_source(path, st), modified=stamp.strftime("%Y-%m-%d %H:%M"),
                           kind=kind, label="Shared settings" if kind == "share" else "Players folder"))
         if len(found) >= limit:
             break
     return found
 
 
-def read_import_download_bytes(name):
-    check(isinstance(name, str) and name and "/" not in name and "\\" not in name and name not in (".", ".."),
-          "Invalid import file name.")
+def read_import_download_bytes(name, source=None, prefer=None):
+    check(isinstance(name, str) and name.lower().endswith(".zip") and not any(c in name for c in "/\\:\0")
+          and (source is None or isinstance(source, str)), "Invalid import file name.")
+    matches = []
     for folder in downloads_dirs():
         path = folder / name
         try:
-            resolved = path.resolve()
+            if is_link(path) or not path.is_file() or path.resolve().parent != folder.resolve():
+                continue
+            info = path.stat()
+            if source is None or download_source(path, info) == source:
+                matches.append((path, info))
         except OSError:
             continue
-        if not resolved.is_file() or resolved.parent.resolve() != folder.resolve():
-            continue
-        raw = resolved.read_bytes()
-        check(accepts_import_zip(raw), "That ZIP is not a compatible settings file.")
-        return raw
-    raise ValueError("That ZIP was not found in Downloads.")
+    check(len(matches) == 1, "That ZIP moved, changed or has a duplicate. Reopen Import or choose a ZIP.")
+    path, info = matches[0]
+    check(0 < info.st_size <= FOLDER_LIMIT, "That ZIP is empty or too large.")
+    with path.open("rb") as stream:
+        raw = stream.read(FOLDER_LIMIT + 1)
+    check(len(raw) == info.st_size and accepts_import_zip(raw, prefer), "That ZIP is not a compatible settings file.")
+    return raw
 
 
 def players_zip(session, stores, folder=None):

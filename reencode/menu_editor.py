@@ -290,14 +290,14 @@ def server(data=None, donor=None, root=None, app=None):
             try:
                 if isinstance(body, bytes):
                     raw = body
-                elif isinstance(body, dict) and set(body) == {"file"}:
-                    raw = live.read_import_download_bytes(body["file"])
+                elif isinstance(body, dict) and set(body) in ({"file"}, {"file", "source"}):
+                    raw = live.read_import_download_bytes(body["file"], body.get("source"), session.account)
                 elif isinstance(body, dict) and set(body) == {"archive"}:
                     raw = None
                     account, files = app.imported(body["archive"])
                 else:
                     check(False, "Invalid import request.")
-                if isinstance(body, bytes) or (isinstance(body, dict) and set(body) == {"file"}):
+                if raw is not None:
                     sheet = presets.read_share_sheet(raw)
                     if sheet is not None:
                         exclusions = sheet.get("exclusions")
@@ -340,7 +340,7 @@ def server(data=None, donor=None, root=None, app=None):
             return dict(archives=app.archives())
         if part == "import-downloads":
             check(body == {}, "Invalid request.")
-            return dict(files=live.scan_import_downloads())
+            return dict(files=live.scan_import_downloads(prefer=session.account))
         if part == "backup":
             check(isinstance(body, dict) and set(body) == {"name"}, "Invalid backup request.")
             return app.backup(body["name"])

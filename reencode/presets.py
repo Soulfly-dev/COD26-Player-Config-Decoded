@@ -695,7 +695,12 @@ def collect_share(model, rows, exclusions=()):
 def share_zip(model, rows, exclusions=()):
     values, summary = collect_share(model, rows, exclusions)
     check(values, "No supported settings to share.")
-    body = stage.canonical(dict(exclusions=summary["exclusions"], format=SHARE_VERSION, values=values)).encode("utf-8")
+    # Default privacy exclusions are implicit on import. Preserve the two-key v2
+    # document for recipients who still use the original v2 reader.
+    sheet = dict(format=SHARE_VERSION, values=values)
+    if summary["presets"]:
+        sheet["exclusions"] = summary["exclusions"]
+    body = stage.canonical(sheet).encode("utf-8")
     stream = BytesIO()
     with zipfile.ZipFile(stream, "w") as z:
         z.writestr(zipfile.ZipInfo(SHARE_FILE), body, compress_type=zipfile.ZIP_DEFLATED)

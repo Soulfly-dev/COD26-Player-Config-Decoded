@@ -254,6 +254,11 @@ function shareDialog() {
   if (n) $("changes").append(el("p","muted","Includes your " + n + " pending change" + (n === 1 ? "" : "s") + "."));
   preview();
 }
+const created = text => text ? text.slice(0,10) + " " + text.slice(11,16).replace("-",":") : "";
+function archiveLabel(label) {
+  const swap = /^before swap - (\d+) changes?/.exec(label);
+  return swap ? "Before swap · " + swap[1] + (swap[1] === "1" ? " change" : " changes") : label;
+}
 async function sendZip(blob) {
   if (blob.size > FOLDER_LIMIT) throw Error("That file is too large for a players folder.");
   const response = await fetch("restore",{method:"POST",headers:{"Content-Type":"application/zip"},body:blob});
@@ -291,7 +296,7 @@ async function importDialog() {
     const {files} = await api("import-downloads",{});
     if (!list.isConnected) return;
     const picks = files.map(entry => {
-      const pick = button(entry.file, () => run("the ZIP", () => api("restore",{file:entry.file})), "importZipPick");
+      const pick = button(entry.file, () => run("the ZIP", () => api("restore",{file:entry.file,source:entry.source})), "importZipPick");
       pick.append(el("span","meta",[entry.modified, entry.label].filter(Boolean).join(" · ")));
       return pick;
     });
@@ -308,74 +313,75 @@ function importPreview(result) {
   const locked = [...new Set(result.presets || [])];
   const state = {exclusions:[], tab:"", moreOpen: locked.length > 0};
   const trials = new Set(result.experimental || []);
-  let choices = new Map();
-  function applyImportRow(id, v, on) {
-    if (!on) {
-      if (changes.get(id) === v) changes.delete(id);
-      if (result.choices?.[id]) delete controls[id].incoming;
-      if (result.companions?.[id]) delete controls[id].companion;
-      return;
-    }
-    if (trials.has(id) && controls[id].current !== v) {
-      enabled = true;
-      $("experimental").checked = true;
-    }
-    if (result.choices?.[id]) controls[id].incoming = {value:v, record:result.choices[id]};
-    else delete controls[id].incoming;
-    if (result.companions?.[id]) controls[id].companion = {value:v, flags:result.companions[id]};
-    else delete controls[id].companion;
-    if (controls[id].current === v) changes.delete(id); else changes.set(id, v);
-  }
+  // Keep the preview anchored to the draft as it was when this ZIP opened.
+  // The live draft changes on every toggle and cannot serve as the comparison baseline.
+  const initialEnabled = enabled;
+  const rows = Object.entries(result.values).filter(([id,v]) => v !== value(id)).map(([id,v]) => ({
+    id, v, before:value(id), conflict:changed(id), incoming:controls[id].incoming,
+    companion:controls[id].companion, categories:[...settingCategories(id)],
+    picked:!changed(id) && !result.choices?.[id] && !trials.has(id)
+  }));
+  let visible, bulk;
   function refresh() {
-    for (const [id, input] of choices) applyImportRow(id, result.values[id], input.checked);
+    let useTrials = initialEnabled;
+    for (const row of rows) {
+      const {id, v} = row, c = controls[id], take = row.visible && row.picked;
+      const next = take ? v : row.before;
+      if (take && trials.has(id) && v !== c.current) useTrials = true;
+      const incoming = take ? (result.choices?.[id] && {value:v, record:result.choices[id]}) : row.incoming;
+      const companion = take ? (result.companions?.[id] && {value:v, flags:result.companions[id]}) : row.companion;
+      if (incoming) c.incoming = incoming; else delete c.incoming;
+      if (companion) c.companion = companion; else delete c.companion;
+      if (take ? next !== c.current : row.conflict) changes.set(id, next);
+      else changes.delete(id);
+    }
+    for (const {input, members} of bulk) {
+      input.checked = members.every(row => row.picked);
+      input.indeterminate = !input.checked && members.some(row => row.picked);
+    }
+    enabled = $("experimental").checked = useTrials;
     render(true);
   }
-  function excludedCategories() {
-    return new Set([...locked, ...state.exclusions]);
-  }
-  function currentEntries() {
-    const skip = excludedCategories();
-    return Object.entries(result.values).filter(([id,v]) =>
-      v !== value(id) && ![...settingCategories(id)].some(cat => skip.has(cat)));
+  function includeGroup(label, matches) {
+    const members = visible.filter(row => !row.conflict && matches(row.id));
+    if (!members.length) return;
+    const group = checks("Include " + members.length + " " + label + " without conflicts",false,() => {
+      for (const row of members) row.input.checked = row.picked = group.input.checked;
+      refresh();
+    });
+    bulk.push({input:group.input, members});
+    $("changes").append(group.label);
   }
   function draw() {
-    const entries = currentEntries();
-    choices = new Map();
-    const savedCount = entries.filter(([id]) => result.choices?.[id] && !changed(id)).length;
+    const skip = new Set([...locked, ...state.exclusions]);
+    visible = rows.filter(row => {
+      row.visible = !row.categories.some(cat => skip.has(cat));
+      return row.visible;
+    });
+    bulk = [];
     modal("Preview import", "");
     if (result.shared) {
       $("changes").append(el("p","summary",result.shared + " in the ZIP · " +
-        Object.keys(result.values).length + " compatible · " + entries.length + " differences"));
+        Object.keys(result.values).length + " compatible · " + visible.length + " differences"));
     }
     $("dialog").classList.add("shareWide");
     if (catalog.length) $("changes").append(exclusionPanel(state, draw, {catalog, locked}));
-    const trialCount = entries.filter(([id]) => trials.has(id) && !changed(id)).length;
-    if (trialCount) {
-      const trialsCheck = checks("Include " + trialCount + " experimental changes without conflicts",false,() => {
-        for (const [id,input] of choices) if (trials.has(id) && !changed(id)) input.checked = trialsCheck.input.checked;
+    includeGroup("experimental changes", id => trials.has(id));
+    includeGroup("copied choices", id => result.choices?.[id]);
+    for (const item of visible) {
+      const {id, v} = item;
+      const {input} = checks("", item.picked, () => {
+        item.picked = input.checked;
         refresh();
       });
-      $("changes").append(trialsCheck.label);
-    }
-    if (savedCount) {
-      const all = checks("Include " + savedCount + " copied choices without conflicts",false,() => {
-        for (const [id,input] of choices) if (result.choices?.[id] && !changed(id)) input.checked = all.input.checked;
-        refresh();
-      });
-      $("changes").append(all.label);
-    }
-    for (const [id,v] of entries) {
-      const picked = changes.has(id) ? changes.get(id) === v
-        : !changed(id) && !result.choices?.[id] && !trials.has(id);
-      const {input} = checks("", picked, refresh);
+      item.input = input;
       input.setAttribute("aria-label","Import " + pageName(id));
-      const row = showChange(id, value(id), v, false);
+      const row = showChange(id, item.before, v, false);
       if (trials.has(id)) row.firstElementChild.append(el("span","meta","Experimental · opt in"));
       if (result.choices?.[id]) row.firstElementChild.append(el("span","meta","Copied choice"));
       if (result.companions?.[id]) row.firstElementChild.append(el("span","meta","Also copies the game's changed-setting flag"));
-      if (changed(id)) row.classList.add("conflict");
+      if (item.conflict) row.classList.add("conflict");
       row.prepend(input);
-      choices.set(id,input);
     }
     if (result.omissions?.length) {
       const details = el("details","panelNote");

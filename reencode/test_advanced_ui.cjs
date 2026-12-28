@@ -42,6 +42,7 @@ class Node {
   querySelectorAll(selector) { return this.all().filter(n => n.matches(selector)); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   focus() { document.activeElement = this; }
+  get isConnected() { return [...ids.values()].some(root => root === this || root.contains(this)); }
   get firstElementChild() { return this.children[0]; }
   get text() { return this.textContent + this.children.map(n => n.text ?? n.textContent ?? "").join(""); }
 }
@@ -255,7 +256,10 @@ for (const setup of ['$("search").value="sensitivity"; render()',
   assert.equal(list.querySelectorAll(".child,.parent").length, 0);
 }
 run("filterState=emptyFilters(); render()");
-for (const file of ["index.html", "menu.js", "state.js", "display.js", "portable.js"])
+// The routing table in state.js consumes historical keys. Only current labels may reach the UI.
+for (const page of [...context.model.pages, ...context.model.extras])
+  assert.doesNotMatch(S.shareCategoryKey(page), /october/i);
+for (const file of ["index.html", "menu.js", "display.js", "portable.js"])
   assert.doesNotMatch(read(file), /october/i, file);
 // A link to a hidden setting turns Hidden settings on and lands on that setting.
 {
@@ -327,21 +331,88 @@ console.log("Passed Advanced bar mouse and keyboard operation");
     experimental:[fov,conflict], choices:{[delay]:{choice:"example"}}};
   context.conflict = conflict;
   run('changes.set(conflict,"0.002"); importPreview(preview)');
-  const include = $("changes").querySelectorAll(".checkLine"), apply = $("actions").children.at(-1);
-  assert.equal(apply.textContent,"Add to draft (1)");
-  assert.equal(include.length,2);
-  for (const option of include) {
-    option.firstElementChild.checked = true;
-    option.firstElementChild.onchange();
-  }
-  assert.equal(apply.textContent,"Add to draft (3)");
-  assert.equal(run("enabled"),false);
-  apply.onclick();
-  assert.equal(run("enabled"),true);
+  const include = $("changes").querySelectorAll(".checkLine");
+  const toggle = (input, on) => { input.checked = on; input.onchange(); };
+  assert.equal($("actions").children.length, 0);
+  assert.equal(run("changes.size"), 2);
+  assert.equal(run("changes").get(ordinary), "105");
+  assert.equal(run("enabled"), false);
+  assert.equal(include.length, 2);
+  for (const option of include) toggle(option.firstElementChild, true);
+  assert.equal(run("enabled"), true);
   const plan = run("MenuState.request(controls,changes,enabled)");
   assert.equal(plan.experimental[fov],"120");
   assert.equal(plan.experimental[conflict],"0.002");
   assert.equal(plan.choices[delay].choice,"example");
   assert.equal(plan.edits[ordinary],"105");
+  const conflictInput = $("changes").querySelector(".conflict").firstElementChild;
+  toggle(conflictInput, true);
+  assert.equal(run("changes.get(conflict)"), "0.001");
+  toggle(conflictInput, false);
+  assert.equal(run("changes.get(conflict)"), "0.002");
+  for (const option of include) toggle(option.firstElementChild, false);
+  assert.equal(run("changes.size"), 2);
+  assert.equal(run("enabled"), false);
+  assert.equal(context.model.controls[delay].incoming, undefined);
+
+  // A fresh preview may overlap an earlier copied choice. Switching tabs, excluding a category
+  // and undoing an override must all preserve its original record and any companion flag.
+  const view = {id:"Graphics|View", label:"View", group:"Graphics"};
+  const mouse = {id:"Keyboard & Mouse|Mouse", label:"Mouse", group:"Keyboard & Mouse"};
+  context.preview = {shared:1, values:{[ordinary]:"105"}, catalog:[view,mouse]};
+  run("changes.clear(); importPreview(preview)");
+  const panel = () => $("changes").querySelector(".excludeMore");
+  const tab = index => panel().querySelectorAll("button")[index].onclick();
+  const exclude = on => toggle(panel().querySelector("input"), on);
+  const change = () => $("changes").querySelector(".change");
+  assert.equal(run("changes").get(ordinary), "105");
+  tab(1);
+  assert.equal(change().firstElementChild.checked, true);
+  assert.doesNotMatch($("changes").text, /october/i);
+  tab(0);
+  exclude(true);
+  assert.equal(change(), null);
+  assert.equal(run("changes.size"), 0);
+  exclude(false);
+  assert.equal(run("changes").get(ordinary), "105");
+  toggle(change().firstElementChild, false);
+  tab(1);
+  assert.equal(change().firstElementChild.checked, false);
+  assert.equal(run("changes.size"), 0);
+
+  context.ordinary = ordinary;
+  const c = context.model.controls[ordinary];
+  const prior = c.incoming = {value:"100",record:{choice:"prior"}};
+  const flag = c.companion = {value:"100",flags:{example:"1"}};
+  run('changes.set(ordinary,"100"); importPreview(preview)');
+  assert.equal(c.incoming, prior);
+  toggle(change().firstElementChild, true);
+  assert.equal(c.incoming, undefined);
+  assert.equal(c.companion, undefined);
+  exclude(true);
+  assert.equal(run("changes.get(ordinary)"), "100");
+  assert.equal(c.incoming, prior);
+  assert.equal(c.companion, flag);
 }
-console.log("Passed shared setting opt-ins and conflicting draft protection");
+console.log("Passed immediate import, exclusions, opt-ins and conflicting draft protection");
+
+async function archiveList() {
+  context.archive = {id:"local", label:"before swap - 2 changes (trial-1)", accounts:["1234567"],
+    created:"2026-12-26 12-30-00", restore:{eligible:true}};
+  run('data.live={mode:"live",account:"1234567"}; api=async part=>part==="archives" ? {archives:[archive]} : archive.restore');
+  await run("restoreBackupDialog()");
+  const pick = $("changes").querySelector(".archivePick");
+  assert.ok(pick, $("changes").text);
+  assert.match(pick.text, /Before swap · 2 changes/);
+  assert.match(pick.text, /2026-12-26 12:30/);
+  await pick.onclick();
+  assert.equal($("dialogTitle").textContent, "Restore this backup?");
+  assert.match($("changes").text, /2026-12-26 12:30/);
+  const confirm = $("changes").querySelector(".checkLine").firstElementChild;
+  assert.equal($("actions").children.at(-1).disabled, true);
+  confirm.checked = true;
+  confirm.onchange();
+  assert.equal($("actions").children.at(-1).disabled, false);
+  console.log("Passed populated archive list and restore confirmation");
+}
+archiveList().catch(error => { console.error(error); process.exitCode = 1; });
