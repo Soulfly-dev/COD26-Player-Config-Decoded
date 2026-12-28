@@ -984,14 +984,15 @@ class Http(Base):
         for bad in ({"ids": ["missing"], "starred": True}, {"ids": [], "starred": True}, {"ids": plain, "starred": True},
                     {"ids": [plain], "starred": 1}, {"ids": [plain], "pinned": True}):
             self.assertEqual(send("stars", bad)[0], 400)
-        # A new launch has a new address and reads the same lists.
+        # A new launch re-reads live favorites; removals for settings still favorited in-game do not carry over.
         again = self.ready()
         netloc = self.netloc
         send = self.start(again)[1]
         self.assertNotEqual(self.netloc, netloc)
-        self.assertEqual(send("state")[1]["stars"], dict(first, added=[plain], removed=[seed]))
+        self.assertEqual(send("state")[1]["stars"], dict(first, added=[plain], removed=[]))
         # Dropping the user's own star leaves no removal behind. Starring a removed favorite brings it back.
-        self.assertEqual(again.star([plain], False), {"added": [], "removed": [seed]})
+        self.assertEqual(again.star([plain], False), {"added": [], "removed": []})
+        self.assertEqual(again.star([seed], False), {"added": [], "removed": [seed]})
         self.assertEqual(again.star([seed], True), {"added": [seed], "removed": []})
         self.assertEqual(tree(self.live), before)
 

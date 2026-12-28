@@ -590,6 +590,26 @@ def load_stars(path):
                       set(entry) == {"added", "removed"} and all(map(is_ids, entry.values())))
 
 
+def reconcile_quick_stars(data_root, account, seeds):
+    """Drop editor-only removals for settings the game still favorites on this retrieve."""
+    path = data_root / "stars.json"
+    if not path.is_file():
+        return
+    try:
+        saved = load_stars(path)
+    except ValueError:
+        return
+    mine = saved.get(account)
+    if not isinstance(mine, dict):
+        return
+    keep = set(seeds)
+    removed = [sid for sid in mine.get("removed", ()) if sid not in keep]
+    if removed == list(mine.get("removed", ())):
+        return
+    saved[account] = dict(mine, removed=removed)
+    write_json(path, saved)
+
+
 def history(data_root, account, live):
     """Complete snapshots for this account and players folder, newest first."""
     found = []
@@ -1146,6 +1166,7 @@ def capture(job, data_root, live, account, accounts=(), selected=None):
         job.tick()
     job.say("Comparing with previous settings")
     model = editor.model(data)
+    reconcile_quick_stars(data_root, account, favorites.seeds(model))
     compared, before = baseline(data_root, account, live, path, known)
     try:
         flags = game_flags(model, before, data) if before else []

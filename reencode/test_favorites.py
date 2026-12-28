@@ -71,3 +71,18 @@ class FavoritesTests(unittest.TestCase):
         self.assertEqual(favorites.lists(dict(base, **{favorites.FILE:bytes(bad)}), m["pages"], m["controls"]), [])
         self.assertEqual(favorites.lists(with_favorites(data, entries, archive="0123456789ABCDEF"),
                                          m["pages"], m["controls"]), [])
+
+    def test_handheld_favorite_stays_in_quick_settings_list(self):
+        base = with_favorites(synthetic(), [
+            (0, option_id("rumble")),
+            (1, option_id("rumble_handheld")),
+            (2, option_id("look_horz_sens")),
+        ])
+        pad = dict(base, **{"g.cod26.1.0.l.txt": base["g.cod26.1.0.l.txt"].replace(
+            b"EnableGamepad@0;57752;48403 = false", b"EnableGamepad@0;57752;48403 = true")})
+        resolved = favorites.lists(pad, editor.model(pad)["pages"] + editor.model(pad)["extras"],
+                                   editor.model(pad)["controls"])[0]["ids"]
+        shown = favorites.shown(editor.model(pad))[0]["ids"]
+        self.assertEqual(shown, resolved)
+        self.assertEqual([editor.model(pad)["controls"][sid]["name"] for sid in shown],
+                         ["Rumble", "Rumble_Handheld", "HorizontalStickSensitivity"])
