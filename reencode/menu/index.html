@@ -63,15 +63,17 @@
   <div id="hero" hidden></div>
   <div class="title"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close">×</button></div>
   <div id="message"></div><div id="changes"></div><div id="actions"></div>
-  <section id="layer" hidden role="dialog" aria-modal="true" aria-labelledby="layerTitle">
-    <div class="card" tabindex="-1">
-      <h3 id="layerTitle"></h3>
-      <div id="layerGauge" class="gauge"><progress max="100"></progress>
+  <section id="layer" hidden aria-labelledby="layerTitle" tabindex="-1">
+    <div id="layerBody">
+      <h3 id="layerTitle">Verifying config</h3>
+      <div id="layerGauge" class="gauge"><div class="track"><progress max="100"></progress></div>
         <div class="gaugeText"><span role="status"></span><span class="count"></span></div></div>
-      <div id="layerBody"></div>
-      <div id="layerActions" class="actions"></div>
     </div>
   </section>
+</dialog>
+<dialog id="shareOverlay" aria-labelledby="shareTitle">
+  <div class="title"><h2 id="shareTitle">Share config</h2><button type="button" id="shareClose" aria-label="Close share">×</button></div>
+  <div id="shareBody"></div>
 </dialog>
 <div id="boot" role="dialog" aria-modal="true" aria-labelledby="bootTitle">
   <div class="card" tabindex="-1">

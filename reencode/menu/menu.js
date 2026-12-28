@@ -958,15 +958,20 @@ function showChange(id, before, after, removable) {
   return row;
 }
 function review() {
+  const frame = $("dialog");
+  frame.classList.add("configFlow");
+  frame.style.setProperty("--list-height", Math.min(6, Math.max(1, changes.size)) * 72 + "px");
+  frame.style.setProperty("--detail-height", developer ? "125px" : "0px");
   const hasTrial = [...changes].some(([id,v]) => needsTrial(id,v));
   modal("Review changes", hasTrial ?
-    "Includes experimental edits. Game acceptance is untested." : changes.size ?
+    "Includes experimental edits. Game acceptance is untested." : live() ?
+    "Generate config verifies your settings. Only Swap installs them." : changes.size ?
     "Check your changes before generating a private copy. Your original settings stay unchanged." :
     "Generate a copy of your current settings without any changes.",
     [button("Generate config",build,"primary")]);
   for (const [id, next] of changes) showChange(id,controls[id].current,next,true);
 }
-let flow = MenuState.flow(), generation = 0, panelStatus, verifyButton, swapGauge, restoreMeta = null;
+let flow = MenuState.flow(), generation = 0, panelStatus, swapGauge, restoreMeta = null;
 const wait = ms => new Promise(done => setTimeout(done, ms));
 async function api(path, body, fallback = "The editor did not respond.") {
   const response = await fetch(path, body === undefined ? {cache:"no-store"} :
@@ -1039,12 +1044,27 @@ function facts(rows) {
   return box;
 }
 async function build() {
-  send({type:"build"});
-  modal("Generating config", "Creating and verifying a private copy of your settings…");
+  if (flow.view !== "editing") return;
+  send({type:"verify"});
+  const start = Date.now();
   try {
     const request = changes.size ? MenuState.request(controls,changes,enabled) : {original:true};
-    const answer = await api("build", request, "The config could not be verified.");
-    send({type:"built", panel:MenuState.panel(answer, data.live)});
+    // Offline ZIPs need an output trial. Live settings remain in memory until Swap.
+    const trial = live() ? null : await api("build", request);
+    const {job} = await api("verify", trial ? {trial:trial.trial} : {changes:request});
+    if (!job) throw Error("Verification did not start.");
+    const done = await follow(job);
+    if (!done) return;
+    if (done.status !== "done" || done.result?.ok !== true) {
+      const failed = done.result?.checks?.find(c => !c.ok);
+      throw Error(done.error || failed?.detail || failed?.label || "Verification failed.");
+    }
+    if (!trial && done.result.preview !== job) throw Error("The verified preview is missing.");
+    // Give the progress bar time to reach its final state even for a very quick job.
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      await wait(Math.max(160, 420 - (Date.now() - start)));
+    }
+    send({type:"verified", id:job, panel:MenuState.panel(trial || done.result, data.live)});
   } catch (error) {
     send({type:"failed", error:error.message});
     let message = error.message;
@@ -1053,7 +1073,9 @@ async function build() {
         message = message.replaceAll(id,showName(id)).replaceAll(controls[id].key,showName(id));
       }
     }
-    modal("Build incomplete",message,[button("Review changes",review)]);
+    const retry = button("Review changes",review,"primary");
+    modal("Verification failed",message,[retry]);
+    retry.focus();
   }
 }
 function restoreTrial(p) {
@@ -1063,16 +1085,15 @@ function swapPanel(p) {
   const restoring = restoreTrial(p);
   const swap = button("Swap", () => restoring ? confirmRestoreSwap(p) : swapConfig(p), "primary");
   swap.disabled = !p.can_swap;
-  verifyButton = button("Verify generated config", () => verifyConfig(p));
-  const download = button("Download config",() => downloadConfig(p.trial,download),live() ? "" : "primary");
+  const back = button("Back to settings", () => send({type:"back"}), "quiet");
+  const transfer = p.preview ? button("Share config", () => shareDialog(p)) :
+    button("Download config", () => downloadConfig(p.trial,transfer), live() ? "" : "primary");
   modal(restoring ? "Restoration trial ready" : "Config ready", restoring ?
     "A private restoration trial was generated from the archived players folder. Your active settings stay unchanged until you swap." :
-    "Your private config has been verified. " +
-    (p.can_swap ? "Swap archives the active players folder, installs the generated one and checks every file." :
-      "Changes stay in your draft. Game acceptance is untested."),
-    [button("Back to settings", () => send({type:"back"}), "quiet"),
-      download, ...(p.players ? [button("Open folder", () => viewConfig(p))] : []), verifyButton,
-      ...(live() && (restoring || p.changes.length) ? [swap] : [])]);
+    p.preview && !p.changes.length ? "Your current settings have been verified. You can share them without swapping." :
+    p.preview ? "Your settings have been verified. Swap archives your current players folder, installs the new config and checks every file." :
+      "Your private copy has been verified. The original ZIP is unchanged.",
+    [back, transfer, ...(live() && (restoring || p.changes.length) ? [swap] : [])]);
   if (restoring) {
     $("changes").append(el("p","panelNote",
       "Installing this trial restores the archived players folder as it was saved. Swap asks for confirmation before anything is installed."));
@@ -1084,7 +1105,7 @@ function swapPanel(p) {
     ["Change log", p.changes_txt], ["Active players folder", p.live]]));
   if (developer && p.game_flags > 0) {
     $("changes").append(el("p","muted footnote", p.game_flags + " game-written flag" +
-      (p.game_flags === 1 ? "" : "s") + " will be noted in CHANGES.txt"));
+      (p.game_flags === 1 ? "" : "s") + (p.preview ? " will be noted in CHANGES.txt on Swap" : " in CHANGES.txt")));
   }
   if (p.reason && live()) $("changes").append(el("p","panelNote pending", p.reason));
   panelStatus = el("p","status");
@@ -1092,7 +1113,7 @@ function swapPanel(p) {
   $("changes").append(panelStatus, el("div","label",
     p.changes.length + (p.changes.length === 1 ? " change" : " changes") + (developer ? " · " + p.stores + " stores checked" : "")));
   for (const item of p.changes) showChange(item.id,item.before,item.stored,false);
-  verifyButton.focus();
+  back.focus();
 }
 function confirmRestoreSwap(p) {
   const keep = button("Cancel", () => swapPanel(p));
@@ -1102,27 +1123,10 @@ function confirmRestoreSwap(p) {
     [keep, button("Swap", () => swapConfig(p), "primary")]);
   keep.focus();
 }
-async function viewConfig(p) {
-  send({type:"view"});
-  try {
-    await api("open", {trial:p.trial});
-    send({type:"opened"});
-  } catch (error) {
-    send({type:"opened", error:error.message});
-  }
-}
-async function verifyConfig(p) {
-  send({type:"verify"});
-  try {
-    await follow((await api("verify", {trial:p.trial})).job);
-  } catch (error) {
-    send({type:"failed", error:error.message});
-  }
-}
 async function swapConfig(p) {
   send({type:"swap"});
   try {
-    await follow((await api("swap", {trial:p.trial})).job);
+    await follow((await api("swap", p.preview ? {preview:p.preview} : {trial:p.trial})).job);
   } catch (error) {
     send({type:"failed", error:error.message});
   }
@@ -1138,8 +1142,19 @@ function swapped(result) {
   }
   $("hero").replaceChildren(svg);
   const back = button("Back to settings", backToSettings, "primary");
-  modal("Config swapped successfully", "The generated config is now active. The previous one is archived; " +
-    "moving it back restores it.", [button("Close app", closeApp), back]);
+  const note = el("p","status");
+  const open = button("Open folder", async () => {
+    open.disabled = true;
+    try {
+      await api("open", {active:true});
+      say(note,"Opened the active players folder.","ok");
+    } catch (error) {
+      say(note,error.message,"bad");
+    } finally { open.disabled = false; }
+  });
+  modal("Config swapped successfully", "Your new config is active. Your previous settings are in the archive.",
+    [button("Close app", closeApp), open, back]);
+  $("changes").append(note);
   $("changes").append(facts([["Archive", result.archive], ["Change log", result.changes_txt],
     ["Active players folder", result.players]]));
   back.focus();
@@ -1202,49 +1217,32 @@ function paintBoot(s, prev) {
   (body.querySelector("button") || actions.querySelector(".primary") || $("boot").firstElementChild).focus();
 }
 function paintLayer(s, prev) {
-  const on = s.view === "verifying", r = s.report;
+  const on = s.view === "verifying";
+  if (!on && prev.view !== "verifying") return;
   $("layer").hidden = !on;
   for (const node of $("dialog").children) node.inert = on && node !== $("layer");
-  if (!on) return;
-  $("layerTitle").textContent = !r ? "Verifying generated config" : r.error ? "Verification could not finish" :
-    r.ok ? "Verification passed" : "Verification failed";
-  $("layerGauge").hidden = !!r;
-  if (!r) {
-    gauge($("layerGauge"), s.job, "Starting verification…");
-    if (prev.view !== "verifying") {
-      $("layerBody").replaceChildren();
-      $("layerActions").replaceChildren();
-      $("layer").firstElementChild.focus();
-    }
-    return;
+  $("dialog").setAttribute("aria-labelledby", on ? "layerTitle" : "dialogTitle");
+  if (on) {
+    gauge($("layerGauge"), s.job, "Checking settings…");
+    if (prev.view !== "verifying") $("layer").focus();
   }
-  if (prev.report === r) return;
-  const checks = r.checks || [], passed = checks.filter(c => c.ok).length;
-  $("layerBody").replaceChildren(el("p", r.ok && !r.error ? "status ok" : "status bad", r.error ||
-    passed + " of " + checks.length + " checks passed" + (r.ok ? ". Nothing was changed." : ".")));
-  for (const c of checks) {
-    const row = el("div","check"), text = el("div","",c.label);
-    if (c.detail) text.append(el("div","meta",c.detail));
-    row.append(el("span","badge " + (c.ok ? "edit" : "bad"), c.ok ? "Pass" : "Fail"), text);
-    $("layerBody").append(row);
-  }
-  const close = button("Close", () => send({type:"close"}), "primary");
-  $("layerActions").replaceChildren(close);
-  close.focus();
 }
 function paint(prev) {
-  const s = flow, view = s.view, entered = view !== prev.view, panelViews = ["swapPanel","verifying"];
+  const s = flow, view = s.view, entered = view !== prev.view;
   paintBoot(s, prev);
   $("close").hidden = MenuState.busy(s) || view === "swapped";
   $("dialog").classList.toggle("done", view === "swapped");
   $("hero").hidden = view !== "swapped";
-  if (view === "swapPanel" && (!panelViews.includes(prev.view) || prev.panel !== s.panel)) swapPanel(s.panel);
-  if (panelViews.includes(view) && panelStatus) {
+  paintLayer(s, prev);
+  $("dialog").classList.toggle("configReady", view === "swapPanel" && !!s.panel?.preview);
+  if (view === "swapPanel" && entered) swapPanel(s.panel);
+  if (view === "swapPanel" && panelStatus) {
     panelStatus.textContent = s.notice?.text || "";
     panelStatus.className = "status " + (s.notice?.tone || "");
   }
   if (view === "swapping") {
     if (entered) {
+      $("dialog").classList.remove("configFlow");
       modal("Swapping config", "Keep the game closed until this finishes. Any failure restores the previous config.");
       swapGauge = $("bootGauge").cloneNode(true);
       swapGauge.removeAttribute("id");
@@ -1263,9 +1261,7 @@ function paint(prev) {
       }, "primary")]);
     keep.focus();
   }
-  if (view === "editing" && [...panelViews,"confirmSwitch"].includes(prev.view) && $("dialog").open) $("dialog").close();
-  paintLayer(s, prev);
-  if (view === "swapPanel" && prev.view === "verifying") verifyButton.focus();
+  if (view === "editing" && ["swapPanel","confirmSwitch"].includes(prev.view) && $("dialog").open) $("dialog").close();
 }
 function load(next) {
   data = next;
@@ -1491,7 +1487,8 @@ async function stageRestoreBackup(preview, entry) {
 }
 function start() {
   $("backup").onclick = backupDialog;
-  $("share").onclick = shareDialog;
+  $("share").onclick = () => shareDialog();
+  $("shareClose").onclick = () => $("shareOverlay").close();
   $("import").onclick = importModes;
   $("experimental").onchange = () => {
     if ($("experimental").checked) confirmExperimental(); else disableExperimental();
@@ -1548,12 +1545,12 @@ function start() {
     },"primary")]);
   // Escape must not dismiss a running job or the swap result. Chrome may ignore preventDefault on
   // cancel without a fresh user gesture, so Escape is stopped at keydown and close reopens as a fallback.
-  const locked = () => MenuState.busy(flow) || ["verifying","swapped"].includes(flow.view);
+  const locked = () => MenuState.busy(flow) || flow.view === "swapped";
   $("dialog").addEventListener("cancel", e => {
     if (locked()) e.preventDefault();
   });
   $("dialog").addEventListener("close", () => {
-    $("dialog").classList.remove("shareWide");
+    $("dialog").classList.remove("shareWide", "configFlow", "configReady");
     $("experimental").checked = enabled;
     if (["building","verifying","swapping","swapped"].includes(flow.view)) $("dialog").showModal();
     else if (flow.view === "swapPanel") send({type:"back"});
@@ -1562,7 +1559,6 @@ function start() {
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && locked()) {
       e.preventDefault();
-      if (flow.view === "verifying") send({type:"close"});
     }
     if (e.key === "Escape" && filterPanelOpen && !$("dialog").open) {
       e.preventDefault();

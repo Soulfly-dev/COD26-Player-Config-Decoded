@@ -20,7 +20,7 @@ Use a [single-account copy](../decoder/README.md#input-files) with the original 
 
 1. Search for a setting or browse its category. The button at the end of the search bar opens filters for category, input device, status, and evidence and risk. Filters cover every page. Candidate, Unidentified, Risky and Inferred range also search hidden settings and records with no menu row, and show how many settings match. Choices in one group widen the results and groups narrow each other. **Developer details** adds store, section, type, confidence and record filters. **Saved version** selects one stored variant. Most variants write independently. The two Ping Wheel Delay controls each update a matching delay token automatically.
 2. **Hidden settings** adds entries to the categories, including trial-classified rows in their mapped sections. **Developer details** shows record IDs, [tags](STANDARD.md#labels-and-badges) on rows, access filters and the All records view. Its details panel and the review window list the same fields in the same order for every setting, with `n/a` where a field does not apply. Use the star to add a setting to Quick Settings or remove it. Use the flask to save a setting on the [Experimental panel](EXPERIMENTAL.md). **Experimental edits** enables trial writes after confirmation. The details panel names the extra dropdown choices. Turning the switch off offers to discard trial changes and keeps ordinary drafts. All three toggles stay visible in the side navigation on every page. Visibility alone grants no write access.
-3. Open **Review changes**, check the destination and undo any unwanted edits. Choose **Generate config** and confirm. Each build creates a new `trial-*` folder under the output path printed at launch.
+3. Open **Review changes**, check the destination and undo any unwanted edits. Choose **Generate config** to build and verify the copy. Each offline build creates a new `trial-*` folder under the output path printed at launch.
 4. Find the result in `trial-*/staged.zip`. The same folder holds `plan.json` and `readback/`. The session and readback each have a menu-ordered `COD26-Menu-Reference.txt`.
 
 To replay a saved ZIP trial, use its original input, the **trial directory**, and the same donor options used at build time.
@@ -44,10 +44,10 @@ $work = Join-Path $env:LOCALAPPDATA ('COD26-Rehearsal-' + [guid]::NewGuid().ToSt
 python -B menu_editor.py --players $copy --data $work
 ```
 
-1. Make your edits and open **Review changes**. Compare the original and draft values, then choose **Generate config** to build a separate folder. **Open folder** shows the output. **Download config** exports a full copy for private use.
-2. **Verify generated config** replays your edits, reads the new files back and checks them against the layout of your original configuration. It checks that only the requested values and their linked records changed. Open `CHANGES.txt` for the details. Your active files are still untouched.
-3. **Swap** rechecks the build, confirms that the game is closed and checks for changes to your active files. It prepares the replacement alongside your current folder, automatically archives the entire original `players` folder, installs the new one and verifies every file. If the archive is on another drive, the editor may need to copy the original folder before removing it. Keep the terminal open until the swap finishes.
-4. **Back to settings** loads the installed setup. **Close app** stops the server. You can also stop it with Ctrl+C when idle.
+1. Open **Review changes**, undo any unwanted changes, then choose **Generate config**. Verification runs in place. It checks the active folder and its snapshot, reads all 12 proposed stores in memory and checks that only the requested values and linked records changed. This step creates no trial, change log or archive.
+2. **Config ready** shows the verified changes. **Share config** opens over this panel. Optionally name the ZIP and choose **Download ZIP**. The Share window closes when the download starts. **Back to settings** keeps your edits. Generating a new preview or reloading the account replaces the previous preview.
+3. **Swap** builds a private trial, verifies its files, checks the game is closed and confirms your active files have not changed. It checks the replacement against the verified preview, archives the original players folder, installs the new one and checks every file. Keep the terminal open until the swap finishes.
+4. After a successful swap, **Open folder** opens the active players folder. The previous setup and `CHANGES.txt` are in the archive. **Back to settings** loads the installed setup. **Close app** stops the server.
 
 ### Backups and rollback
 
@@ -57,7 +57,7 @@ The default Windows app data folder is `%LOCALAPPDATA%\COD26-Editor`. An explici
 
 | Location | Contents |
 |---|---|
-| `sessions/<session>/trial-*/` | Generated players tree, plan, staged ZIP, readback and change report |
+| `sessions/<session>/trial-*/` | Private trial for Swap or Restore, including the players tree, plan, staged ZIP, readback and change report |
 | `archive/<entry>/players/` | Named backup or the full tree from before a swap |
 | `archive/<entry>/provenance.json` | Local note written with a backup. Restore does not require it. Do not share it. |
 | `backup-receipts/<digest>.json` | App-local note for that archive. Restore does not require it. |

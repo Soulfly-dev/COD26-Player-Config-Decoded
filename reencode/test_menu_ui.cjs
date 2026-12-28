@@ -63,41 +63,37 @@ assert.equal(run(s,{type:"failed",error:"state"}).view,"error");
 s = run(s, {type:"loaded"});
 assert.equal(s.view,"editing");
 assert.equal(busy(s),false);
-// Build leads to the swap panel. Failure keeps the draft in the editor.
-assert.equal(run(s,{type:"build"},{type:"failed",error:"bad"}).view,"editing");
+// A live preview cannot be shared or swapped until the verification job succeeds.
 const liveInfo = {mode:"live",players:"P:/players",account:"1",snapshot:"snap",can_swap:true,game_flags:3};
-const built = panel({trial:"trial-1",changes:[{id:x,before:"1",stored:"2"}],stores:12,
-  players:"T:/trial-1/players",changes_txt:"T:/trial-1/CHANGES.txt"}, liveInfo);
-assert.deepEqual([built.can_swap,built.game_flags,built.reason,built.live],[true,3,"","P:/players"]);
-s = run(s, {type:"build"});
-assert.equal(busy(s),true);
-s = run(s, {type:"built",panel:built});
-assert.equal(s.view,"swapPanel");
-const home = s;
-// View and Verify never change the panel; only Swap does.
-const viewed = run(home, {type:"view"}, {type:"opened"});
-assert.equal(viewed.view,"swapPanel");
-assert.equal(viewed.panel,built);
-assert.equal(viewed.notice.tone,"ok");
-assert.equal(run(home,{type:"view"},{type:"opened",error:"No folder"}).notice.tone,"bad");
-let v = run(home, {type:"verify"}, {type:"started",id:"v"}, job("v","running"));
+const answer = {ok:true,preview:"v",changes:[{id:x,before:"1",stored:"2"}],stores:12};
+const built = panel(answer, liveInfo);
+assert.deepEqual([built.preview,built.players,built.changes_txt,built.can_swap,built.game_flags,built.reason,built.live],
+  ["v",null,null,true,3,"","P:/players"]);
+let v = run(s, {type:"verify"}, {type:"started",id:"v"}, job("v","running"));
 assert.equal(v.view,"verifying");
 assert.equal(busy(v),true);
-assert.equal(run(v,{type:"close"}), v);
-assert.equal(run(v,{type:"swap"}), v);
-const checks = [{label:"Plan replay",ok:true,detail:""},{label:"Full folder",ok:false,detail:"1 file differs"}];
-v = run(v, job("v","done",{result:{ok:false,checks}}));
-assert.deepEqual(v.report,{ok:false,checks});
-assert.equal(busy(v),false);
-let back = run(v, {type:"close"});
-assert.equal(back.view,"swapPanel");
-assert.equal(back.panel,built);
-assert.deepEqual(back,{...home,job:null});
-back = run(home, {type:"verify"}, {type:"started",id:"w"}, job("w","error",{error:"lost"}));
-assert.equal(back.report.error,"lost");
-assert.equal(run(back,{type:"close"}).panel,built);
-assert.equal(run(home,{type:"verify"},{type:"failed",error:"403"},{type:"close"}).view,"swapPanel");
+assert.equal(run(v,{type:"close"}),v);
+assert.equal(run(v,{type:"swap"}),v);
+assert.equal(run(v,job("old","done",{result:answer})),v);
+const accept = {type:"verified",id:"v",panel:built};
+assert.equal(run(v,accept),v);
+const rejected = run(v,job("v","done",{result:{ok:false}}),accept);
+assert.equal(rejected.view,"verifying");
+assert.equal(rejected.panel,null);
+assert.equal(run(rejected,{type:"failed",error:"bad"}).view,"editing");
+assert.equal(run(v,job("v","error",{error:"lost"}),{type:"failed",error:"lost"}).panel,null);
+const done = run(v,job("v","done",{result:answer}));
+assert.equal(run(done,{...accept,id:"other"}),done);
+const home = run(done,accept);
+assert.equal(home.view,"swapPanel");
+assert.equal(busy(home),false);
+assert.equal(home.panel,built);
+assert.equal(run(home,{type:"verify"}),home);
 assert.equal(run(home,{type:"back"}).view,"editing");
+const restoration = panel({trial:"trial-1",players:"T:/trial-1/players",preview:{eligible:true}}, liveInfo);
+assert.equal(restoration.preview,null);
+assert.equal(run(s,{type:"build"},{type:"built",panel:restoration}).panel.trial,"trial-1");
+assert.equal(run(s,{type:"build"},{type:"failed",error:"bad"}).view,"editing");
 for (const e of ["loaded","account","retry","close","stopped"]) assert.equal(run(home,{type:e}), home);
 // Swap: progress, rollback errors return to the same panel, success, then reload or close.
 let w = run(home, {type:"swap"}, {type:"started",id:"s"}, job("s","running",{label:"archiving"}));
@@ -124,7 +120,9 @@ const zip = panel({trial:"trial-2",changes:[],stores:12,players:null}, undefined
 assert.equal(zip.can_swap,false);
 assert.match(zip.reason,/ZIP/);
 assert.equal(panel({trial:"t",players:"T"},{...liveInfo,can_swap:false}).can_swap,false);
-const zipHome = run(flow(), {type:"loaded"}, {type:"build"}, {type:"built",panel:zip});
+const zipHome = run(flow(), {type:"loaded"}, {type:"verify"}, {type:"started",id:"offline"},
+  job("offline","done",{result:{ok:true}}), {type:"verified",id:"offline",panel:zip});
+assert.equal(zipHome.view,"swapPanel");
 assert.equal(run(zipHome,{type:"swap"}), zipHome);
 console.log("Passed startup, swap panel, verify, swap and close flow checks");
 

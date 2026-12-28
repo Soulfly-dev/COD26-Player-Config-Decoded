@@ -205,9 +205,11 @@ function exclusionPanel(state, onChange, opts = {}) {
   more.ontoggle = () => { state.moreOpen = more.open; };
   return box;
 }
-function shareDialog() {
+function shareDialog(panel = null) {
+  const overlay = panel ? $("shareOverlay") : null;
+  const body = overlay ? $("shareBody") : $("changes");
   let generation = 0, request;
-  const n = changes.size, note = el("p","status"), summary = el("div","summary");
+  const n = panel ? panel.changes.length : changes.size, note = el("p","status"), summary = el("div","summary");
   const fileName = el("input","textInput backupName");
   fileName.type = "text";
   fileName.maxLength = 80;
@@ -220,8 +222,11 @@ function shareDialog() {
     save.disabled = true;
     say(note,"Preparing portable settings…");
     try {
-      downloadFile(await fetchZip("share",request), resolveShareDownloadName(fileName.value));
-      say(note,"Downloaded. Your friend needs the updated editor to import this ZIP.","ok");
+      const zip = await fetchZip("share",request);
+      if (overlay && (!overlay.open || !note.isConnected)) return;
+      downloadFile(zip, resolveShareDownloadName(fileName.value));
+      if (overlay) overlay.close();
+      else say(note,"Downloaded. Your friend needs the updated editor to import this ZIP.","ok");
     } catch (error) {
       say(note,error.message,"bad");
     } finally {
@@ -234,7 +239,8 @@ function shareDialog() {
     summary.textContent = "Checking settings…";
     say(note,"");
     try {
-      request = {changes:n ? MenuState.request(controls,changes,enabled) : null, exclusions:[]};
+      request = panel ? {preview:panel.preview} :
+        {changes:n ? MenuState.request(controls,changes,enabled) : null, exclusions:[]};
       const result = await api("share-preview",request);
       if (token !== generation || !summary.isConnected) return;
       const {standard=0, experimental=0, copy=0} = result.counts;
@@ -249,9 +255,11 @@ function shareDialog() {
       }
     }
   }
-  modal("Share settings", "");
-  $("changes").append(summary, el("div","label","Name your share (Optional)"), nameFieldRow(fileName, save), note);
-  if (n) $("changes").append(el("p","muted","Includes your " + n + " pending change" + (n === 1 ? "" : "s") + "."));
+  if (overlay) body.replaceChildren();
+  else modal("Share settings", "");
+  body.append(summary, el("div","label","Name your share (Optional)"), nameFieldRow(fileName, save), note);
+  if (n) body.append(el("p","muted","Includes your " + n + " pending change" + (n === 1 ? "" : "s") + "."));
+  if (overlay) overlay.showModal();
   preview();
 }
 const created = text => text ? text.slice(0,10) + " " + text.slice(11,16).replace("-",":") : "";

@@ -415,4 +415,115 @@ async function archiveList() {
   assert.equal($("actions").children.at(-1).disabled, false);
   console.log("Passed populated archive list and restore confirmation");
 }
-archiveList().catch(error => { console.error(error); process.exitCode = 1; });
+async function configReady() {
+  // Use the actual event handlers and verify that the underlying controls survive Share.
+  const id = Object.keys(context.model.controls).find(k => context.model.controls[k].key === "FD578836@1");
+  assert.ok(id);
+  const draft = {id, before:"3.96", stored:"2.96"};
+  const result = {ok:true, preview:"verified", changes:[draft], stores:12};
+  const dialog = $("dialog"), overlay = $("shareOverlay");
+  for (const node of [dialog, overlay]) {
+    node.showModal = () => { node.open = true; };
+    node.close = () => { node.open = false; };
+  }
+  dialog.append($("changes"), $("actions"), $("layer"));
+  overlay.append($("shareBody"));
+  const track = new Node("progress"), label = new Node("span"), count = new Node("span");
+  $("layerGauge").querySelector = () => track;
+  $("layerGauge").querySelectorAll = () => [label, count];
+  $("bootGauge").cloneNode = () => $("layerGauge");
+  const calls = [], files = [];
+  const actions = () => $("actions").children.map(n => n.textContent);
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  let fail = false, failDownload = false;
+  context.testApi = async (path, body) => {
+    calls.push([path, JSON.parse(JSON.stringify(body || {}))]);
+    if (path === "verify") return {job:"verified"};
+    if (path === "job/verified") return {id:"verified",step:15,total:15,status:"done",result:fail ?
+      {ok:false,checks:[{ok:false,detail:"Bad store"}]} : result};
+    if (path === "share-preview") return {total:1,counts:{standard:1}};
+    if (path === "swap") return {job:"swapped"};
+    if (path === "job/swapped") return {status:"done",result:{players:"P:/players",archive:"A:/archive"}};
+    if (path === "open") return {ok:true};
+    throw Error("Unexpected route " + path);
+  };
+  context.testZip = async (path, body) => {
+    calls.push([path, JSON.parse(JSON.stringify(body))]);
+    if (failDownload) throw Error("Try again");
+    return "portable zip";
+  };
+  context.testDownload = (zip, name) => files.push([zip, name]);
+  context.window.matchMedia = () => ({matches:true});
+  context.vertical = id;
+  run('api=testApi; fetchZip=testZip; downloadFile=testDownload; model.live={mode:"live",can_swap:true,' +
+    'players:"P:/players",game_flags:4}; load(model); send({type:"loaded"}); developer=true;' +
+    'controls[vertical].current="3.96"; changes.set(vertical,"2.96"); review()');
+  assert.deepEqual(actions(), ["Generate config"]);
+  const verifying = $("actions").firstElementChild.onclick();
+  assert.equal(run("flow.view"), "verifying");
+  assert.ok(dialog.open && !$("layer").hidden && $("actions").inert);
+  assert.ok(dialog.classList.contains("configFlow"));
+  assert.equal($("dialogTitle").textContent, "Review changes");
+  await verifying;
+  assert.deepEqual(calls.map(c => c[0]), ["verify","job/verified"]);
+  assert.equal(calls[0][1].changes.edits[id], "2.96");
+  assert.equal(track.value,100);
+  assert.ok(dialog.open && $("layer").hidden && !$("actions").inert);
+  assert.ok(dialog.classList.contains("configFlow") && dialog.classList.contains("configReady"));
+  assert.equal($("dialogTitle").textContent, "Config ready");
+  assert.deepEqual(actions(), ["Back to settings","Share config","Swap"]);
+  assert.match($("changes").text, /12 stores checked/);
+  assert.doesNotMatch($("changes").text, /Trial|Generated players folder/);
+  const [back, share, swap] = $("actions").children;
+  const originalRow = $("changes").querySelector(".change");
+  $("changes").scrollTop = 19;
+  share.onclick();
+  await tick();
+  assert.ok(dialog.open && overlay.open);
+  assert.deepEqual(calls.at(-1), ["share-preview",{preview:"verified"}]);
+  $("shareClose").onclick();
+  assert.ok(dialog.open && !overlay.open);
+  share.onclick();
+  await tick();
+  const save = $("shareBody").querySelector("button");
+  assert.equal(save.disabled,false);
+  $("shareBody").querySelector("input").value = "Team";
+  failDownload = true;
+  await save.onclick();
+  assert.match($("shareBody").text, /Try again/);
+  assert.ok(overlay.open && dialog.open && !save.disabled);
+  failDownload = false;
+  await save.onclick();
+  assert.deepEqual(calls.at(-1), ["share",{preview:"verified"}]);
+  assert.equal(files.length,1);
+  assert.equal(files[0][0],"portable zip");
+  assert.match(files[0][1],/^COD26-Team-.*\.zip$/);
+  assert.ok(dialog.open && !overlay.open);
+  assert.equal($("dialogTitle").textContent, "Config ready");
+  assert.equal($("changes").querySelector(".change"), originalRow);
+  assert.equal($("changes").scrollTop, 19);
+  assert.equal($("actions").children[2], swap);
+  assert.equal(run("changes.get(vertical)"), "2.96");
+  assert.equal(run("flow.view"),"swapPanel");
+  back.onclick();
+  assert.equal(run("flow.view"), "editing");
+  assert.equal(dialog.open, false);
+  fail = true;
+  run("review()");
+  await $("actions").firstElementChild.onclick();
+  assert.equal($("dialogTitle").textContent, "Verification failed");
+  assert.deepEqual(actions(), ["Review changes"]);
+  assert.equal(run("changes.get(vertical)"), "2.96");
+  assert.equal(run("flow.panel"), null);
+  fail = false;
+  $("actions").firstElementChild.onclick();
+  await $("actions").firstElementChild.onclick();
+  await $("actions").children[2].onclick();
+  assert.deepEqual(calls.at(-2), ["swap",{preview:"verified"}]);
+  assert.equal($("dialogTitle").textContent, "Config swapped successfully");
+  assert.deepEqual(actions(), ["Close app","Open folder","Back to settings"]);
+  await $("actions").children[1].onclick();
+  assert.deepEqual(calls.at(-1), ["open",{active:true}]);
+  console.log("Passed automatic verification, Share overlay, failure recovery and post-Swap folder checks");
+}
+archiveList().then(configReady).catch(error => { console.error(error); process.exitCode = 1; });

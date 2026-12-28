@@ -345,14 +345,17 @@ def server(data=None, donor=None, root=None, app=None):
             check(isinstance(body, dict) and set(body) == {"name"}, "Invalid backup request.")
             return app.backup(body["name"])
         if part in ("share", "share-preview"):
-            check(isinstance(body, dict) and "changes" in body and set(body) <= {"changes", "exclusions"},
+            check(isinstance(body, dict) and set(body) in ({"changes"}, {"changes", "exclusions"}, {"preview"}),
                   "Invalid sharing request.")
             exclusions = body.get("exclusions") or []
             check(isinstance(exclusions, list) and all(isinstance(tag, str) for tag in exclusions)
                   and exclusions == sorted(set(exclusions)), "Invalid sharing request.")
             session = app.live_session()
-            stores = session.data if body["changes"] is None else assemble(session.data, session.donor,
-                                                                           body["changes"])[0]
+            if "preview" in body:
+                _, _, stores = app.verified_draft(session, body["preview"])
+            else:
+                stores = session.data if body["changes"] is None else assemble(session.data, session.donor,
+                                                                               body["changes"])[0]
             share_model = model(stores)
             exclusions = presets.clean_category_exclusions(exclusions, share_model)
             if part == "share-preview":
@@ -370,6 +373,13 @@ def server(data=None, donor=None, root=None, app=None):
     def act(part, body):
         if part == "build":
             return app.build(body)
+        if isinstance(body, dict):
+            if part == "verify" and set(body) == {"changes"}:
+                return {"job": app.verify_draft(body["changes"])}
+            if part == "swap" and set(body) == {"preview"}:
+                return {"job": app.swap_preview(body["preview"])}
+            if part == "open" and set(body) == {"active"} and body["active"] is True:
+                return app.open_active()
         fields = {"verify": {"trial"}, "open": {"trial"}, "swap": {"trial"}, "account": {"id"},
                   "reveal": {"archive"}, "pins": {"ids", "pinned"},
                   "stars": {"ids", "starred"}}.get(part, set())

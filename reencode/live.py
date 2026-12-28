@@ -1082,6 +1082,8 @@ class Session:
         self.label, self.name = entry.get("label"), entry.get("name")
         self.swapped = False
         self.restore_trials = {}
+        # The last verified live draft is bound to this account and session. No trial exists yet.
+        self.verified = None
 
     def state(self, pins=(), stars=None):
         accounts = [dict(id=e["id"], label=e["label"], last_active=e["last_active"], selected=e["id"] == self.selected)
@@ -1239,6 +1241,18 @@ def trusted_restore(session, folder, sheet):
     return root / "archive" / name / "players"
 
 
+def check_draft_records(session, request, out):
+    """Check the same record boundaries for the in-memory preview and the install candidate."""
+    wanted = {sid for group in ("edits", "copies", "experimental", "choices", "companions")
+              for sid in request.get(group, ())}
+    before, after = editor.records(session.data), editor.records(out)
+    check(before.keys() == after.keys(), "record list changed")
+    changed = {sid for sid, row in before.items() if row["raw_le"] != after[sid]["raw_le"]}
+    wanted.update(editor.paired_tokens(before, request.get("edits", {})))
+    check(changed == wanted, "%d records changed but %d were requested" % (len(changed), len(wanted)))
+    check(all(session.data[n] == out[n] for n in stage.EXTRA), "a container store changed")
+
+
 def verification(session, folder):
     """Ordered (label, check) pairs: replay, staged members, full tree and record diff."""
     sheet = stage.load_sheet(folder / "plan.json")
@@ -1308,15 +1322,7 @@ def verification(session, folder):
             archived = read_stores(source, session.account)
             check(staged() == archived, "staged stores differ from the archived backup")
             return
-        wanted = set(request.get("edits", {})).union(request.get("copies", []), request.get("experimental", {}),
-                                             request.get("choices", {}), request.get("companions", {}))
-        out = staged()
-        before, after = editor.records(session.data), editor.records(out)
-        check(before.keys() == after.keys(), "record list changed")
-        changed = {sid for sid, row in before.items() if row["raw_le"] != after[sid]["raw_le"]}
-        wanted.update(editor.paired_tokens(before, request.get("edits", {})))
-        check(changed == wanted, "%d records changed but %d were requested" % (len(changed), len(wanted)))
-        check(all(session.data[n] == out[n] for n in stage.EXTRA), "a container store changed")
+        check_draft_records(session, request, staged())
 
     checks.append(("Archived stores were copied exactly" if restoring else "Only the requested records changed",
                    records))
@@ -1560,6 +1566,9 @@ class App:
         with self.lock:
             if self._running("swap"):
                 raise Busy("A swap is in progress")
+        return self._build_trial(session, request)
+
+    def _build_trial(self, session, request):
         result = editor.build(session.data, session.donor, request, session.root)
         folder = session.root / result["trial"]
         staged = stage.read_snapshot(folder / "staged.zip")[1]
@@ -1570,6 +1579,45 @@ class App:
         text = folder / "CHANGES.txt"
         save_bytes(text, changes_text(session, folder.name, result["changes"], staged).encode("utf-8"))
         return dict(result, players=str(players) if players else None, changes_txt=str(text))
+
+    def verify_draft(self, request):
+        """Verify live edits in memory. Only Swap needs a players tree or change log."""
+        session = self.live_session()
+        # Freeze the request before handing it off to a worker.
+        request = json.loads(stage.canonical(request))
+        with self.lock:
+            if self.session is not session or self._running("startup", "verify", "swap"):
+                raise Busy("Wait for the current task to finish")
+            check(not session.swapped, "Retrieve current settings before verifying another draft.")
+            session.verified = None
+            return self._launch("verify", "Checking your current settings",
+                                lambda job: self._verify_draft(job, session, request)).id
+
+    def _verify_draft(self, job, session, request):
+        job.plan(len(stage.FILES) + 3)
+        check_current(session)
+        job.tick("Checking the requested edits")
+        stores, report = editor.assemble(session.data, session.donor, request)
+        check(set(stores) == set(stage.FILES) and report["reverse_verified"], "Incomplete draft.")
+        job.tick("Reading back settings")
+        for name in stage.FILES:
+            raw = stores[name]
+            check(0 < len(raw) <= stage.MAX and stage.fingerprint(raw) == report["output"][name],
+                  "Invalid draft store: " + name)
+            stage.parse_store(name, raw)
+            job.tick("Checking " + name)
+        check_draft_records(session, request, stores)
+        job.tick("Settings verified")
+        with self.lock:
+            check(self.session is session, "The active account changed. Verify your settings again.")
+            session.verified = (job.id, request, stores)
+        return dict(ok=True, preview=job.id, changes=report["changes"], stores=len(stores))
+
+    def verified_draft(self, session, preview):
+        draft = session.verified
+        check(session is self.session and not session.swapped and draft and draft[0] == preview,
+              "This preview has expired. Generate config again.")
+        return draft
 
     def verify(self, trial):
         session, folder = self._trial(trial)
@@ -1586,6 +1634,12 @@ class App:
         result = dict(ok=all(r["ok"] for r in results), checks=results)
         write_json(folder / "verify.json", dict(result, time=now().isoformat(timespec="seconds")))
         return result
+
+    def open_active(self):
+        session = self.live_session()
+        check(session.swapped and session.live.is_dir(), "Swap a config before opening the active folder.")
+        self.opener(session.live)
+        return dict(ok=True)
 
     def open(self, trial):
         _, folder = self._trial(trial)
@@ -1726,6 +1780,23 @@ class App:
                     players=str(folder / "players"), changes_txt=str(folder / "CHANGES.txt"),
                     restore=True, archive=name, preview=preview)
 
+    def swap_preview(self, preview):
+        session = self.live_session()
+        with self.lock:
+            if self._running("startup", "verify", "swap"):
+                raise Busy("Wait for the current task to finish")
+            _, request, verified = self.verified_draft(session, preview)
+            check(request != {"original": True}, "There are no changes to swap.")
+
+            def install(job):
+                check(not game_running(), RUNNING)
+                check_current(session)
+                job.say("Preparing the verified config")
+                result = self._build_trial(session, request)
+                return self._swap(job, session, session.root / result["trial"], verified=verified)
+
+            return self._launch("swap", "Checking your current settings", install).id
+
     def swap(self, trial):
         check(self.mode == "live", "Swap is not available for a copied ZIP")
         session, folder = self._trial(trial)
@@ -1736,7 +1807,7 @@ class App:
             return self._launch("swap", "Swapping active player config",
                                 lambda job: self._swap(job, session, folder)).id
 
-    def _swap(self, job, session, folder):
+    def _swap(self, job, session, folder, *, verified=None):
         live, generated = session.live, folder / "players"
         incoming = live.parent / INCOMING
         live_dirs, live_files = session.manifest["dirs"], sorted(session.manifest["files"])
@@ -1767,6 +1838,9 @@ class App:
             copy_tree(generated, incoming, dirs, files, job.tick)
             check(listing(incoming) == (dirs, files) and same(inventory(incoming, files, job.tick), expected),
                   "the copied config does not match")
+            if verified is not None:
+                check(read_stores(incoming, session.account) == verified,
+                      "The install candidate no longer matches the verified preview.")
             if restoring:
                 source = trusted_restore(session, folder, stage.load_sheet(folder / "plan.json"))
                 # Check the actual install candidate against the approved archive and saved other accounts.

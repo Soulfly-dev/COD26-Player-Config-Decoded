@@ -21,8 +21,8 @@ The download includes the editor and its source. Install **Python 3.12** and ext
 1. **Launch the editor.** Double-click [COD26-Editor.bat](reencode/COD26-Editor.bat) in the extracted `reencode` folder. If Call of Duty is running, the editor prompts you to exit the game and click **Retry** before it loads your settings.
 2. **Check your account.** The editor opens your most recently active account. You can switch players before editing.
 3. **Dial in your setup.** Browse the menus or search for a setting. Open **Review changes** to compare old and new values and undo individual edits.
-4. **Build and verify.** Choose **Generate config**, then **Verify generated config**. The editor reads the new files back, checks them against the format Call of Duty used for your original config and confirms that only the intended values changed.
-5. **Go live.** Click [**Swap**](reencode/README.md#windows-live-mode) when you're ready to install the build. Until then, your active settings stay untouched.
+4. **Verify the draft.** Choose **Generate config** in Review changes. The editor checks all 12 stores in memory and opens **Config ready**. Choose **Share config** there to export the verified settings without installing them.
+5. **Go live.** Click [**Swap**](reencode/README.md#windows-live-mode) to build and install the verified config. **Open folder** on the success screen opens your active players folder.
 
 > [!IMPORTANT]
 > **Swap automatically backs up your entire `players` folder.** The editor checks that Call of Duty is closed and your files haven't changed, archives your current setup, then installs the new folder and verifies every file. [Find your previous setup](#recover-your-setup-after-a-reset) if you want to roll back.
@@ -41,11 +41,11 @@ python -B reencode/open_menu.py
 
 **One ZIP. Your teammate picks what to keep.**
 
-1. In live mode, choose **Share settings**. The count includes supported pending edits.
+1. In live mode, choose **Share settings** from the sidebar or **Share config** from Config ready. Both use the same privacy filters.
 2. Optionally name the file, choose **Download ZIP** and send the settings ZIP. Both players need the updated editor. Re-export older setups to include the additional values.
 3. Your teammate opens **Import → Importing shared settings?**, selects a ZIP from Downloads or uses **Choose ZIP…**, then reviews the differences. Checked changes enter the draft immediately. Select the experimental and copied-choice checkboxes to include those changes. Resolve any draft conflicts individually.
 
-Keep **Download config** private. **Share settings** sends [up to 868 supported settings](reencode/README.md#import-and-sharing) on the reference layout, including hidden controls. Risky, unidentified and local records, raw profiles and unsupported values stay out.
+Keep private copies from ZIP mode or Restore on your own computer. Both Share actions send [up to 868 supported settings](reencode/README.md#import-and-sharing) on the reference layout, including hidden controls. Risky, unidentified and local records, raw profiles and unsupported values stay out.
 
 ## Recover your setup after a reset
 

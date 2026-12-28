@@ -1134,13 +1134,15 @@ const MenuState = (() => {
     if (!(total > 0) || !Number.isFinite(step)) return 0;
     return Math.floor(Math.min(1, Math.max(0, step / total)) * 100);
   }
-  // Swap panel data comes from one build. Nothing but a new build replaces it.
+  // A live preview refers to verified bytes in memory. Restore and offline builds have a trial.
   function panel(answer, live) {
     const players = answer.players || null, mode = live?.mode || "zip";
+    // Restore also returns "preview", but it is an eligibility report for a disk trial.
+    const preview = mode === "live" && !answer.trial && typeof answer.preview === "string" ? answer.preview : null;
     const reason = mode !== "live" ? "This session was opened from a ZIP, so there is no active config to replace. " +
-      "Start the editor in live mode to swap." : !players ? "This build has no generated players folder." :
+      "Start the editor in live mode to swap." : !preview && !players ? "No verified config is available." :
       !live.can_swap ? "Swap is unavailable for this session." : "";
-    return {trial:answer.trial, players, changes_txt:answer.changes_txt || null, stores:answer.stores,
+    return {trial:answer.trial, preview, players, changes_txt:answer.changes_txt || null, stores:answer.stores,
       changes:answer.changes || [], live:live?.players || null, mode, can_swap:!reason,
       game_flags:Math.max(0, Number(live?.game_flags) || 0), reason};
   }
@@ -1184,11 +1186,11 @@ const MenuState = (() => {
       ...(other ? [["Not imported (" + other + ")", "Other records and files the editor does not import, such as " +
         "account data and keybinds. Yours stay as they are."]] : [])];
   }
-  // Views: loading, choose, error, editing, confirmSwitch, building, swapPanel, verifying (over swapPanel),
+  // Views: loading, choose, error, editing, confirmSwitch, building (restore), verifying, swapPanel,
   // swapping, swapped, closed. Unknown events return the same object.
   function flow() {
     return {view:"loading", job:null, choices:null, error:null, panel:null, notice:null,
-      report:null, result:null, stopped:false, note:null};
+      result:null, stopped:false, note:null};
   }
   const sentence = text => {
     const t = String(text).trim();
@@ -1223,23 +1225,16 @@ const MenuState = (() => {
       case "editing:build":
         return go("building", {error:null});
       case "building:built":
-        return go("swapPanel", {panel:e.panel, report:null, result:null});
-      case "building:failed":
-        return go("editing", {error:e.error});
-      case "swapPanel:view":
-        return {...s, notice:{text:"Opening the generated players folder…", tone:""}};
-      case "swapPanel:opened":
-        return {...s, notice:e.error ? {text:e.error, tone:"bad"} : {text:"Opened in File Explorer", tone:"ok"}};
-      case "swapPanel:verify":
-        return go("verifying", {job:null, report:null});
+        return go("swapPanel", {panel:e.panel, result:null});
+      case "editing:verify":
+        return go("verifying", {job:null, error:null, panel:null});
       case "verifying:job":
-        if (!fresh || status === "running") return fresh ? {...s, job:e.job} : s;
-        if (status === "done") return {...s, job:e.job, report:e.job.result || {ok:false, checks:[]}};
-        return {...s, job:e.job, report:{ok:false, checks:[], error:e.job.error || "Verification stopped."}};
-      case "verifying:failed":
-        return {...s, report:{ok:false, checks:[], error:e.error}};
-      case "verifying:close":
-        return s.report ? go("swapPanel", {job:null, report:null}) : s;
+        return fresh ? {...s, job:e.job} : s;
+      case "verifying:verified":
+        if (s.job?.status !== "done" || s.job.result?.ok !== true || s.job.id !== e.id) return s;
+        return go("swapPanel", {panel:e.panel, job:null, result:null});
+      case "building:failed": case "verifying:failed":
+        return go("editing", {job:null, error:e.error, panel:null});
       case "swapPanel:swap":
         return s.panel?.can_swap ? go("swapping", {job:null}) : s;
       case "swapping:job":
@@ -1268,7 +1263,7 @@ const MenuState = (() => {
     }
   }
   function busy(s) {
-    return ["loading", "building", "swapping"].includes(s.view) || (s.view === "verifying" && !s.report) ||
+    return ["loading", "building", "verifying", "swapping"].includes(s.view) ||
       (s.view === "closed" && !s.stopped);
   }
   const table = Array.from({length:256}, (_, n) => {
