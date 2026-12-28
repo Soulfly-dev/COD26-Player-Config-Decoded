@@ -972,7 +972,12 @@ async function api(path, body, fallback = "The editor did not respond.") {
   const response = await fetch(path, body === undefined ? {cache:"no-store"} :
     {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const answer = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(Error(answer.error || fallback), {status:response.status});
+  if (!response.ok) {
+    const note = answer.error || (response.status === 403
+      ? "The editor rejected that request. Close the app, run COD26-Editor.bat again, then reload this page."
+      : fallback);
+    throw Object.assign(Error(note), {status:response.status});
+  }
   return answer;
 }
 function send(event) {
@@ -1070,8 +1075,7 @@ function swapPanel(p) {
       ...(live() && (restoring || p.changes.length) ? [swap] : [])]);
   if (restoring) {
     $("changes").append(el("p","panelNote",
-      "Installing this trial restores the complete archived players folder, including historical device settings, " +
-      "game-managed values, and other archived state. Swap asks for confirmation before anything is installed."));
+      "Installing this trial restores the archived players folder as it was saved. Swap asks for confirmation before anything is installed."));
     if (restoreMeta.label) $("changes").append(facts([["Backup", restoreMeta.label],
       ["Archive", restoreMeta.archive]]));
     for (const warning of restoreMeta.warnings || []) $("changes").append(el("p","panelNote pending", warning));
@@ -1094,7 +1098,6 @@ function confirmRestoreSwap(p) {
   const keep = button("Cancel", () => swapPanel(p));
   modal("Install restored backup?",
     "Swap archives the active players folder, installs the restored backup and checks every file. " +
-    "This also restores historical device settings, game-managed values, and other archived state. " +
     "Other account folders stay unchanged.",
     [keep, button("Swap", () => swapConfig(p), "primary")]);
   keep.focus();
@@ -1308,28 +1311,19 @@ function load(next) {
   if (developer && trialCount) $("scope").append(el("div","pending", trialCount + " trial signatures"));
   render();
 }
-const restoreArchiveNote = "Restoring a backup also restores historical device settings, game-managed values, and other archived state.";
-const selectiveImportNote = "Import settings remains the path for another PC, another Windows user, shared files, external ZIPs, folders you pick yourself, and backups without proven provenance.";
-const restoreChecks = [
-  ["machine", "Original machine", ["machine", "machine_identity", "pc"]],
-  ["user", "Windows user", ["user", "windows_user", "user_identity"]],
-  ["account", "Player account", ["account", "player", "account_identity"]],
-  ["format", "Game and config format", ["format", "game_build", "config_format"]],
-  ["provenance", "Local backup provenance", ["provenance", "trusted_provenance"]],
-  ["integrity", "Backup integrity", ["integrity", "verified"]]
-];
-function modePick(title, detail, click) {
-  const pick = button("", click, "modePick");
+const restoreArchiveNote = "Restore your as-is backup with no exempt settings.";
+const selectiveImportNote = "Shared files, external ZIPs and folders you choose yourself stay on Import.";
+function modePick(title, detail, click, tone) {
+  const pick = button("", click, "modePick " + tone);
   pick.append(el("strong","",title), el("span","meta",detail));
   return pick;
 }
 function importModes() {
   const list = el("div","choices");
   list.append(
-    modePick("Import settings", "Preview compatible settings from a backup, players folder, shared ZIP or another PC. You review each change before it enters your draft.", importDialog),
-    modePick("Restore backup", "Full restore only after this PC, Windows user, player account, game format, local provenance and integrity are verified. " + restoreArchiveNote, restoreBackupDialog));
-  modal("Import", "Import settings copies selected menu values and stays available across PCs and users. Restore backup stages a whole local archive only when identity and provenance are verified.",
-    [button("Cancel", () => $("dialog").close())]);
+    modePick("Importing shared settings?", "Import automatically ignores user and machine specific settings, additional exclusions may be selected.", importDialog, "importMode"),
+    modePick("Restoring a personal config?", restoreArchiveNote, restoreBackupDialog, "restoreMode"));
+  modal("Import", "");
   $("changes").append(list);
 }
 function restoreKind(entry) {
@@ -1342,34 +1336,9 @@ function otherAccounts(accounts) {
   const current = currentAccount();
   return (accounts || []).map(String).filter(id => id && id !== current);
 }
-function checkRow(source, keys) {
-  for (const key of keys) {
-    const row = source?.[key];
-    if (row === true || row === false) return {ok:row, detail:""};
-    if (row && typeof row === "object") return {ok:row.ok === true, detail:row.detail || row.reason || ""};
-  }
-  return null;
-}
-function restoreGate(preview) {
-  const gate = preview?.checks || preview?.eligibility || preview?.restore || {};
-  if (!Array.isArray(gate)) return gate;
-  const map = {};
-  for (const row of gate) if (row?.id) map[row.id] = row;
-  return map;
-}
-function restoreCheckResults(preview) {
-  const gate = restoreGate(preview);
-  return restoreChecks.map(([id, label, keys]) => {
-    const row = checkRow(gate, keys) || checkRow(preview, keys);
-    return {id, label, ok:row?.ok === true, known:!!row, detail:row?.detail || (row ? "" : "Not verified")};
-  });
-}
-function restoreEligible(preview, entry) {
+function restoreEligible(preview) {
   if (!preview || preview.eligible === false || preview.restorable === false) return false;
-  if (preview.source && !["local_archive", "archive", "backup", "before_swap"].includes(preview.source)) return false;
-  const others = preview.other_accounts || otherAccounts(preview.accounts || entry?.accounts);
-  if (others.length) return false;
-  return restoreCheckResults(preview).every(row => row.ok);
+  return !preview.source || ["local_archive", "archive", "backup", "before_swap"].includes(preview.source);
 }
 function unavailableRestore(entry, reason) {
   return {archive:entry.id, label:archiveLabel(entry.label), created:entry.created, eligible:false,
@@ -1377,23 +1346,20 @@ function unavailableRestore(entry, reason) {
 }
 function archiveRestoreHint(entry) {
   const gate = entry.restore || entry.eligibility;
-  if (gate?.eligible === true || entry.restore_eligible === true) return "Check verified identity";
   if (gate?.eligible === false || entry.restore_eligible === false)
     return gate?.reason || entry.reason || "Restore unavailable";
-  return "Check eligibility";
+  return "";
 }
-function restoreUnavailableReason(preview, entry) {
-  const others = preview.other_accounts || otherAccounts(preview.accounts || entry.accounts);
-  if (others.length) return "Restore backup is unavailable because this archive holds other account folders. Restore backup never overwrites unrelated accounts.";
+function restoreUnavailableReason(preview) {
   if (preview.source && !["local_archive", "archive", "backup", "before_swap"].includes(preview.source))
-    return "Restore backup is unavailable for external ZIPs, shared configurations and folders you pick yourself.";
-  return preview.reason || "Restore backup is unavailable because machine, user, account, format, provenance or integrity could not be verified.";
+    return "Restore is for backups already in this editor's archive. " + selectiveImportNote;
+  return preview.reason || "That backup is no longer in the archive.";
 }
 function restoreWarnings(preview, entry) {
   const warnings = [], others = preview.other_accounts || otherAccounts(preview.accounts || entry.accounts);
   if (others.length)
     warnings.push("Other account folders in this archive: " + others.map(id => MenuState.accountName("", id)).join(", ") +
-      ". Restore backup never overwrites unrelated accounts.");
+      ". Those stay as they are on this PC.");
   for (const warning of preview.warnings || []) if (warning && !warnings.includes(warning)) warnings.push(warning);
   return warnings;
 }
@@ -1404,7 +1370,7 @@ async function previewBackup(entry) {
       created:preview.created || entry.created};
   } catch (error) {
     if (error.status === 404) return unavailableRestore(entry,
-      "Restore backup is unavailable because this editor cannot verify machine, user, account, format, provenance and integrity.");
+      "That backup is no longer in the archive.");
     throw error;
   }
 }
@@ -1425,17 +1391,15 @@ async function waitRestoreJob(id) {
 }
 async function restoreBackupDialog() {
   if (!live()) {
-    modal("Restore backup unavailable",
-      "Restore backup is unavailable because this session is not using live settings. " + selectiveImportNote,
-      [button("Back", importModes), button("Use Import settings", importDialog, "primary")]);
+    modal("Restore unavailable",
+      "Restore needs the editor to have your live settings open. " + selectiveImportNote,
+      [button("Back", importModes), button("Use Import", importDialog, "primary")]);
     return;
   }
   const note = el("p","status"), list = el("div","choices");
-  modal("Restore backup",
-    "Full restore needs a verified match of this PC, Windows user, player account, game and config format, trusted local provenance, and backup integrity. " +
-    "A matching account folder, GPU, filename or archive location is not enough. External ZIPs, shared configurations and folders you pick yourself stay on Import settings. " +
+  modal("Restoring a personal config?",
     restoreArchiveNote + " A private restoration trial is generated first. Nothing is installed until you swap.",
-    [button("Back", importModes), button("Use Import settings", importDialog), button("Cancel", () => $("dialog").close())]);
+    [button("Back", importModes), button("Use Import", importDialog)]);
   $("changes").append(el("div","label","Local archives"), list,
     el("p","muted footnote", selectiveImportNote), note);
   list.append(el("p","muted","Loading backups…"));
@@ -1444,9 +1408,9 @@ async function restoreBackupDialog() {
     if (!list.isConnected) return;
     list.replaceChildren(...archives.map(entry => {
       const pick = button(archiveLabel(entry.label), () => openRestorePreview(entry));
-      const others = otherAccounts(entry.accounts);
-      const flag = others.length ? "Other account folders" : archiveRestoreHint(entry);
-      pick.append(el("span","meta" + (others.length || /unavailable/i.test(flag) ? " archiveFlag" : ""),
+      pick.classList.add("archivePick");
+      const flag = archiveRestoreHint(entry);
+      pick.append(el("span","meta" + (/unavailable/i.test(flag) ? " archiveFlag" : ""),
         [created(entry.created), restoreKind(entry), flag].filter(Boolean).join(" · ")));
       return pick;
     }));
@@ -1456,39 +1420,33 @@ async function restoreBackupDialog() {
   }
 }
 async function openRestorePreview(entry) {
-  modal("Checking backup", "Verifying machine, Windows user, player account, game format, provenance and integrity…");
+  modal("Reading backup", "Preparing this archive. Nothing is installed until you swap.");
   try {
     showRestorePreview(await previewBackup(entry), entry);
   } catch (error) {
-    modal("Restore backup unavailable", error.message + " " + selectiveImportNote,
-      [button("Choose another", restoreBackupDialog), button("Use Import settings", importDialog, "primary")]);
+    modal("Restore unavailable", error.message + " " + selectiveImportNote,
+      [button("Choose another", restoreBackupDialog), button("Use Import", importDialog, "primary")]);
   }
 }
 function showRestorePreview(preview, entry) {
-  const eligible = restoreEligible(preview, entry), warnings = restoreWarnings(preview, entry);
+  const eligible = restoreEligible(preview), warnings = restoreWarnings(preview, entry);
   const ack = checks(restoreArchiveNote, false);
   const generate = button("Generate restoration trial", () => confirmRestoreBackup(preview, entry), "primary");
   function refresh() {
     generate.disabled = !eligible || !ack.input.checked;
   }
   ack.input.onchange = refresh;
-  modal(eligible ? "Restore this backup?" : "Restore backup unavailable",
+  modal(eligible ? "Restore this backup?" : "Restore unavailable",
     eligible ?
       "A restoration trial copies the archived players folder as it was saved. Your active settings stay unchanged until you swap." :
-      restoreUnavailableReason(preview, entry) + " " + selectiveImportNote,
+      restoreUnavailableReason(preview) + " " + selectiveImportNote,
     [button("Choose another", restoreBackupDialog),
-      ...(eligible ? [generate] : [button("Use Import settings", importDialog, "primary")])]);
+      ...(eligible ? [generate] : [button("Use Import", importDialog, "primary")])]);
   $("changes").append(facts([
     ["Backup", preview.label || archiveLabel(entry.label)],
     ["Saved", created(preview.created || entry.created)],
     ["Kind", restoreKind(entry)]
   ]));
-  for (const row of restoreCheckResults(preview)) {
-    const line = el("div","check"), text = el("div","",row.label);
-    if (row.detail) text.append(el("div","meta",row.detail));
-    line.append(el("span","badge " + (row.ok ? "edit" : "bad"), row.ok ? "Pass" : "Fail"), text);
-    $("changes").append(line);
-  }
   if (changes.size && eligible) $("changes").append(el("p","panelNote pending",
     "Your " + changes.size + " pending change" + (changes.size === 1 ? "" : "s") +
     " will not be included. The restoration trial is built from the archived folder."));
@@ -1505,7 +1463,7 @@ function confirmRestoreBackup(preview, entry) {
   keep.focus();
 }
 async function stageRestoreBackup(preview, entry) {
-  if (!restoreEligible(preview, entry)) {
+  if (!restoreEligible(preview)) {
     showRestorePreview(preview, entry);
     return;
   }
@@ -1525,10 +1483,10 @@ async function stageRestoreBackup(preview, entry) {
     send({type:"built", panel:MenuState.panel(answer, data.live)});
   } catch (error) {
     send({type:"failed", error:error.message});
-    modal("Restore backup unavailable", (error.status === 404 ?
-      "Restore backup is unavailable because this editor cannot stage a verified restoration trial." :
+    modal("Restore unavailable", (error.status === 404 ?
+      "That backup could not be staged from the archive." :
       error.message) + " " + selectiveImportNote,
-      [button("Choose another", restoreBackupDialog), button("Use Import settings", importDialog, "primary")]);
+      [button("Choose another", restoreBackupDialog), button("Use Import", importDialog, "primary")]);
   }
 }
 function start() {
@@ -1595,6 +1553,7 @@ function start() {
     if (locked()) e.preventDefault();
   });
   $("dialog").addEventListener("close", () => {
+    $("dialog").classList.remove("shareWide");
     $("experimental").checked = enabled;
     if (["building","verifying","swapping","swapped"].includes(flow.view)) $("dialog").showModal();
     else if (flow.view === "swapPanel") send({type:"back"});

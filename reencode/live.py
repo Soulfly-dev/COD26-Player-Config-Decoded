@@ -50,9 +50,8 @@ PROVENANCE = "cod26-backup-provenance-v1"
 PROVENANCE_FILE = "provenance.json"
 RECEIPTS = "backup-receipts"
 PLAYERS_FORMAT = "cod26-players-v1"
-RESTORE_NOTE = ("Restoring a backup also restores historical device settings, "
-                "game-managed values and other archived state.")
-IMPORT_FALLBACK = "Use Import settings. Full backup restoration is unavailable."
+RESTORE_NOTE = "Restore your as-is backup with no exempt settings."
+IMPORT_FALLBACK = "Use Import for files that are not in this editor's archive."
 
 
 class Busy(Exception):
@@ -687,12 +686,10 @@ def restore_request(request):
 
 
 def restore_eligibility(session, data_root, name):
-    """Full restoration requires machine, user, account, format, provenance and integrity."""
-    checks = dict(machine=False, user=False, account=False, format=False, provenance=False, integrity=False)
-    reasons, warnings = [], [RESTORE_NOTE]
-    other, live_only = [], []
+    """Any players folder in this app's archive is a known local backup."""
+    reasons, warnings = [], []
+    other = []
     fallback = "import"
-    current = current_identity()
     archive = Path(data_root) / "archive" / name
     players = archive / "players"
     try:
@@ -701,76 +698,22 @@ def restore_eligibility(session, data_root, name):
         check(players.is_dir() and not is_link(archive) and not is_link(players),
               "That backup folder is incomplete.")
         held = accounts(players)
-        live_held = accounts(session.live) if session.live else []
         other = [a for a in held if a != session.account]
-        live_only = [a for a in live_held if a not in held]
         if other:
-            warnings.append("This backup also holds other account folders: " + ", ".join(other) + ".")
-        if live_only:
-            reasons.append("Restoring this backup would remove other account folders now on this PC: "
-                           + ", ".join(live_only) + ".")
-        recorded = archive_provenance(data_root, name)
-        if recorded is None:
-            reasons.append("This backup has no trusted local provenance. " + IMPORT_FALLBACK)
-        elif recorded.get("format") != PROVENANCE or recorded.get("source") != "cod26-editor":
-            reasons.append("This backup's provenance record is not a trusted local editor backup. " + IMPORT_FALLBACK)
-        elif recorded.get("kind") not in ("named-backup", "before-swap"):
-            reasons.append("This backup's provenance kind is not a local editor backup. " + IMPORT_FALLBACK)
-        elif recorded.get("complete") is not True or not identity_complete(recorded):
-            reasons.append("This backup does not record a complete machine and user identity. " + IMPORT_FALLBACK)
-        else:
-            checks["provenance"] = same_path(recorded.get("live"), session.live)
-            if not checks["provenance"]:
-                reasons.append("This backup came from another players folder. " + IMPORT_FALLBACK)
-            if identity_complete(current) and recorded.get("machine") == current.get("machine"):
-                checks["machine"] = True
-            else:
-                reasons.append("This backup was not created on this machine. " + IMPORT_FALLBACK)
-            if identity_complete(current) and recorded.get("user") == current.get("user"):
-                checks["user"] = True
-            else:
-                reasons.append("This backup was not created by this Windows user. " + IMPORT_FALLBACK)
-            if (recorded.get("account") == session.account and session.account in held
-                    and recorded.get("accounts") == held and session.account in live_held):
-                checks["account"] = True
-            else:
-                reasons.append("This backup is not for the current player account. " + IMPORT_FALLBACK)
-            game = recorded.get("game") if isinstance(recorded.get("game"), dict) else {}
-            try:
-                stores = parse_players(players, session.account)
-                compatible = (game.get("title") == "cod26" and game.get("format") == PLAYERS_FORMAT
-                              and game.get("stores") == list(stage.FILES)
-                              and schema_of(stores) == schema_of(session.data))
-            except ERRORS:
-                compatible = False
-                stores = None
-            if compatible:
-                checks["format"] = True
-            else:
-                reasons.append("This backup is not compatible with the current game and configuration format. "
-                               + IMPORT_FALLBACK)
-            try:
-                checks["integrity"] = recorded.get("integrity") == integrity_of(players)
-            except ERRORS:
-                checks["integrity"] = False
-            if not checks["integrity"]:
-                reasons.append("This backup failed its integrity check. " + IMPORT_FALLBACK)
-        if not identity_complete(current):
-            reasons.append("This PC cannot establish the current machine or Windows user identity. "
-                           + IMPORT_FALLBACK)
-            checks["machine"] = checks["user"] = False
+            warnings.append("This backup also holds other account folders. Those stay as they are on this PC.")
+        if session.account not in held:
+            reasons.append("This backup does not contain the current player account folder.")
     except ERRORS as e:
         reasons.append(message(e))
-    eligible = all(checks.values()) and not live_only
+    eligible = not reasons
     if eligible:
         fallback = None
-        reasons = []
     elif not reasons:
         reasons.append(IMPORT_FALLBACK)
     return dict(archive=name, account=session.account, eligible=eligible, restorable=eligible,
-                fallback=fallback, source="local_archive", checks=checks, reasons=reasons,
+                fallback=fallback, source="local_archive", checks={}, reasons=reasons,
                 reason=None if eligible else (reasons[0] if reasons else IMPORT_FALLBACK),
-                warnings=warnings, other_accounts=other, live_only_accounts=live_only,
+                warnings=warnings, other_accounts=other, live_only_accounts=[],
                 import_available=True)
 
 
@@ -853,38 +796,149 @@ def pick(held, prefer):
     return held[0]
 
 
+def parse_players_zip(z, prefer=None, read=False):
+    """Validate a players-folder ZIP. Optionally read the twelve COD26 stores."""
+    infos = z.infolist()
+    check(len(infos) <= FOLDER_MEMBERS and sum(i.file_size for i in infos) <= FOLDER_LIMIT,
+          "That ZIP is too large for a players folder.")
+    files = {}
+    for info in infos:
+        name = info.filename
+        check("\\" not in name and ":" not in name and not name.startswith("/")
+              and all(p not in ("", ".", "..") for p in name.rstrip("/").split("/")),
+              "Unsupported path in the ZIP: " + name)
+        if not info.is_dir():
+            check(name not in files, "Duplicate file in the ZIP: " + name)
+            files[name] = info
+    roots = [n[:-len(SYSTEM)] for n in files if n == SYSTEM or n.endswith("/" + SYSTEM)]
+    check(len(roots) == 1 and all(n.startswith(roots[0]) for n in files), WHOLE)
+    root = roots[0]
+    tops = {n[len(root):].split("/", 1)[0] for n in files if "/" in n[len(root):]}
+    held = sorted(a for a in tops if ACCOUNT.fullmatch(a)
+                  and all(root + a + "/" + n in files for n in ACCOUNT_FILES))
+    check(held, "No COD26 account folder found. " + WHOLE)
+    account = pick(held, prefer)
+    stores = {}
+    for rel, name in store_paths(account).items():
+        info = files[root + rel]
+        check(0 < info.file_size <= stage.MAX and not info.flag_bits & 1
+              and info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
+              "Unsupported file in the ZIP: " + info.filename)
+        if read:
+            stores[name] = z.read(info)
+    return account, stores
+
+
 def read_players_zip(raw, prefer=None):
     """Account and the twelve stores from a ZIP of a whole players folder. Nothing is extracted."""
     check(0 < len(raw) <= FOLDER_LIMIT, "That file is empty or too large for a players folder.")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        infos = z.infolist()
-        check(len(infos) <= FOLDER_MEMBERS and sum(i.file_size for i in infos) <= FOLDER_LIMIT,
-              "That ZIP is too large for a players folder.")
-        files = {}
-        for info in infos:
-            name = info.filename
-            check("\\" not in name and ":" not in name and not name.startswith("/")
-                  and all(p not in ("", ".", "..") for p in name.rstrip("/").split("/")),
-                  "Unsupported path in the ZIP: " + name)
-            if not info.is_dir():
-                check(name not in files, "Duplicate file in the ZIP: " + name)
-                files[name] = info
-        roots = [n[:-len(SYSTEM)] for n in files if n == SYSTEM or n.endswith("/" + SYSTEM)]
-        check(len(roots) == 1 and all(n.startswith(roots[0]) for n in files), WHOLE)
-        root = roots[0]
-        tops = {n[len(root):].split("/", 1)[0] for n in files if "/" in n[len(root):]}
-        held = sorted(a for a in tops if ACCOUNT.fullmatch(a)
-                      and all(root + a + "/" + n in files for n in ACCOUNT_FILES))
-        check(held, "No COD26 account folder found. " + WHOLE)
-        account = pick(held, prefer)
-        stores = {}
-        for rel, name in store_paths(account).items():
-            info = files[root + rel]
-            check(0 < info.file_size <= stage.MAX and not info.flag_bits & 1
-                  and info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
-                  "Unsupported file in the ZIP: " + info.filename)
-            stores[name] = z.read(info)
-    return account, stores
+        return parse_players_zip(z, prefer, read=True)
+
+
+def downloads_dirs():
+    dirs = []
+    home = Path.home()
+    for candidate in (home / "Downloads",):
+        if candidate.is_dir():
+            dirs.append(candidate.resolve())
+    for key in ("OneDrive", "OneDriveCommercial"):
+        base = os.environ.get(key)
+        if not base:
+            continue
+        candidate = Path(base) / "Downloads"
+        if candidate.is_dir():
+            resolved = candidate.resolve()
+            if resolved not in dirs:
+                dirs.append(resolved)
+    return dirs
+
+
+def accepts_import_zip(raw, prefer=None):
+    kind = import_zip_kind_path(None, prefer, raw=raw)
+    return kind
+
+
+def import_zip_kind_path(path, prefer=None, raw=None):
+    try:
+        if raw is None:
+            st = path.stat()
+            if st.st_size <= 0 or st.st_size > FOLDER_LIMIT:
+                return None
+        elif not (0 < len(raw) <= FOLDER_LIMIT):
+            return None
+        source = path if raw is None else io.BytesIO(raw)
+        with zipfile.ZipFile(source) as z:
+            if presets.SHARE_FILE in z.namelist():
+                body = raw if raw is not None else path.read_bytes()
+                try:
+                    if presets.read_share_sheet(body) is not None:
+                        return "share"
+                except ValueError:
+                    return None
+            parse_players_zip(z, prefer, read=False)
+            return "players"
+    except ERRORS:
+        return None
+
+
+IMPORT_SCAN_LIMIT = 40
+
+
+def scan_import_downloads(limit=IMPORT_SCAN_LIMIT):
+    pending = []
+    seen = set()
+    for folder in downloads_dirs():
+        try:
+            for path in folder.glob("*.zip"):
+                key = os.path.normcase(str(path.resolve()))
+                if key in seen:
+                    continue
+                seen.add(key)
+                try:
+                    st = path.stat()
+                except OSError:
+                    continue
+                if path.is_file():
+                    pending.append((st.st_mtime, path))
+        except OSError:
+            continue
+    pending.sort(key=lambda item: item[0], reverse=True)
+    found = []
+    for mtime, path in pending:
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        try:
+            kind = import_zip_kind_path(path)
+        except OSError:
+            continue
+        if not kind:
+            continue
+        stamp = datetime.datetime.fromtimestamp(mtime)
+        found.append(dict(file=path.name, modified=stamp.strftime("%Y-%m-%d %H:%M"),
+                          kind=kind, label="Shared settings" if kind == "share" else "Players folder"))
+        if len(found) >= limit:
+            break
+    return found
+
+
+def read_import_download_bytes(name):
+    check(isinstance(name, str) and name and "/" not in name and "\\" not in name and name not in (".", ".."),
+          "Invalid import file name.")
+    for folder in downloads_dirs():
+        path = folder / name
+        try:
+            resolved = path.resolve()
+        except OSError:
+            continue
+        if not resolved.is_file() or resolved.parent.resolve() != folder.resolve():
+            continue
+        raw = resolved.read_bytes()
+        check(accepts_import_zip(raw), "That ZIP is not a compatible settings file.")
+        return raw
+    raise ValueError("That ZIP was not found in Downloads.")
 
 
 def players_zip(session, stores, folder=None):
@@ -903,9 +957,9 @@ def players_zip(session, stores, folder=None):
     return raw
 
 
-def shared_zip(stores):
+def shared_zip(stores, exclusions=()):
     """Export only validated portable menu assignments, never the surrounding files."""
-    return presets.share_zip(editor.model(stores), editor.records(stores))
+    return presets.share_zip(editor.model(stores), editor.records(stores), exclusions)
 
 
 # Snapshot and session
@@ -1528,7 +1582,10 @@ class App:
     def backup(self, name):
         """Copy the retrieved players folder into the archive under a name the player chose."""
         session = self.live_session()
-        name = name.strip() if isinstance(name, str) else ""
+        check(isinstance(name, str), "Name the backup with up to 60 letters, numbers, spaces or - _ ( ) . , ' & +")
+        name = name.strip()
+        if not name:
+            name = "Backup"
         check(NAME.fullmatch(name) and not name.endswith("."),
               "Name the backup with up to 60 letters, numbers, spaces or - _ ( ) . , ' & +")
         with self.lock:

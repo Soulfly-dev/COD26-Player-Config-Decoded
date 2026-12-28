@@ -333,6 +333,294 @@ def share_catalog():
 
 SHARE_SLOTS = share_catalog()
 SHARE_LABELS = dict(SHARE_SLOTS.values())
+SHARE_TAGS = ("candidate", "unidentified", "risky", "inferred", "experimental", "copy", "readonly", "pending", "hidden")
+SHARE_PRIVACY_GROUPS = ("risky", "unidentified")
+SHARE_TAB_ORDER = ("Keyboard & Mouse", "Controller", "Graphics", "Audio", "Interface", "Account & Network")
+ACCOUNT_SHARE_TAB = "Account & Network"
+AUDIO_SHARE_TAB = "Audio"
+INTERFACE_SHARE_TAB = "Interface"
+SHARE_CATEGORY_COLORS = {
+    "Keyboard & Mouse": "#7ab4ff", "Controller": "#bcf45b", "Graphics": "#efc27a",
+    "Audio": "#c39bff", "Interface": "#84d9df", "Account & Network": "#8b9bb0"}
+SHARE_SUBTAB_ORDER = {
+    "Keyboard & Mouse": ("Mouse", "Keybinds", "Movement", "Combat"),
+    "Controller": ("Controller", "Aiming", "Movement", "Combat"),
+    "Graphics": ("Display", "Quality", "View"),
+    "Audio": ("Audio", "Voice Chat"),
+    "Interface": ("Global", "Readability", "Gameplay HUD"),
+}
+# ZIPs from the brief preset rollout; map into menu categories on read.
+LEGACY_SHARE_PRESETS = {
+    "mouse_aim": ("Keyboard & Mouse|Mouse",),
+    "kbm_gameplay": ("Keyboard & Mouse|Movement", "Keyboard & Mouse|Combat"),
+    "controller_aim": ("Controller|Aiming",),
+    "motion": ("Controller|Aiming",),
+    "controller_layout": ("Controller|Movement", "Controller|Combat"),
+    "controller_gameplay": ("Controller|Movement", "Controller|Combat"),
+    "kbm_keybind_preset": ("Keyboard & Mouse|Keybinds",),
+}
+LEGACY_SHARE_PRESET_IDS = tuple(LEGACY_SHARE_PRESETS)
+INFERRED_RANGES = {"Inferred range", "Estimated range"}
+OBSERVED_REGISTRY = {"O047", "O060", "O092", "R316", "O131", "O132", "O133",
+                     "O187", "O188", "O189", "O190", "O191", "O192", "O196", "O197", "O235",
+                     *("O" + str(n) for n in range(215, 233))}
+CURRENT_MENU_NAMES = {
+    "GyroBehaviorWeapon", "GyroBehaviorWeaponSensitivityHip", "GyroBehaviorWeaponSensitivityADS",
+    "GyroTurretVehicleEnabled", "MouseGroundVehicleInvertPitch", "MouseFlyingVehicleInvertPitch",
+    "ADSLowZoomSensitivity", "ADS2xZoomSensitivity", "ADS4xZoomSensitivity", "ADS6xZoomSensitivity",
+    "ADS8xZoomSensitivity", "ADSHighZoomSensitivity", "ADSTimingSensitivity", "MouseMonitorDistanceCoeff",
+    "MouseAcceleration", "MouseFilter", "MouseSmoothing", "DisplayMode", "Monitor", "GPUName", "RefreshRate",
+    "Resolution", "AspectRatio", "SustainabilityReduceQualityIdle", "DLSSFrameGeneration",
+    "FSRFrameInterpolation", "IntelXeFG", "ShadowFilteringQuality", "TerrainQuality", "DLSSModelUI",
+    "DofWorldDisable", "DofWeaponDisable", "ImmerseSpatialAudio", "ImmersePersonalization",
+    "VoiceOutputVolumeBoost", "VoiceInputVolumeBoost", "MuteLicensedMusic", "Language", "SubtitlesDMZ"}
+
+
+def listed_by_default(page, controls):
+    ids = page.get("ids") or []
+    name = controls.get(ids[0], {}).get("name") if ids else None
+    return bool(page.get("standard") or page.get("rid") in OBSERVED_REGISTRY
+                or (page.get("evidence") == "suggested" and name in CURRENT_MENU_NAMES))
+
+
+def setting_tags(model, sid):
+    """Same tag vocabulary as the filter panel, unioned across every page that holds the record."""
+    controls, c = model["controls"], model["controls"].get(sid)
+    pages = [page for page in (*model.get("pages", ()), *model.get("extras", ())) if sid in page.get("ids", ())]
+    tags = set()
+    for page in pages or (None,):
+        hidden = bool(page) and (page.get("role") == "offmenu"
+                                 or (page.get("extra") and not listed_by_default(page, controls)))
+        on = {
+            "candidate": c and c.get("confidence") == "candidate",
+            "unidentified": c and c.get("confidence") == "unidentified",
+            "risky": bool(c and c.get("risky")),
+            "inferred": bool(c and (c.get("trial") or {}).get("basis") in INFERRED_RANGES),
+            "experimental": bool(c and c.get("trial")),
+            "copy": bool(c and c.get("access") == "COPY ONLY"),
+            "readonly": bool(c and c.get("access") == "READ ONLY"),
+            "pending": bool(page and page.get("role") == "pending"),
+            "hidden": hidden}
+        tags.update(name for name, hit in on.items() if hit)
+    return tags
+
+
+def interface_share_subtab(page):
+    section = page.get("section") or ""
+    if section.startswith("HUD") or section in {"Crosshairs", "Motion Reduction"}:
+        return "Gameplay HUD"
+    if section.startswith("Subtitles") or "Readability" in section or "High Contrast" in section:
+        return "Readability"
+    return "Global"
+
+
+def audio_share_subtab(page):
+    section = page.get("section") or ""
+    sub = page.get("subtab") or ""
+    if sub == "Voice Chat" or section in {"Voice Chat", "Microphone"}:
+        return "Voice Chat"
+    return "Audio"
+
+
+def october_share_subtab(tab, section):
+    """Fold historical October-menu rows into the live settings nav."""
+    text = section or ""
+    if tab == "Keyboard & Mouse":
+        if "Mouse" in text:
+            return "Mouse"
+        if "Keybind" in text:
+            return "Keybinds"
+        if "Combat" in text or "Overlay" in text:
+            return "Combat"
+        return "Movement"
+    if tab == "Controller":
+        if "Motion" in text or text == "Aiming":
+            return "Aiming"
+        if "Combat" in text or "Overlay" in text:
+            return "Combat"
+        if "Movement" in text or text == "Other":
+            return "Movement"
+        return "Controller"
+    if tab == "Graphics":
+        if any(word in text for word in ("View", "FOV", "Camera", "Accessib")):
+            return "View"
+        if "Quality" in text:
+            return "Quality"
+        return "Display"
+    return None
+
+
+def share_category_key(page):
+    """Share exclusion bucket aligned with the settings side nav."""
+    tab = page.get("tab")
+    if tab in {"Quick Settings", "Experimental"} or tab not in SHARE_TAB_ORDER:
+        return None
+    if tab == ACCOUNT_SHARE_TAB:
+        return ACCOUNT_SHARE_TAB
+    sub = page.get("subtab") or ""
+    if sub == "October menu":
+        if tab == INTERFACE_SHARE_TAB:
+            sub = interface_share_subtab(page)
+        elif tab == AUDIO_SHARE_TAB:
+            sub = audio_share_subtab(page)
+        else:
+            sub = october_share_subtab(tab, page.get("section") or "") or ""
+    elif tab == INTERFACE_SHARE_TAB:
+        sub = interface_share_subtab(page)
+    elif tab == AUDIO_SHARE_TAB:
+        sub = audio_share_subtab(page)
+    if not sub:
+        return tab
+    return f"{tab}|{sub}"
+
+
+def share_category_label(key):
+    if "|" not in key:
+        return key
+    tab, sub = key.split("|", 1)
+    if tab == AUDIO_SHARE_TAB and sub == "Audio":
+        return AUDIO_SHARE_TAB
+    return sub
+
+
+def category_sort_key(key):
+    tab, _, sub = key.partition("|")
+    try:
+        order = SHARE_TAB_ORDER.index(tab)
+    except ValueError:
+        order = len(SHARE_TAB_ORDER)
+    subs = SHARE_SUBTAB_ORDER.get(tab, ())
+    try:
+        sub_order = subs.index(sub) if sub else -1
+    except ValueError:
+        sub_order = len(subs)
+    return (order, sub_order, key)
+
+
+def share_category_ids(model):
+    keys = set()
+    for page in (*model.get("pages", ()), *model.get("extras", ())):
+        key = share_category_key(page)
+        if key:
+            keys.add(key)
+    return sorted(keys, key=category_sort_key)
+
+
+def category_id_allowed(tag):
+    if tag in SHARE_PRIVACY_GROUPS or tag in LEGACY_SHARE_PRESET_IDS:
+        return True
+    if tag == ACCOUNT_SHARE_TAB:
+        return True
+    if "|" not in tag:
+        return False
+    tab, sub = tag.split("|", 1)
+    return tab in SHARE_TAB_ORDER and bool(sub)
+
+
+def normalize_share_exclusions(exclusions, model=None):
+    extra = set()
+    for tag in exclusions or ():
+        if tag in SHARE_PRIVACY_GROUPS:
+            continue
+        if tag in LEGACY_SHARE_PRESET_IDS:
+            extra.update(LEGACY_SHARE_PRESETS[tag])
+        elif model is None and category_id_allowed(tag):
+            extra.add(tag)
+        elif model is not None and tag in share_category_ids(model):
+            extra.add(tag)
+    return sorted(extra)
+
+
+def share_category_tags(model, sid):
+    """Menu nav categories for optional share exclusions."""
+    if sid not in model["controls"]:
+        return set()
+    pages = [page for page in (*model.get("pages", ()), *model.get("extras", ()))
+             if sid in page.get("ids", ())]
+    homes = [page for page in pages if page.get("tab") != "Quick Settings"]
+    primary = [page for page in homes if page.get("subtab") != "October menu"]
+    tags = set()
+    for page in primary or homes or pages:
+        key = share_category_key(page)
+        if key:
+            tags.add(key)
+    return tags
+
+
+share_preset_tags = share_category_tags
+
+
+def clean_category_exclusions(value, model):
+    check(isinstance(value, list) and all(isinstance(tag, str) for tag in value)
+          and value == sorted(set(value)), "Invalid sharing request.")
+    allowed = set(share_category_ids(model))
+    mapped = []
+    for tag in value:
+        if tag in allowed:
+            mapped.append(tag)
+        elif tag in LEGACY_SHARE_PRESET_IDS:
+            mapped.extend(LEGACY_SHARE_PRESETS[tag])
+        else:
+            check(False, "Invalid sharing request.")
+    return sorted(set(mapped))
+
+
+clean_preset_exclusions = clean_category_exclusions
+
+
+def clean_exclusions(value):
+    check(isinstance(value, list) and all(isinstance(tag, str) for tag in value)
+          and value == sorted(set(value)) and all(category_id_allowed(tag) for tag in value),
+          "Invalid settings document.")
+    return value
+
+
+def share_privacy_groups(model, omitted):
+    omitted_ids = {item["id"] for item in omitted}
+    groups = []
+    for tag in SHARE_PRIVACY_GROUPS:
+        members = [sid for sid in model["controls"] if tag in setting_tags(model, sid)]
+        if members and all(sid in omitted_ids for sid in members):
+            groups.append(tag)
+    return groups
+
+
+def shareable_slot(model, rows, sid):
+    c, row = model["controls"][sid], rows[sid]
+    if not shareable(c) or signature(row) not in SHARE_SLOTS or specifics.scope(row):
+        return False
+    try:
+        route, payload, _ = share_value(c, row, c["current"])
+        check(payload.hex() == row["raw_le"], "Value would change on export.")
+    except (ValueError, OverflowError, struct.error):
+        return False
+    return True
+
+
+def category_counts(model, rows):
+    counts = {key: 0 for key in share_category_ids(model)}
+    for sid in model["controls"]:
+        if not shareable_slot(model, rows, sid):
+            continue
+        for key in share_category_tags(model, sid):
+            counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+preset_counts = category_counts
+
+
+def share_category_catalog(model, rows):
+    counts = category_counts(model, rows)
+    catalog = []
+    for key in share_category_ids(model):
+        count = counts.get(key, 0)
+        if not count:
+            continue
+        tab = key.split("|", 1)[0]
+        catalog.append(dict(id=key, group=tab, label=share_category_label(key),
+                            color=SHARE_CATEGORY_COLORS.get(tab, "#8b9bb0"), count=count))
+    return catalog
 
 
 def shareable(control):
@@ -369,11 +657,14 @@ def share_value(c, row, raw):
     return "copy", payload, choice
 
 
-def collect_share(model, rows):
+def collect_share(model, rows, exclusions=()):
+    extra = set(clean_category_exclusions(sorted(set(exclusions)), model))
     values, counts, omitted = {}, Counter(), []
     for sid, c in model["controls"].items():
         row = rows[sid]
-        if not shareable(c) or signature(row) not in SHARE_SLOTS or specifics.scope(row):
+        if extra & share_category_tags(model, sid):
+            reason = "Category exclusion"
+        elif not shareable(c) or signature(row) not in SHARE_SLOTS or specifics.scope(row):
             if c.get("risky") or c.get("local"):
                 reason = "Local or Risky"
             elif c.get("confidence") == "unidentified":
@@ -393,13 +684,18 @@ def collect_share(model, rows):
                 counts[route] += 1
                 continue
         omitted.append(dict(id=sid, reason=reason))
-    return values, dict(total=len(values), counts=dict(counts), omitted=omitted)
+    privacy = share_privacy_groups(model, omitted)
+    zip_exclusions = sorted(set(privacy) | extra)
+    cat_counts = category_counts(model, rows)
+    return values, dict(total=len(values), counts=dict(counts), omitted=omitted, privacy=privacy,
+                        presets=list(extra), presetCounts=cat_counts, categoryCounts=cat_counts,
+                        catalog=share_category_catalog(model, rows), exclusions=zip_exclusions)
 
 
-def share_zip(model, rows):
-    values, _ = collect_share(model, rows)
+def share_zip(model, rows, exclusions=()):
+    values, summary = collect_share(model, rows, exclusions)
     check(values, "No supported settings to share.")
-    body = stage.canonical(dict(format=SHARE_VERSION, values=values)).encode("utf-8")
+    body = stage.canonical(dict(exclusions=summary["exclusions"], format=SHARE_VERSION, values=values)).encode("utf-8")
     stream = BytesIO()
     with zipfile.ZipFile(stream, "w") as z:
         z.writestr(zipfile.ZipInfo(SHARE_FILE), body, compress_type=zipfile.ZIP_DEFLATED)
@@ -408,7 +704,7 @@ def share_zip(model, rows):
     return raw
 
 
-def read_share(raw):
+def read_share_sheet(raw):
     """Return None only for an ordinary players ZIP. Never fall back for a malformed share."""
     with zipfile.ZipFile(BytesIO(raw)) as z:
         if SHARE_FILE not in z.namelist():
@@ -419,9 +715,12 @@ def read_share(raw):
         body = z.read(f)
     try:
         sheet = json.loads(body.decode("utf-8"), object_pairs_hook=stage.reject_duplicates)
-        check(isinstance(sheet, dict) and set(sheet) == {"format", "values"}
+        keys = set(sheet) if isinstance(sheet, dict) else set()
+        check(isinstance(sheet, dict) and keys in ({"format", "values"}, {"exclusions", "format", "values"})
               and sheet["format"] in (SHARE_VERSION, LEGACY_SHARE)
               and isinstance(sheet["values"], dict), "Invalid settings document.")
+        if "exclusions" in sheet:
+            clean_exclusions(sheet["exclusions"])
         labels = SHARE_LABELS if sheet["format"] == SHARE_VERSION else LABELS
         check(0 < len(sheet["values"]) <= len(labels)
               and all(k in labels and isinstance(v, str) and len(v) <= 255
@@ -429,15 +728,29 @@ def read_share(raw):
               and stage.canonical(sheet).encode("utf-8") == body, "Invalid settings document.")
     except (RecursionError, UnicodeError, ValueError):
         raise ValueError("Invalid settings document.") from None
-    return sheet["values"]
+    return sheet
 
 
-def preview_share(model, rows, values):
+def read_share(raw):
+    sheet = read_share_sheet(raw)
+    return None if sheet is None else sheet["values"]
+
+
+def preview_share(model, rows, values, exclusions=None):
     available = {SHARE_SLOTS[signature(row)][0]: sid for sid, row in rows.items()
                  if signature(row) in SHARE_SLOTS}
+    stored = list(exclusions) if exclusions is not None else list(SHARE_PRIVACY_GROUPS)
+    privacy = [tag for tag in stored if tag in SHARE_PRIVACY_GROUPS]
+    presets = normalize_share_exclusions([tag for tag in stored if tag not in SHARE_PRIVACY_GROUPS], model)
+    if not privacy:
+        privacy = list(SHARE_PRIVACY_GROUPS)
+    cat_counts = category_counts(model, rows)
     result = dict(values={}, skipped=[], held=dict(system=[], player=[]), protected=[], other=0,
                   match=dict(pc=False, player=False, vendor=specifics.gpu_vendor(rows)),
-                  omissions=[], shared=len(values), experimental=[], choices={})
+                  omissions=[], shared=len(values), experimental=[], choices={},
+                  privacy=privacy, presets=presets, presetCounts=cat_counts, categoryCounts=cat_counts,
+                  catalog=share_category_catalog(model, rows),
+                  exclusions=sorted(set(privacy) | set(presets)))
     for slot, raw in sorted(values.items()):
         sid = available.get(slot)
         if sid is not None:

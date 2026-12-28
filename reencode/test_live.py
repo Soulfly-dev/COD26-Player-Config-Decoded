@@ -622,22 +622,24 @@ class Archive(Base):
         self.assertEqual((folder.parent, saved["id"]), (self.data / "archive", folder.name))
         self.assertEqual(tree(folder / "players"), tree(self.live))
         self.assertEqual(app.backup("Before ranked")["id"], folder.name + " (2)")
+        self.assertRegex(app.backup("   ")["id"], r" - account " + ACCOUNT + r" - Backup(?: \(\d+\))?$")
         listed = app.archives()
-        self.assertEqual([(e["label"], e["accounts"], e["current"]) for e in listed],
-                         [("Before ranked (2)", [ACCOUNT], True), ("Before ranked", [ACCOUNT], True)])
+        self.assertEqual({(e["label"], tuple(e["accounts"]), e["current"]) for e in listed},
+                         {("Backup", (ACCOUNT,), True), ("Before ranked (2)", (ACCOUNT,), True),
+                          ("Before ranked", (ACCOUNT,), True)})
         self.assertEqual(app.archived(saved["id"]), live.read_stores(self.live, ACCOUNT))
         opened = []
         app.opener = opened.append
         self.assertEqual(app.reveal(saved["id"]), {"ok": True})
         self.assertEqual(opened, [folder / "players"])
-        for bad in ("", " ", "a/b", "a\\b", "..", "x.", "con:", "x" * 61, None, 5):
+        for bad in ("a/b", "a\\b", "..", "x.", "con:", "x" * 61, None, 5):
             with self.assertRaises(ValueError):
                 app.backup(bad)
         for bad in ("../" + saved["id"], "missing", None):
             with self.assertRaises(ValueError):
                 app.archived(bad)
         (self.data / "archive" / "partial" / "players").mkdir(parents=True)
-        self.assertEqual(len(app.archives()), 2)
+        self.assertEqual(len(app.archives()), 3)
 
     def test_backup_refuses_a_changed_folder(self):
         app = self.ready()
@@ -830,6 +832,31 @@ class Http(Base):
         self.assertEqual(live.read_players_zip(download), (ACCOUNT, editor.assemble(example(), None, REQUEST)[0]))
         self.assertEqual(members(download)["players/" + ACCOUNT + "/g.cod25.1.0.b"], bytes(range(256)))
         self.assertEqual(tree(self.live), tree(Path(saved["archive"]) / "players"))
+
+    def test_import_downloads_and_restore_file(self):
+        app = self.ready()
+        worker, send, poll = self.start(app)
+
+        def raw_post(part, body, media):
+            conn = http.client.HTTPConnection(self.netloc, timeout=10)
+            conn.request("POST", self.prefix + part, body, {"Origin": "http://" + self.netloc, "Content-Type": media})
+            response = conn.getresponse()
+            data = response.read()
+            conn.close()
+            return response.status, response.getheader("Content-Type"), data
+
+        status, media, shared = raw_post("share", json.dumps({"changes": REQUEST}), "application/json")
+        self.assertEqual((status, media), (200, "application/zip"))
+        with TemporaryDirectory() as dl:
+            name = "COD26-Share-test.zip"
+            Path(dl, name).write_bytes(shared)
+            folder = Path(dl).resolve()
+            with mock.patch.object(live, "downloads_dirs", return_value=[folder]):
+                status, listed = send("import-downloads", {})
+                self.assertEqual((status, listed["files"][0]["kind"], listed["files"][0]["file"]), (200, "share", name))
+                status, preview = send("restore", {"file": name})
+                self.assertEqual((status, preview["values"][X]), (200, "1.75"))
+                self.assertEqual(send("restore", {"file": "missing.zip"})[0], 400)
 
     def test_experimental_pins_survive_a_relaunch(self):
         before = tree(self.live)

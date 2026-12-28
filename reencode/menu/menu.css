@@ -119,9 +119,13 @@ h2{font-size:23px;line-height:1.16;letter-spacing:-.6px;overflow-wrap:anywhere}
 .primary:hover:not(:disabled){filter:brightness(1.08)}
 .primary span{font-size:18px;line-height:1}
 dialog{color:var(--text);width:min(610px,94vw);border-radius:10px;padding:24px;background:#161f27;border:1px solid #415060;box-shadow:0 30px 110px #0009}
+dialog.shareWide{width:min(760px,94vw)}
+dialog[open]{display:flex;flex-direction:column;max-height:calc(100dvh - 32px);overflow:hidden}
 dialog::backdrop{background:#05090dcc}
 #close{font-size:22px;line-height:1;background:none;border:0}
-#changes{max-height:45vh;overflow:auto}
+#changes{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+dialog,#changes,#layerBody,#boot .card,#bootBody,.filterPanel{scrollbar-width:none;-ms-overflow-style:none}
+dialog::-webkit-scrollbar,#changes::-webkit-scrollbar,#layerBody::-webkit-scrollbar,#boot .card::-webkit-scrollbar,#bootBody::-webkit-scrollbar,.filterPanel::-webkit-scrollbar{display:none;width:0;height:0}
 .change{justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .change button{font-size:12px}
 #message{margin:12px 0}
@@ -199,6 +203,24 @@ dialog{position:fixed}
 .path{font-family:Consolas,monospace;font-size:12px;overflow-wrap:anywhere;color:#d7e0e6}
 .footnote{margin-top:10px}
 .panelNote{font-size:13px;line-height:1.55;margin-top:12px;padding:10px 12px;border:1px solid #544531;border-radius:5px;background:#29251f}
+.excludePanel{margin-top:12px;padding:12px;border:1px solid #415060;border-radius:5px;background:#10151b}
+.excludePanel .label{margin:0 0 8px}
+.excludePanel details.excludeMore{margin-top:10px}
+.excludePanel summary{cursor:pointer;color:var(--text)}
+.excludePanel .excludeMoreInset{margin-top:10px;border:1px solid #344450;border-radius:5px;background:#0a0e12;overflow:hidden}
+.excludePanel .excludeMoreInset .excludeNav{margin:0;padding:6px 12px 0;border-bottom:1px solid #344450;background:#10171f;flex-wrap:nowrap}
+.excludePanel .excludeMoreInset .filterOptions{margin:0;padding:12px}
+.excludePanel .filterOptions{margin-top:8px}
+.excludePanel .excludeMoreInset .filterOptions{margin-top:0}
+.excludePanel .filterOption.lockedOn,.excludePanel .filterOption:has(:disabled){cursor:default;opacity:1}
+.excludePanel .filterOption.lockedOn:hover,.excludePanel .filterOption:has(:disabled):hover{background:#273821}
+.excludePanel .choiceRow{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
+.excludePanel .choiceRow .checkLine{margin:0}
+.excludeNav{display:flex;align-items:center;gap:0;overflow-x:auto;margin:10px 0 8px}
+.excludeNav button{border:none;padding:6px 12px 8px;background:none;white-space:nowrap;border-radius:0;color:var(--dim);font-size:13px}
+.excludeNav button:hover:not(:disabled){background:none}
+.excludeNav button.active,.excludeNav button:hover,.excludeNav button[aria-current]{color:var(--green)}
+.excludeNavDivider{width:1px;align-self:stretch;margin:6px 0;background:#415060;flex:none}
 #changes>.label{margin-top:22px}
 #hero{display:flex;justify-content:center;margin:4px 0 14px}
 #hero svg{width:72px;height:72px;stroke:var(--green);stroke-width:2.6}
@@ -223,6 +245,11 @@ button.small{flex:none;font-size:12px;padding:6px 10px;color:var(--aqua)}
 .utilities button:hover:not(:disabled){background:#25313b}
 .utilities button:disabled{opacity:.45;cursor:default}
 .textInput{width:100%;margin-top:6px;padding:12px;font-size:14px}
+.textInput.backupName::placeholder{color:var(--dim);opacity:.9}
+.textInput.backupName:focus,.textInput.backupName:focus-visible{outline:none;border-color:var(--line)}
+.nameFieldRow{display:flex;align-items:stretch;gap:10px;margin-top:6px}
+.nameFieldRow .textInput.backupName{flex:1;margin-top:0;min-width:0}
+.nameFieldRow .primary{flex:none;white-space:nowrap}
 .ownFiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .utilities svg{color:var(--aqua)}
 .devToggle{color:var(--dim);cursor:pointer;font-size:13px}
@@ -244,7 +271,7 @@ input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;cursor:poi
 .checkLine{display:flex;gap:10px;align-items:center;padding:12px;cursor:pointer}
 .groupChecks label,.fileInput,.summary{border-radius:5px;background:#10171f}
 .groupChecks label:has(:checked){background:#23322a;color:var(--green)}
-.summary{padding:14px;margin:12px 0;font-weight:600}
+.summary{padding:14px;margin:12px 0;font-weight:600;border:1px solid #415060}
 .fileInput{width:100%;padding:16px}
 .fileInput::file-selector-button{padding:8px 12px;cursor:pointer;border:0;border-radius:4px;margin-right:10px}
 .change>div{flex:1}
@@ -268,10 +295,25 @@ input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;cursor:poi
   footer{justify-content:flex-end}
   footer button{padding:9px}
 }
+.devToggle:has(#dev:checked){color:#7ab4ff}
+.devToggle:has(#experimental:checked){color:var(--gold)}
 .extraToggle:has(:checked){color:var(--green)}
-.choices button.modePick{flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px}
-.choices button.modePick strong{font-size:14px;font-weight:650}
-.choices button.modePick .meta,.choices button .archiveFlag{margin:0;padding:0;white-space:normal;text-align:left;font-weight:400}
+.choices button.modePick,.choices button.archivePick{flex-direction:column;align-items:stretch;gap:4px;padding:14px 16px}
+.choices button.modePick strong{font-size:15px;font-weight:700}
+.choices button.modePick.importMode{border-color:#4f8f96;background:#17262a}
+.choices button.modePick.importMode strong{color:var(--aqua)}
+.choices button.modePick.importMode:hover:not(:disabled){background:#1d3236}
+.choices button.modePick.restoreMode{border-color:#8a6a3e;background:#262018}
+.choices button.modePick.restoreMode strong{color:var(--gold)}
+.choices button.modePick.restoreMode:hover:not(:disabled){background:#31281d}
+.choices.importZips{display:grid;gap:8px;margin-top:12px}
+.choices.importZips button{flex-direction:column;align-items:stretch;gap:4px;padding:14px 16px;width:100%}
+.choices.importZips button.importZipPick{border-color:#4f8f96;background:#17262a;color:var(--aqua)}
+.choices.importZips button.importZipPick:hover:not(:disabled){background:#1d3236}
+.choices.importZips button.importZipChoose{border-color:#7a6a9a;background:#1e1a28;color:#c4b8e8}
+.choices.importZips button.importZipChoose:hover:not(:disabled){background:#272233}
+.choices.importZips button .meta{margin:0;padding:0;white-space:normal;text-align:left;font-weight:400;max-width:100%;color:var(--muted)}
+.choices button.modePick .meta,.choices button.archivePick .meta,.choices button .archiveFlag{margin:0;padding:0;white-space:normal;text-align:left;font-weight:400;max-width:100%}
 .choices button .archiveFlag{color:var(--gold)}
 .choices button:disabled .archiveFlag{color:var(--gold)}
 #changes > .check:first-of-type{margin-top:8px}

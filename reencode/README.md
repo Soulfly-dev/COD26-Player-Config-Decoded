@@ -49,7 +49,7 @@ python -B menu_editor.py --players $copy --data $work
 
 ### Backups and rollback
 
-Each automatic archive contains the setup you were using **before** the swap. Look for **Before swap** in **Import** and use the date and account to identify it. The archive's `CHANGES.txt` shows what you changed. Named backups are separate and can capture a setup without a swap.
+Each automatic archive contains the setup you were using **before** the swap. Look for **Before swap** under **Import → Restoring a personal config?** and use the date and account to identify it. The archive's `CHANGES.txt` shows what you changed. Named backups are separate and can capture a setup without a swap.
 
 The default Windows app data folder is `%LOCALAPPDATA%\COD26-Editor`. An explicit `--data` overrides it.
 
@@ -57,23 +57,23 @@ The default Windows app data folder is `%LOCALAPPDATA%\COD26-Editor`. An explici
 |---|---|
 | `sessions/<session>/trial-*/` | Generated players tree, plan, staged ZIP, readback and change report |
 | `archive/<entry>/players/` | Named backup or the full tree from before a swap |
-| `archive/<entry>/provenance.json` | Local restore eligibility record. Keep it with the backup. Do not share it. |
-| `backup-receipts/<digest>.json` | App-local detached receipt for that archive name and sidecar digest. A copied archive does not receive a receipt. |
+| `archive/<entry>/provenance.json` | Local note written with a backup. Restore does not require it. Do not share it. |
+| `backup-receipts/<digest>.json` | App-local note for that archive. Restore does not require it. |
 | `state.json` | State used to recognize previous snapshots and swaps |
 | `pins.json` | Settings saved on the Experimental panel, by account |
 | `stars.json` | Settings added to or removed from Quick Settings with the star, by account |
 
-To undo a successful swap, use **Import → Restore backup** for an eligible local archive. Review the restored build before confirming **Swap**. For individual settings or older backups, use [Import settings](#import-and-sharing).
+To undo a successful swap, use **Import → Restoring a personal config?** for any backup in this editor's archive. Review the restored build before confirming **Swap**. For settings that came from somewhere else, use [Import](#import-and-sharing).
 
 If installation fails after moving the original, the editor attempts to restore it. If that fails, follow the reported archive path. For manual recovery, close the game and editor, move the current `players` folder aside if present, and copy the chosen archive's **players** folder back to its original location. Check its contents before launching. Keep the archive until you confirm recovery.
 
 ## Import and sharing
 
-**Import** offers **Import settings** and **Restore backup**. Import settings previews differences from a compatible backup, folder, Share settings ZIP or older whole-player ZIP. Check which PC and player it recognized. The [local rules](specifics.tsv) keep device, player and game-specific information separate. Vendor-specific settings also depend on the destination GPU. The preview identifies skipped settings and reports remaining differences by full signature and reason without showing the donor's private values. A supported aim-assist import can carry the associated change flag. After a waiting donor is promoted onto a partial write list, Import can still restore an archived token outside that list as the exact record. Manual edits stay on the proven list. Backup and folder imports use 372 slots on the reference layout, including four independent reflection and water assignments.
+**Import** offers **Importing shared settings?** and **Restoring a personal config?**. Shared import scans **Downloads** for compatible Share settings ZIPs (or you can choose a ZIP), and automatically ignores user and machine specific settings. Restore lists backups from this editor's archive only. Additional exclusions may be selected. The [local rules](specifics.tsv) keep device, player and game-specific information separate. Vendor-specific settings also depend on the destination GPU. The preview identifies skipped settings and reports remaining differences by full signature and reason without showing the donor's private values. A supported aim-assist import can carry the associated change flag. After a waiting donor is promoted onto a partial write list, Import can still restore an archived token outside that list as the exact record. Manual edits stay on the proven list. Backup and folder imports use 372 slots on the reference layout, including four independent reflection and water assignments.
 
-**Restore backup** stages a whole local archive only after this PC, Windows user, player account, game format, local provenance and integrity are verified. Provenance requires both `provenance.json` in the archive and the matching detached receipt under `backup-receipts/`. Preview and staging leave the live folder unchanged. Installation still requires a separate Swap confirmation and the existing rollback path. Copied or renamed archives, tampered sidecars, a changed source path, external ZIPs, shared files, folders you pick yourself, mismatched identity, and backups created before detached receipts existed stay on Import settings. December 26 backups that wrote only `provenance.json` remain Import-eligible. The editor does not manufacture a receipt for those archives. Provenance metadata stays in local app data and is not part of a shared configuration.
+**Restore** stages any players folder already in this editor's archive, with no exempt settings. It does not check machine, Windows user, provenance or integrity. Shared files, external ZIPs and folders you choose yourself stay on Import. Preview and staging leave the live folder unchanged. Installation still requires a separate Swap confirmation and the existing rollback path. The current player account folder must be present in the archive. Other account folders already on this PC stay as they are.
 
-**Share settings** writes only `cod26-settings.json` in a `cod26-settings-v2` ZIP. Share checks the saved setup or the selected draft and previews the actual count and exclusions. The reference layout supports up to 868 assignments across 520 standard edits, 308 additional experimental controls and 40 additional copied choices. Each value must pass a compatible writer. Risky, unidentified and local records, raw files, opaque data, keybinds and presets stay out.
+**Share settings** writes only `cod26-settings.json` in a `cod26-settings-v2` ZIP. Share checks the saved setup or the selected draft and previews the actual count. Risky and unidentified records stay private automatically. On Import, you can leave out the same settings categories as the side navigation — for example Graphics Display, Audio Voice Chat, Interface Gameplay HUD, and Keyboard & Mouse Mouse. The reference layout supports up to 868 assignments across 520 standard edits, 308 additional experimental controls and 40 additional copied choices. Each value must pass a compatible writer. Risky, unidentified and local records, raw files, opaque data, keybinds and presets stay out.
 
 Both players should update. Earlier v1 ZIPs still import, but re-export from the original setup to include additional settings. Import validates each value against the recipient's record and lists omissions. Experimental edits and copied choices require opt-in. Bulk selections leave conflicting drafts alone. Only accept copied choices from a trusted source.
 

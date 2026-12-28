@@ -1281,6 +1281,67 @@ const MenuState = (() => {
     return ~c >>> 0;
   }
   // Stored (uncompressed) ZIP parts for a chosen folder: [[relative path, Uint8Array]].
+  const SHARE_TAB_ORDER = ["Keyboard & Mouse", "Controller", "Graphics", "Audio", "Interface", "Account & Network"];
+  const ACCOUNT_SHARE_TAB = "Account & Network";
+  function interfaceShareSubtab(page) {
+    const section = page.section || "";
+    if (section.startsWith("HUD") || section === "Crosshairs" || section === "Motion Reduction") return "Gameplay HUD";
+    if (section.startsWith("Subtitles") || section.includes("Readability") || section.includes("High Contrast")) {
+      return "Readability";
+    }
+    return "Global";
+  }
+  function audioShareSubtab(page) {
+    const section = page.section || "";
+    if (page.subtab === "Voice Chat" || section === "Voice Chat" || section === "Microphone") return "Voice Chat";
+    return "Audio";
+  }
+  function octoberShareSubtab(tab, section) {
+    const text = section || "";
+    if (tab === "Keyboard & Mouse") {
+      if (text.includes("Mouse")) return "Mouse";
+      if (text.includes("Keybind")) return "Keybinds";
+      if (text.includes("Combat") || text.includes("Overlay")) return "Combat";
+      return "Movement";
+    }
+    if (tab === "Controller") {
+      if (text.includes("Motion") || text === "Aiming") return "Aiming";
+      if (text.includes("Combat") || text.includes("Overlay")) return "Combat";
+      if (text.includes("Movement") || text === "Other") return "Movement";
+      return "Controller";
+    }
+    if (tab === "Graphics") {
+      if (["View", "FOV", "Camera", "Accessib"].some(word => text.includes(word))) return "View";
+      if (text.includes("Quality")) return "Quality";
+      return "Display";
+    }
+    return "";
+  }
+  function shareCategoryKey(page) {
+    const tab = page.tab;
+    if (!tab || tab === "Quick Settings" || tab === "Experimental" || !SHARE_TAB_ORDER.includes(tab)) return "";
+    if (tab === ACCOUNT_SHARE_TAB) return ACCOUNT_SHARE_TAB;
+    let sub = page.subtab || "";
+    if (sub === "October menu") {
+      if (tab === "Interface") sub = interfaceShareSubtab(page);
+      else if (tab === "Audio") sub = audioShareSubtab(page);
+      else sub = octoberShareSubtab(tab, page.section || "");
+    } else if (tab === "Interface") sub = interfaceShareSubtab(page);
+    else if (tab === "Audio") sub = audioShareSubtab(page);
+    if (!sub) return tab;
+    return tab + "|" + sub;
+  }
+  function settingShareCategories(id, pages, extras, controls) {
+    const list = [...(pages || []), ...(extras || [])].filter(page => page.ids?.includes(id));
+    const homes = list.filter(page => page.tab !== "Quick Settings");
+    const primary = homes.filter(page => page.subtab !== "October menu");
+    const tags = new Set();
+    for (const page of primary.length ? primary : homes.length ? homes : list) {
+      const key = shareCategoryKey(page);
+      if (key) tags.add(key);
+    }
+    return tags;
+  }
   function zip(entries) {
     const encode = new TextEncoder(), parts = [], central = [];
     let offset = 0;
@@ -1320,6 +1381,7 @@ const MenuState = (() => {
     isGroupHeading, hiddenBySectionView, sectionChrome, subsRowHidden, withAdvancedEntries, advancedViewOf, homeSection, pinKey, isPinned, star,
     pinnedPages, percent,
     panel, accountName, account, switchPrompt, importNotes,
-    localNote, flow, next, busy, crc32, zip};
+    localNote, flow, next, busy, crc32, zip,
+    shareCategoryKey, settingShareCategories, SHARE_TAB_ORDER};
 })();
 if (typeof module !== "undefined") module.exports = MenuState;

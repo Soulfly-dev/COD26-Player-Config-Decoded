@@ -269,10 +269,10 @@ def verify(data, donor, folder):
 
 
 POSTS = ("share", "share-preview", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
-         "restore_backup", "download", "reveal", "build", "verify", "open", "swap",
+         "restore_backup", "import-downloads", "download", "reveal", "build", "verify", "open", "swap",
          "reload", "shutdown", "account", "switch", "pins", "stars")
 EXCHANGES = ("share", "share-preview", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
-             "restore_backup", "download")
+             "restore_backup", "import-downloads", "download")
 FOLDER_ERRORS = (ValueError, KeyError, TypeError, OSError, OverflowError, RuntimeError, struct.error, EOFError,
                  zipfile.BadZipFile, zipfile.LargeZipFile, zlib.error)
 
@@ -286,16 +286,25 @@ def server(data=None, donor=None, root=None, app=None):
     def exchange(part, body):
         session = app._ready()
         if part == "restore":
-            # A ZIP of a whole players folder, or the name of an archived one.
+            # Share settings ZIP, whole players ZIP, a Downloads pick, or an archived backup (restore flow).
             try:
                 if isinstance(body, bytes):
-                    values = presets.read_share(body)
-                    if values is not None:
-                        return presets.preview_share(session.model, records(session.data), values)
-                    account, files = live.read_players_zip(body, session.account)
-                else:
-                    check(isinstance(body, dict) and set(body) == {"archive"}, "Invalid import request.")
+                    raw = body
+                elif isinstance(body, dict) and set(body) == {"file"}:
+                    raw = live.read_import_download_bytes(body["file"])
+                elif isinstance(body, dict) and set(body) == {"archive"}:
+                    raw = None
                     account, files = app.imported(body["archive"])
+                else:
+                    check(False, "Invalid import request.")
+                if isinstance(body, bytes) or (isinstance(body, dict) and set(body) == {"file"}):
+                    sheet = presets.read_share_sheet(raw)
+                    if sheet is not None:
+                        exclusions = sheet.get("exclusions")
+                        if exclusions is None:
+                            exclusions = ["risky", "unidentified"]
+                        return presets.preview_share(session.model, records(session.data), sheet["values"], exclusions)
+                    account, files = live.read_players_zip(raw, session.account)
             except ValueError:
                 raise
             except FOLDER_ERRORS:
@@ -329,17 +338,26 @@ def server(data=None, donor=None, root=None, app=None):
         if part == "archives":
             check(body == {}, "Invalid request.")
             return dict(archives=app.archives())
+        if part == "import-downloads":
+            check(body == {}, "Invalid request.")
+            return dict(files=live.scan_import_downloads())
         if part == "backup":
             check(isinstance(body, dict) and set(body) == {"name"}, "Invalid backup request.")
             return app.backup(body["name"])
         if part in ("share", "share-preview"):
-            check(isinstance(body, dict) and set(body) == {"changes"}, "Invalid sharing request.")
+            check(isinstance(body, dict) and "changes" in body and set(body) <= {"changes", "exclusions"},
+                  "Invalid sharing request.")
+            exclusions = body.get("exclusions") or []
+            check(isinstance(exclusions, list) and all(isinstance(tag, str) for tag in exclusions)
+                  and exclusions == sorted(set(exclusions)), "Invalid sharing request.")
             session = app.live_session()
             stores = session.data if body["changes"] is None else assemble(session.data, session.donor,
                                                                            body["changes"])[0]
+            share_model = model(stores)
+            exclusions = presets.clean_category_exclusions(exclusions, share_model)
             if part == "share-preview":
-                return presets.collect_share(model(stores), records(stores))[1]
-            return live.shared_zip(stores)
+                return presets.collect_share(share_model, records(stores), exclusions)[1]
+            return live.shared_zip(stores, exclusions)
         check(isinstance(body, dict) and set(body) == {"trial"}, "Invalid download request.")
         session, folder = app._trial(body["trial"])
         for _, step in live.verification(session, folder):
@@ -431,7 +449,8 @@ def server(data=None, donor=None, root=None, app=None):
             media = self.headers.get_content_type()
             binary = part == "restore" and media == "application/zip"
             if part not in POSTS or self.headers.get("Origin") != origin or not (binary or media == "application/json"):
-                return self.reply(403)
+                return self.answer(403, {"error": "The editor rejected that request. Close the app, run COD26-Editor.bat again, "
+                                        "then reload this page."})
             try:
                 size = int(self.headers.get("Content-Length", "0"))
                 check(0 < size <= (live.FOLDER_LIMIT if binary else stage.MAX), "invalid request length")
