@@ -8,11 +8,12 @@ const MenuState = (() => {
     const edits = {}, copies = [], experimental = {}, choices = {}, companions = {};
     for (const [id, value] of changes) {
       const c = controls[id];
-      if (c?.trial?.supplement && c.trial.choices.includes(value)) {
+      if (c?.access === "EDIT" && c.incoming?.record && value === c.incoming.value) {
+        // An exact saved choice can also appear in the supplemental trial list.
+        choices[id] = c.incoming.record;
+      } else if (c?.trial?.supplement && c.trial.choices.includes(value)) {
         if (!enabled) throw Error("Enable experimental edits for this choice.");
         experimental[id] = value;
-      } else if (c?.access === "EDIT" && c.incoming && c.incoming.record && value === c.incoming.value) {
-        choices[id] = c.incoming.record;
       } else if (c?.access === "EDIT") {
         edits[id] = value;
         // An imported companion flag travels only while the setting keeps the imported value.

@@ -23,7 +23,7 @@ A menu row, a stored assignment and a writable control are different units. Quic
 
 The `observed` basis limits tokens to a reviewed set. A menu caption alone cannot establish enum order. The `peer` basis borrows a range or choices from a related control. Such inferences need testing. Cloud rows and protected melee choices retain their restrictions.
 
-Standard writes require a matching rule in `stage.RULES`. Import retains the original donor signatures for promoted rows. The matching record must also pass the donor value checks. Experimental choices have a separate allowlist. The editor excludes them from settings shares even after generation.
+Standard writes require a matching rule in `stage.RULES`. Import retains the original donor signatures for promoted rows. The matching record must also pass the donor value checks. Experimental choices have a separate allowlist. The recipient can opt into shared experimental changes.
 
 ## December 26 menu captures
 
@@ -47,7 +47,7 @@ The Moderate captions combine reported starting labels with earlier saves. The d
 
 Weapon Mount Exit uses `28B0BF82@0` and `3704E632@0`. The four legacy delays are under hidden combat controls. S244 and S249 expose the four independent native assignments. Their combined quality presets remain unresolved. O031, O032 and O264 stay outside the standard menu. Dedicated melee and `hold_melee` remain protected.
 
-On the reference layout, 372 assignments have Import slots and 343 qualify for Share. The four native graphics components are Import-only for transfer purposes. The [collection protocol](../docs/RESEARCH.md#collection-protocol-for-pending-mappings) lists the remaining gaps.
+On the reference layout, backup and folder imports have 372 slots. [Share settings](README.md#import-and-sharing) supports up to 868 assignments, including compatible native graphics components. The [collection protocol](../docs/RESEARCH.md#collection-protocol-for-pending-mappings) lists the remaining gaps.
 
 ## Labels and badges
 

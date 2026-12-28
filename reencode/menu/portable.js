@@ -1,5 +1,5 @@
 "use strict";
-// Backups live in the editor's archive. Imports are whole players folders, shares are filtered exports.
+// Backups stay in the local archive. Import accepts whole folders and portable settings ZIPs.
 // Imports leave the draft untouched until the player accepts a diff.
 const FOLDER_LIMIT = 32 * 1024 * 1024, SYSTEM = "s.1.0.cod26.txt";
 function downloadFile(blob, name) {
@@ -69,27 +69,65 @@ function backupDialog() {
   name.select();
 }
 function shareDialog() {
-  const n = changes.size, note = el("p","status");
-  const pending = checks(n ? "Include my " + n + " pending change" + (n === 1 ? "" : "s") : "No pending changes", n > 0);
+  let generation = 0, request;
+  const n = changes.size, note = el("p","status"), summary = el("div","summary");
+  const omitted = el("details","panelNote");
+  const pending = checks(n ? "Include my " + n + " pending change" + (n === 1 ? "" : "s") : "No pending changes",
+    n > 0, preview);
   pending.input.disabled = !n;
   const save = button("Download ZIP", async () => {
-    save.disabled = true;
+    save.disabled = pending.input.disabled = true;
     say(note,"Preparing portable settings…");
     try {
-      const body = {changes:pending.input.checked ? MenuState.request(controls,changes,enabled) : null};
-      downloadFile(await fetchZip("share",body),"COD26-Settings");
-      say(note,"Downloaded. Review the ZIP before sharing.","ok");
-    } catch (error) { say(note,error.message,"bad"); }
-    finally { save.disabled = false; }
+      downloadFile(await fetchZip("share",request),"Settings");
+      say(note,"Downloaded. Your friend needs the updated editor to import this ZIP.","ok");
+    } catch (error) {
+      say(note,error.message,"bad");
+    } finally {
+      save.disabled = false;
+      pending.input.disabled = !n;
+    }
   },"primary");
-  modal("Share settings", "Downloads a ZIP of supported menu settings. Another player can preview and select " +
-    "changes in Import settings. Use Backup for a full copy.",
+  async function preview() {
+    const token = ++generation;
+    save.disabled = true;
+    summary.textContent = "Checking settings…";
+    omitted.hidden = true;
+    say(note,"");
+    try {
+      request = {changes:pending.input.checked ? MenuState.request(controls,changes,enabled) : null};
+      const result = await api("share-preview",request);
+      if (token !== generation || !summary.isConnected) return;
+      const {standard=0, experimental=0, copy=0} = result.counts;
+      summary.textContent = result.total + " settings in the ZIP · " + standard + " standard · " +
+        experimental + " experimental · " + copy + " copied choices";
+      omitted.hidden = !result.omitted.length;
+      omitted.replaceChildren(el("summary","", "Excluded records (" + result.omitted.length + ")"));
+      const groups = new Map();
+      for (const {id,reason} of result.omitted) {
+        if (!groups.has(reason)) groups.set(reason,[]);
+        groups.get(reason).push(showName(id) + " (" + controls[id].key + ")");
+      }
+      for (const [reason,names] of groups) {
+        const section = el("details","panelNote");
+        section.append(el("summary","",reason + " (" + names.length + ")"),el("p","muted",names.sort().join(", ")));
+        omitted.append(section);
+      }
+      save.disabled = !result.total;
+      if (!result.total) say(note,"No compatible settings to share.","bad");
+    } catch (error) {
+      if (token === generation) {
+        summary.textContent = "";
+        say(note,error.message,"bad");
+      }
+    }
+  }
+  modal("Share settings", "Share supported settings including hidden controls. Your friend can review the changes and opt into experimental values and copied choices.",
     [button("Cancel",() => $("dialog").close()), save]);
-  $("changes").append(el("p","summary","ZIP · Validated settings only"), pending.label,
-    el("p","panelNote","Excludes device, account and game state, free text, copied choices, experimental-only " +
-      "values, keybinds, presets and unidentified records. Pending changes follow the same rules."),
+  $("changes").append(summary, pending.label, omitted,
+    el("p","panelNote","Risky, unidentified and local records stay private. Raw player files, keybinds and presets stay on this PC. Both players need the updated editor."),
     note);
-  save.focus();
+  preview();
 }
 const created = text => text ? text.slice(0,10) + " " + text.slice(11,16).replace("-",":") : "";
 function archiveLabel(label) {
@@ -122,7 +160,7 @@ async function importDialog() {
   file.accept = ".zip";
   const own = el("div","ownFiles");
   own.append(button("Choose players folder…",() => folder.click()), button("Choose ZIP…",() => file.click()));
-  modal("Import settings", "Choose a settings ZIP, backup or whole players folder. Only compatible menu " +
+  modal("Import settings", "Choose a settings ZIP, backup or whole players folder. Only compatible " +
     "settings enter your draft, and you review each change first. Values the game writes itself always keep " +
     "yours. From another PC, devices, resolution and features your GPU lacks keep yours too.", [button("Cancel",() => $("dialog").close())]);
   $("changes").append(el("div","label","From your archive"), list, el("div","label","From your own files"), own,
@@ -171,9 +209,14 @@ async function importDialog() {
 function importPreview(result) {
   const entries = Object.entries(result.values).filter(([id,v]) => v !== value(id));
   const choices = new Map();
+  const trials = new Set(result.experimental || []);
   const apply = button("Add to draft",() => {
     for (const [id,v] of entries) {
       if (!choices.get(id).checked) continue;
+      if (trials.has(id) && controls[id].current !== v) {
+        enabled = true;
+        $("experimental").checked = true;
+      }
       if (result.choices?.[id]) controls[id].incoming = {value:v, record:result.choices[id]};
       else delete controls[id].incoming;
       if (result.companions?.[id]) controls[id].companion = {value:v, flags:result.companions[id]};
@@ -188,28 +231,46 @@ function importPreview(result) {
     apply.textContent = "Add to draft (" + n + ")";
     apply.disabled = !n;
   }
-  const savedCount = entries.filter(([id]) => result.choices?.[id]).length;
+  const savedCount = entries.filter(([id]) => result.choices?.[id] && !changed(id)).length;
   modal("Preview import", (entries.length ? entries.length + " differences. Conflicting drafts start unchecked." :
     (Object.keys(result.values).length ? "All compatible settings already match." : "No compatible settings.")) + " Values the game writes itself keep yours.",
     [button("Choose another",importDialog),apply]);
-  for (const [title,text] of MenuState.importNotes(result)) $("changes").append(el("div","label",title),el("p","muted",text));
+  if (result.shared) {
+    $("changes").append(el("p","summary",result.shared + " in the ZIP · " +
+      Object.keys(result.values).length + " compatible · " + entries.length + " differences"));
+  } else for (const [title,text] of MenuState.importNotes(result)) $("changes").append(el("div","label",title),el("p","muted",text));
   if (result.omissions?.length) {
     const details = el("details","panelNote");
     details.append(el("summary","", "Differences left unchanged (" + result.omissions.length + ")"));
     for (const item of result.omissions) details.append(el("p","muted",item.field + " — " + item.reason));
     $("changes").append(details);
   }
+  const trialCount = entries.filter(([id]) => trials.has(id) && !changed(id)).length;
+  if (entries.some(([id]) => trials.has(id))) {
+    $("changes").append(el("p","panelNote","Adding experimental changes enables Experimental edits for this session. The game may reject these values."));
+  }
+  if (trialCount) {
+    const trialsCheck = checks("Include " + trialCount + " experimental changes without conflicts",false,() => {
+      for (const [id,input] of choices) if (trials.has(id) && !changed(id)) input.checked = trialsCheck.input.checked;
+      refresh();
+    });
+    $("changes").append(trialsCheck.label);
+  }
+  if (entries.some(([id]) => result.choices?.[id])) {
+    $("changes").append(el("p","panelNote","Only include copied choices from a trusted source. The game may reject these values."));
+  }
   if (savedCount) {
     const all = checks("Include " + savedCount + " copied choices without conflicts",false,() => {
       for (const [id,input] of choices) if (result.choices?.[id] && !changed(id)) input.checked = all.input.checked;
       refresh();
     });
-    $("changes").append(el("p","panelNote","Only include copied choices from a trusted source. The game may reject these values."),all.label);
+    $("changes").append(all.label);
   }
   for (const [id,v] of entries) {
-    const {input} = checks("",!changed(id) && !result.choices?.[id],refresh);
+    const {input} = checks("",!changed(id) && !result.choices?.[id] && !trials.has(id),refresh);
     input.setAttribute("aria-label","Import " + pageName(id));
     const row = showChange(id, value(id), v, false);
+    if (trials.has(id)) row.firstElementChild.append(el("span","meta","Experimental · opt in"));
     if (result.choices?.[id]) row.firstElementChild.append(el("span","meta","Copied choice"));
     if (result.companions?.[id]) row.firstElementChild.append(el("span","meta","Also copies the game's changed-setting flag"));
     if (changed(id)) row.classList.add("conflict");

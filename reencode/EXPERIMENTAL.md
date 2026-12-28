@@ -10,7 +10,7 @@ Pinning a setting does not change its write access. Direct, copy-only and read-o
 
 ## Trial write guides
 
-The checkbox affects 332 main-profile signatures. It adds inputs on 235 read-only and 73 copy-only records, plus extra choices on 24 standard controls. A standard selection still takes the normal path when the checkbox is on. Switching it off identifies drafts that require trial permission. Share includes only approved standard values. A backup retains the original files.
+The checkbox affects 332 main-profile signatures. It adds inputs on 235 read-only and 73 copy-only records, plus extra choices on 24 standard controls. A standard selection still takes the normal path when the checkbox is on. Switching it off identifies drafts that require trial permission. Share includes supported experimental values. Importing them requires explicit selection. A backup retains the original files.
 
 | Storage | Trial rules | How to interpret them |
 |---|---:|---|

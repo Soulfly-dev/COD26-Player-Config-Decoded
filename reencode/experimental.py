@@ -104,7 +104,7 @@ def trial_guide(row, rank, direct):
               not set(values).intersection(direct["domain"][7:].split(", ")), "trial overlaps normal option")
     return dict(result, choices=values, supplement=bool(direct), basis="Candidate choices",
                 note="Trial choices are inferred from related fields, menu labels or earlier profiles. "
-                     "The game may reject them. Only standard choices can be shared.")
+                     "The game may reject them. Shared trial values need opt-in on import.")
 
 
 def load():
@@ -144,7 +144,7 @@ def match(row):
     return spec
 
 
-def encode(row, raw, spec):
+def encode(row, raw, spec, *, allow_current=False):
     key, kind = row["key"], row["kind"]
     check(isinstance(raw, str) and 0 < len(raw) <= 64, "enter a value for " + key)
     value = typed(kind, raw)
@@ -172,7 +172,8 @@ def encode(row, raw, spec):
                   "value overflows or rounds to zero for " + key)
         except InvalidOperation as error:
             raise ValueError("invalid decimal for " + key) from error
-    check(encoded != bytes.fromhex(row["raw_le"]), "no stored change for " + key)
+    if not allow_current:
+        check(encoded != bytes.fromhex(row["raw_le"]), "no stored change for " + key)
     return encoded
 
 

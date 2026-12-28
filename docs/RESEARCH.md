@@ -63,7 +63,7 @@ Collect these gaps with that protocol:
 | Menu Text Size S310 | `ECAD2BCF@0` `1`=Default, `1.4`=Largest. Handheld `25FB84E2@0` stores `1.4` in the same snapshot. | Intermediate Larger value, and whether the handheld copy follows the desktop row |
 | Subtitles DMZ | Dedicated Boolean F1E25BF9@0 and player-confirmed submenu entry. Co-Op uses SubtitlesOB. | Isolate the switch and check whether the parent setting changes |
 | Game Chat Voice S276 / Voice Mute Strategy | S276 is Game Chat Voice. Candidate `5540EDDC` stayed `squad`. Hidden `VoiceMuteStrategy` wrote `mute_all_but_party`. | Isolated Game Chat Voice tokens, and a menu link for VoiceMuteStrategy. October shape lists VoiceMuteStrategy as hidden |
-| Static Reflection / Water companions S244 / S249 | Archived Static Reflection is relighting `4` with half-resolution false. Archived Water is caustics Off with wetness false. Water Caustics Low Quality was recorded with wetness false. Four native Import slots exist. | Parent quality mappings, High Quality, All, and whether Wave Wetness follows the wetness flag. Share still omits the native companions |
+| Static Reflection / Water companions S244 / S249 | Archived Static Reflection is relighting `4` with half-resolution false. Archived Water is caustics Off with wetness false. Water Caustics Low Quality was recorded with wetness false. Four native Import slots exist. | Parent quality mappings, High Quality, All, and whether Wave Wetness follows the wetness flag. Share checks each native component independently |
 
 ## Historical notes
 

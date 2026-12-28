@@ -7,9 +7,11 @@ import struct
 import zipfile
 
 import branches
+import experimental
 import stage
 import specifics
 from decode import check
+from identifiers import lookup
 from menu_paths import signature
 from standard import PAGES
 from player_text import typed
@@ -116,7 +118,7 @@ def encoded(row, raw):
 def donor_record(row):
     """One reviewed menu record. Never embed a whole store, path or arbitrary text."""
     ident = stage.identity(row)
-    check(signature(row) in SLOTS and stage.copy_rule(ident) and ident[1] == 1
+    check(signature(row) in SHARE_SLOTS and stage.copy_rule(ident) and ident[1] == 1
           and stage.donor_allowed(row),
           "Unsupported saved choice.")
     check(row["kind"] != "string" or re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}",row["value"]),
@@ -306,29 +308,96 @@ def kept(rows, incoming, donor, found=specifics.STRANGER, carried=()):
                 other=other)
 
 
-# A share is a sparse settings document. Never serialize a source file, a donor
-# record, a display label, sender metadata or an unbounded string.
+# Sharing is independent of the menu-only archive import catalog. Keep old
+# slot names, and pin every additional slot to all six signature components.
 SHARE_FILE = "cod26-settings.json"
-SHARE_VERSION = "cod26-settings-v1"
+SHARE_VERSION = "cod26-settings-v2"
+LEGACY_SHARE = "cod26-settings-v1"
+
+
+def share_catalog():
+    fields = {}
+    for ident, rule in {**stage.RULES, **stage.DONOR_RULES}.items():
+        sig = (*ident, int(rule["A"]), int(rule["B"]))
+        fields[sig] = rule["label"]
+    for sig in experimental.CATALOG:
+        fields.setdefault(sig, lookup(*sig[:4])["name"])
+    result = {}
+    for sig, label in fields.items():
+        slot = SLOTS[sig]["slot"] if sig in SLOTS else "field-" + stage.fingerprint(
+            stage.canonical(sig).encode())[:16]
+        result[sig] = (slot, label)
+    check(len({slot for slot, _ in result.values()}) == len(result), "Duplicate share slot.")
+    return result
+
+
+SHARE_SLOTS = share_catalog()
+SHARE_LABELS = dict(SHARE_SLOTS.values())
 
 
 def shareable(control):
-    return bool(control.get("portable") and not control["portable"].get("native")
-                and control["access"] == "EDIT" and not control.get("local"))
+    """Eligibility only. The actual value must also pass the destination writer."""
+    return bool(control.get("confidence") in {"native", "high", "verified", "candidate"}
+                and not control.get("risky") and not control.get("local")
+                and (control.get("access") in {"EDIT", "COPY ONLY"} or control.get("trial")))
+
+
+def share_value(c, row, raw):
+    """Validate a scalar with the same rules at both ends. No donor bytes on the wire."""
+    check(shareable(c) and not specifics.scope(row) and signature(row) in SHARE_SLOTS,
+          "Share contains a restricted setting.")
+    check(isinstance(raw, str) and len(raw) <= 255, "Invalid shared value.")
+    if row["file"] not in stage.TEXTS:
+        tag, width = experimental.TAGS[row["kind"]]
+        check(row.get("tag") == tag and (width is None or len(bytes.fromhex(row["raw_le"])) == width),
+              "Incompatible stored type.")
+    if c["access"] == "EDIT" and in_write_domain(c["domain"], raw):
+        return "standard", encoded(row, raw), None
+    spec = experimental.match(row)
+    check(spec or signature(row) not in experimental.CATALOG, "Incompatible trial record.")
+    # A proven archived token takes precedence over a tentative menu choice.
+    restore = raw in stage.RESTORE_ONLY.get(stage.identity(row), ())
+    if spec and not restore and (not spec.get("supplement") or raw in spec["choices"]):
+        return "experimental", experimental.encode(row, raw, spec, allow_current=True), None
+    # Reconstruct one exact-choice record locally from the destination signature.
+    # A promoted writer may also accept a proven restore-only token.
+    check(c["access"] == "COPY ONLY" or stage.identity(row) in stage.RESTORE_RULES,
+          "No compatible choice.")
+    value = typed(row["kind"], raw)
+    payload = stage.payload(row, value)
+    choice = donor_record(dict(row, value=value, raw_le=payload.hex()))
+    return "copy", payload, choice
+
+
+def collect_share(model, rows):
+    values, counts, omitted = {}, Counter(), []
+    for sid, c in model["controls"].items():
+        row = rows[sid]
+        if not shareable(c) or signature(row) not in SHARE_SLOTS or specifics.scope(row):
+            if c.get("risky") or c.get("local"):
+                reason = "Local or Risky"
+            elif c.get("confidence") == "unidentified":
+                reason = "Unidentified"
+            else:
+                reason = "No independent writer"
+        else:
+            slot, _ = SHARE_SLOTS[signature(row)]
+            try:
+                route, payload, _ = share_value(c, row, c["current"])
+                check(payload.hex() == row["raw_le"], "Value would change on export.")
+                check(slot not in values, "Duplicate setting.")
+            except (ValueError, OverflowError, struct.error):
+                reason = "Unsupported saved value"
+            else:
+                values[slot] = c["current"]
+                counts[route] += 1
+                continue
+        omitted.append(dict(id=sid, reason=reason))
+    return values, dict(total=len(values), counts=dict(counts), omitted=omitted)
 
 
 def share_zip(model, rows):
-    values = {}
-    for slot, (sid, c) in slots(model).items():
-        if not shareable(c):
-            continue
-        row, raw = rows[sid], c["current"]
-        try:
-            # A game-written value can be outside a partial manual domain.
-            if encoded(row, raw).hex() == row["raw_le"]:
-                values[slot] = raw
-        except (ValueError, OverflowError, struct.error):
-            continue
+    values, _ = collect_share(model, rows)
     check(values, "No supported settings to share.")
     body = stage.canonical(dict(format=SHARE_VERSION, values=values)).encode("utf-8")
     stream = BytesIO()
@@ -349,11 +418,14 @@ def read_share(raw):
               and f.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED), "Invalid settings ZIP.")
         body = z.read(f)
     try:
-        sheet = json.loads(body.decode("utf-8"))
+        sheet = json.loads(body.decode("utf-8"), object_pairs_hook=stage.reject_duplicates)
         check(isinstance(sheet, dict) and set(sheet) == {"format", "values"}
-              and sheet["format"] == SHARE_VERSION and isinstance(sheet["values"], dict)
-              and 0 < len(sheet["values"]) <= len(SLOTS)
-              and all(k in LABELS and isinstance(v, str) and len(v) <= 255 for k, v in sheet["values"].items())
+              and sheet["format"] in (SHARE_VERSION, LEGACY_SHARE)
+              and isinstance(sheet["values"], dict), "Invalid settings document.")
+        labels = SHARE_LABELS if sheet["format"] == SHARE_VERSION else LABELS
+        check(0 < len(sheet["values"]) <= len(labels)
+              and all(k in labels and isinstance(v, str) and len(v) <= 255
+                      for k, v in sheet["values"].items())
               and stage.canonical(sheet).encode("utf-8") == body, "Invalid settings document.")
     except (RecursionError, UnicodeError, ValueError):
         raise ValueError("Invalid settings document.") from None
@@ -361,17 +433,32 @@ def read_share(raw):
 
 
 def preview_share(model, rows, values):
-    available = slots(model)
-    for slot in values.keys() & available.keys():
-        check(shareable(available[slot][1]), "Share contains a restricted setting.")
-    context = dict(specifics.STRANGER, vendor=specifics.gpu_vendor(rows))
-    result = preview(model, rows, values, found=context, private=True)
-    result.update(match=dict(pc=False, player=False, vendor=context["vendor"]),
-                  protected=[], other=0, omissions=[])
-    for slot in sorted(values):
-        if slot not in available or available[slot][0] not in result["values"]:
-            result["omissions"].append(dict(field=LABELS[slot] + " (" + slot + ")",
-                                            reason="Missing variant or unsupported value"))
+    available = {SHARE_SLOTS[signature(row)][0]: sid for sid, row in rows.items()
+                 if signature(row) in SHARE_SLOTS}
+    result = dict(values={}, skipped=[], held=dict(system=[], player=[]), protected=[], other=0,
+                  match=dict(pc=False, player=False, vendor=specifics.gpu_vendor(rows)),
+                  omissions=[], shared=len(values), experimental=[], choices={})
+    for slot, raw in sorted(values.items()):
+        sid = available.get(slot)
+        if sid is not None:
+            row, c = rows[sid], model["controls"][sid]
+            check(not c.get("local") and not c.get("risky") and not specifics.scope(row),
+                  "Share contains a restricted setting.")
+            try:
+                route, payload, choice = share_value(c, row, raw)
+            except (ValueError, OverflowError, struct.error):
+                pass
+            else:
+                same = payload.hex() == row["raw_le"]
+                result["values"][sid] = c["current"] if same else raw
+                if route == "experimental":
+                    result["experimental"].append(sid)
+                if choice and not same:
+                    result["choices"][sid] = choice
+                continue
+        label = SHARE_LABELS.get(slot, LABELS.get(slot, "Unknown setting"))
+        result["omissions"].append(dict(field=label + " (" + slot + ")",
+                                        reason="Missing variant or unsupported value"))
     return result
 
 

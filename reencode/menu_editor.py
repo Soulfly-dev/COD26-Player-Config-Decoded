@@ -268,10 +268,10 @@ def verify(data, donor, folder):
         step()
 
 
-POSTS = ("share", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
+POSTS = ("share", "share-preview", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
          "restore_backup", "download", "reveal", "build", "verify", "open", "swap",
          "reload", "shutdown", "account", "switch", "pins", "stars")
-EXCHANGES = ("share", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
+EXCHANGES = ("share", "share-preview", "archives", "backup", "restore", "restore-preview", "restore-backup", "preview_backup",
              "restore_backup", "download")
 FOLDER_ERRORS = (ValueError, KeyError, TypeError, OSError, OverflowError, RuntimeError, struct.error, EOFError,
                  zipfile.BadZipFile, zipfile.LargeZipFile, zlib.error)
@@ -332,11 +332,13 @@ def server(data=None, donor=None, root=None, app=None):
         if part == "backup":
             check(isinstance(body, dict) and set(body) == {"name"}, "Invalid backup request.")
             return app.backup(body["name"])
-        if part == "share":
+        if part in ("share", "share-preview"):
             check(isinstance(body, dict) and set(body) == {"changes"}, "Invalid sharing request.")
             session = app.live_session()
             stores = session.data if body["changes"] is None else assemble(session.data, session.donor,
                                                                            body["changes"])[0]
+            if part == "share-preview":
+                return presets.collect_share(model(stores), records(stores))[1]
             return live.shared_zip(stores)
         check(isinstance(body, dict) and set(body) == {"trial"}, "Invalid download request.")
         session, folder = app._trial(body["trial"])

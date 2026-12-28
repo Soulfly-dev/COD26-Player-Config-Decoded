@@ -42,6 +42,7 @@ class Node {
   querySelectorAll(selector) { return this.all().filter(n => n.matches(selector)); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   focus() { document.activeElement = this; }
+  get firstElementChild() { return this.children[0]; }
   get text() { return this.textContent + this.children.map(n => n.text ?? n.textContent ?? "").join(""); }
 }
 const ids = new Map([...read("index.html").matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], new Node("div")]));
@@ -314,3 +315,33 @@ run('$("search").value="mouse advanced settings"; render()');
   assert.doesNotMatch($("inspect").text, /Open this group/);
 }
 console.log("Passed Advanced bar mouse and keyboard operation");
+
+// Shared settings use the same draft machinery as manual edits. Bulk opt-ins skip conflicting drafts.
+{
+  $("dialog").showModal = function () { this.open = true; };
+  run('load(model); enabled = false; changes.clear()');
+  const id = key => Object.keys(context.model.controls).find(k => context.model.controls[k].key === key);
+  const fov = id("D4261084@0"), delay = id("1E790B0B@0"), ordinary = id("Fov@1"), conflict = id("4D934C4D@0");
+  assert.ok(fov && delay && ordinary && conflict);
+  context.preview = {shared:4, values:{[fov]:"120",[delay]:"short",[ordinary]:"105",[conflict]:"0.001"},
+    experimental:[fov,conflict], choices:{[delay]:{choice:"example"}}};
+  context.conflict = conflict;
+  run('changes.set(conflict,"0.002"); importPreview(preview)');
+  const include = $("changes").querySelectorAll(".checkLine"), apply = $("actions").children.at(-1);
+  assert.equal(apply.textContent,"Add to draft (1)");
+  assert.equal(include.length,2);
+  for (const option of include) {
+    option.firstElementChild.checked = true;
+    option.firstElementChild.onchange();
+  }
+  assert.equal(apply.textContent,"Add to draft (3)");
+  assert.equal(run("enabled"),false);
+  apply.onclick();
+  assert.equal(run("enabled"),true);
+  const plan = run("MenuState.request(controls,changes,enabled)");
+  assert.equal(plan.experimental[fov],"120");
+  assert.equal(plan.experimental[conflict],"0.002");
+  assert.equal(plan.choices[delay].choice,"example");
+  assert.equal(plan.edits[ordinary],"105");
+}
+console.log("Passed shared setting opt-ins and conflicting draft protection");

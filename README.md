@@ -42,10 +42,10 @@ python -B reencode/open_menu.py
 **One ZIP. Your teammate picks what to keep.**
 
 1. In live mode, choose **Share settings → Download ZIP**. You can include supported edits before you even install them.
-2. Review the ZIP and send it to your teammate. It contains a single file, `cod26-settings.json`, with portable settings. Account and device details, raw profiles, unknown records, keybind bytes and experimental-only values stay out.
-3. Your teammate opens **Import → Import settings** and selects the ZIP. They can preview the differences, pick the changes they want and see what the editor skipped.
+2. Check the count and exclusions, then send the settings ZIP. Both players need the updated editor. Re-export older setups to include the additional values.
+3. Your teammate opens **Import → Import settings**, chooses the ZIP and reviews differences. Select the experimental and copied-choice checkboxes to include those changes. Resolve any draft conflicts individually.
 
-Keep **Download config** private. That button exports a whole configuration. Use **Share settings** for teammates. On the reference layout, [343 assignments qualify for Share and 372 for Import](reencode/README.md#import-and-sharing).
+Keep **Download config** private. **Share settings** sends [up to 868 supported settings](reencode/README.md#import-and-sharing) on the reference layout, including hidden controls. Risky, unidentified and local records, raw profiles and unsupported values stay out.
 
 ## Recover your setup after a reset
 

@@ -211,7 +211,7 @@ const needsTrial = (id,v) => {
   try { MenuState.request(controls,new Map([[id,v]]),false); return false; } catch { return true; }
 };
 function confirmExperimental() {
-  modal("Enable experimental edits?", "This unlocks experimental controls for this session. The game may reject these values. Experimental values are omitted from settings shares.", [
+  modal("Enable experimental edits?", "This unlocks experimental controls for this session. The game may reject these values. Share includes supported experimental values. The recipient chooses whether to import them.", [
     button("Cancel", () => $("dialog").close()), button("Enable", () => {
       enabled = true;
       $("dialog").close();
@@ -1326,7 +1326,7 @@ function modePick(title, detail, click) {
 function importModes() {
   const list = el("div","choices");
   list.append(
-    modePick("Import settings", "Preview compatible menu settings from a backup, players folder, shared ZIP or another PC. You review each change before it enters your draft.", importDialog),
+    modePick("Import settings", "Preview compatible settings from a backup, players folder, shared ZIP or another PC. You review each change before it enters your draft.", importDialog),
     modePick("Restore backup", "Full restore only after this PC, Windows user, player account, game format, local provenance and integrity are verified. " + restoreArchiveNote, restoreBackupDialog));
   modal("Import", "Import settings copies selected menu values and stays available across PCs and users. Restore backup stages a whole local archive only when identity and provenance are verified.",
     [button("Cancel", () => $("dialog").close())]);

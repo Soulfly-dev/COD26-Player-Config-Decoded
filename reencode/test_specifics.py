@@ -502,7 +502,9 @@ class PrivatePack(unittest.TestCase):
         shared = presets.read_share(live.shared_zip(data))
         self.assertTrue(shared)
         controls = editor.model(data)["controls"]
-        allowed = {c["portable"]["slot"]: c["current"] for c in controls.values() if presets.shareable(c)}
+        rows = editor.records(data)
+        allowed = {presets.SHARE_SLOTS[presets.signature(rows[sid])][0]: c["current"]
+                   for sid,c in controls.items() if presets.shareable(c)}
         self.assertTrue(shared.items() <= allowed.items())
         stores = specifics.strip(data)
         before, after = editor.records(data), editor.records(stores)

@@ -98,9 +98,10 @@ class Captures(unittest.TestCase):
         self.assertEqual(len(report["changes"]),4)
         self.assertEqual(editor.records(out)[LIMIT]["value"],"32768")
         values = presets.read_share(live.shared_zip(out))
-        for key in trial:
-            if controls[key].get("portable"):
-                self.assertNotIn(controls[key]["portable"]["slot"],values)
+        preview = presets.preview_share(editor.model(data), editor.records(data), values)
+        for key, value in trial.items():
+            self.assertIn(key, preview["experimental"])
+            self.assertEqual(preview["values"][key], value)
         self.assertEqual(editor.records(data)[MELEE]["raw_le"], editor.records(out)[MELEE]["raw_le"])
 
     def test_every_trial_signature_and_its_choices(self):

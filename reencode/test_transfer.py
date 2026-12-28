@@ -22,6 +22,8 @@ from test_companions import FLAG, TARGET, config as paired
 from test_proven import DELAY_PAD, DELAY_KBM, MAIN, SYSTEM, VEHICLE, VEHICLE_F32, LIMIT, proven
 from test_restore_backup import ACCOUNT, Base, LONG, NINE, KEYBINDS, plant_stores, tree
 from test_stage import example, item, frame, alternate
+from test_experimental import alternate_trial
+from player_text import typed
 
 
 def layout():
@@ -69,6 +71,25 @@ def synthetic():
         data[name] = (frame(*parts) + frame() if name in stage.PROFILES
                       else b"\xef\xbb\xbf1\r\n// PRIVATE_COMMENT\r\n" + b"".join(parts))
     return data
+
+
+def all_routes(data):
+    """Exercise every portable signature with a different, valid value."""
+    controls = editor.model(data)["controls"]
+    standard_values = {editor.key(e): str(alternate(e)).lower() if e["kind"] == "bool" else str(alternate(e))
+                       for e in stage.inspect(data)["controls"] if not controls[editor.key(e)].get("local")}
+    trials = {s: alternate_trial(c) for s, c in controls.items() if c.get("trial") and c["access"] != "EDIT"}
+    copied = {s: "other" if c["kind"] == "string" else "1" for s, c in controls.items()
+              if c["access"] == "COPY ONLY" and not c.get("trial")}
+    result, _ = editor.assemble(data, None, dict(edits=standard_values, copies=[], experimental=trials))
+    rows = editor.records(result)
+    updates = defaultdict(dict)
+    for sid, raw in copied.items():
+        row = rows[sid]
+        updates[row["file"]][stage.identity(row)] = stage.payload(row, typed(row["kind"], raw))
+    for name, edits in updates.items():
+        result[name] = stage.patch_store(name, result[name], edits)
+    return result, standard_values, trials, copied
 
 
 def inventory(data):
@@ -124,7 +145,8 @@ class Coverage(unittest.TestCase):
         self.assertEqual((len(pages), len(visible)), (413, 395))
         self.assertEqual(sum(bool(p["ids"]) for p in visible), 361)
         self.assertEqual(sum("portable" in c for c in controls.values()), 372)
-        self.assertEqual(sum(presets.shareable(c) for c in controls.values()), 343)
+        self.assertEqual(sum(presets.shareable(c) for c in controls.values()), 868)
+        self.assertEqual(sum(bool(c.get("risky")) for c in controls.values()), 48)
         self.assertEqual(sum(p.get("role") == "pending" for p in visible), 28)
         editable = [p for p in visible if not p.get("role")]
         self.assertEqual(len(editable), 332)
@@ -161,11 +183,12 @@ class Coverage(unittest.TestCase):
         state, rows = editor.model(data), editor.records(data)
         values = presets.read_share(live.shared_zip(source))
         result = presets.preview_share(state, rows, values)
-        included = {sid for sid, c in state["controls"].items() if c.get("portable")
-                    and not c.get("local") and c["access"] == "EDIT" and signature(rows[sid]) not in presets.NATIVE_IMPORT}
-        self.assertEqual(set(result["values"]), included)
+        included = {sid for sid, c in state["controls"].items() if not c.get("local") and c["access"] == "EDIT"}
+        picked = {sid:v for sid,v in result["values"].items() if state["controls"][sid]["current"] != v}
+        self.assertEqual(len(included), 520)
+        self.assertEqual(set(picked), included)
         self.assertFalse(result["omissions"])
-        out, _ = editor.assemble(data, None, dict(edits=result["values"], copies=[]))
+        out, _ = editor.assemble(data, None, dict(edits=picked, copies=[]))
         before, donor, after = map(raw_map, (data, source, out))
         self.assertEqual(before.keys(), donor.keys())
         changed = {(signature(rows[s]), rows[s].get("tag")) for s in included}
@@ -175,6 +198,63 @@ class Coverage(unittest.TestCase):
         self.assertEqual(after, {k: donor[k] if k in changed else v for k, v in before.items()})
         self.assertTrue(all(out[n] == data[n] for n in stage.EXTRA))
 
+    def test_share_all_supported_routes_without_changing_other_bytes(self):
+        original = synthetic()
+        source, direct, trials, copied = all_routes(original)
+        sent = live.shared_zip(source)
+        values = presets.read_share(sent)
+        self.assertEqual(len(values), 868)
+        self.assertTrue(all(isinstance(v, str) for v in values.values()))
+        model, rows = editor.model(original), editor.records(original)
+        result = presets.preview_share(model, rows, values)
+        self.assertFalse(result["omissions"])
+        self.assertEqual(set(result["values"]), set(direct) | set(trials) | set(copied))
+        self.assertEqual(set(result["experimental"]), set(trials))
+        self.assertEqual(result["choices"].keys(), copied.keys())
+        self.assertEqual((len(direct), len(trials), len(copied)), (520, 308, 40))
+        request = dict(edits={k:result["values"][k] for k in direct}, copies=[],
+                       experimental={k:result["values"][k] for k in trials}, choices=result["choices"])
+        out, report = editor.assemble(original, None, request)
+        self.assertEqual(len(report["changes"]), 870)  # plus the two paired delay tokens
+        self.assertEqual(out, source)
+        self.assertEqual(live.shared_zip(out), sent)
+
+    def test_existing_v1_share_and_restricted_records(self):
+        data = synthetic()
+        model, rows = editor.model(data), editor.records(data)
+        controls = model["controls"]
+        legacy = {c["portable"]["slot"]: c["current"] for c in controls.values()
+                  if c.get("portable") and not c["portable"].get("native")
+                  and not c.get("local") and c["access"] == "EDIT"}
+        self.assertEqual(len(legacy), 343)
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as z:
+            z.writestr(presets.SHARE_FILE, stage.canonical(dict(format="cod26-settings-v1", values=legacy)))
+        values = presets.read_share(stream.getvalue())
+        self.assertEqual(values, legacy)
+        self.assertEqual(len(presets.preview_share(model,rows,values)["values"]), len(legacy))
+        slot = controls[DELAY_PAD]["portable"]["slot"]
+        for deny in (dict(risky=True), dict(local="player"), dict(confidence="unidentified")):
+            restricted = dict(model, controls=dict(controls))
+            restricted["controls"][DELAY_PAD] = dict(controls[DELAY_PAD], **deny)
+            self.assertNotIn(slot, presets.collect_share(restricted,rows)[0])
+        self.assertFalse(any(presets.shareable(c) for c in controls.values()
+                             if c.get("local") or c.get("risky") or c["confidence"] == "unidentified"))
+
+    def test_shared_trial_requires_exact_signature_and_valid_value(self):
+        data = synthetic()
+        model, rows = editor.model(data), editor.records(data)
+        sid = MAIN + "/1/D4261084@0/f32"
+        slot = presets.SHARE_SLOTS[signature(rows[sid])][0]
+        for invalid in ("121", "nan", "true", "hold_melee"):
+            rejected = presets.preview_share(model, rows, {slot:invalid})
+            self.assertFalse(rejected["values"])
+            self.assertEqual(len(rejected["omissions"]), 1)
+        for change in (dict(B=123), dict(section=2), dict(key="D4261084@1"), dict(tag="0xFF")):
+            different = dict(rows)
+            different[sid] = dict(rows[sid], **change)
+            self.assertFalse(presets.preview_share(model, different, {slot:"120"})["values"])
+        self.assertEqual(presets.preview_share(model, rows, {slot:"120"})["experimental"], [sid])
 
 
 class Restrictions(unittest.TestCase):
@@ -216,7 +296,10 @@ class Restrictions(unittest.TestCase):
                       if c.get("portable") and c.get("local"))
         with self.assertRaises(ValueError):
             presets.preview_share(model, rows, {system: "0"})
-        self.assertFalse(presets.preview_share(model, rows, {slot: "short"})["values"])
+        restored = presets.preview_share(model, rows, {slot: "short"})
+        self.assertEqual(restored["values"], {DELAY_PAD: "short"})
+        self.assertEqual(set(restored["choices"]), {DELAY_PAD})
+        self.assertFalse(presets.preview_share(model, rows, {slot: "unlistedToken"})["values"])
         self.assertFalse(presets.preview_share(model, rows, {slot: "hold_melee"})["values"])
         for payload in (dict(values, bogus="x"), {slot: {"choice": "12"}}, {slot: 3}, {}):
             stream = io.BytesIO()
@@ -241,6 +324,30 @@ class Restrictions(unittest.TestCase):
 
 
 class Routes(Base):
+    def test_share_preview_counts_pending_and_private_exclusions(self):
+        data = synthetic()
+        root = plant_stores(self.tmp / "sender", data)
+        original = tree(root)
+        app = self.ready(root)
+        send, _ = self.start_http(app)
+        sid = MAIN + "/1/D4261084@0/f32"
+        body = {"changes":dict(edits={}, copies=[], experimental={sid:"120"})}
+        status, summary = send("share-preview", body)
+        self.assertEqual(status, 200, summary)
+        self.assertEqual(summary["total"], sum(summary["counts"].values()))
+        self.assertEqual(summary["total"] + len(summary["omitted"]), 1191)
+        self.assertNotIn(sid, {item["id"] for item in summary["omitted"]})
+        status, shared = send("share", body)
+        self.assertEqual(status, 200)
+        values = presets.read_share(shared)
+        self.assertEqual(len(values), summary["total"])
+        status, preview = send("restore", shared, "application/zip")
+        self.assertEqual(status, 200)
+        self.assertIn(sid, preview["experimental"])
+        self.assertEqual(preview["values"][sid], "120")
+        self.assertFalse(preview["omissions"])
+        self.assertEqual(tree(root), original)
+
     def test_generate_share_cross_account_import_generate_decode(self):
         source = proven()
         source[KEYBINDS] = LONG
@@ -337,7 +444,10 @@ class Routes(Base):
             self.assertNotIn("companions", preview)
             self.assertFalse(preview["omissions"])
             self.assertEqual(editor.assemble(data, None, dict(edits=chosen, copies=[]))[0], out)
-            self.assertEqual(live.shared_zip(data), live.shared_zip(out))
+            values = presets.read_share(live.shared_zip(out))
+            shared = presets.preview_share(app.session.model, editor.records(data), values)
+            self.assertEqual({s:v for s,v in shared["values"].items()
+                              if app.session.model["controls"][s]["current"] != v}, edits)
 
 
 if __name__ == "__main__":
