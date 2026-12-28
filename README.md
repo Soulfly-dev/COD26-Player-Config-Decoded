@@ -6,7 +6,7 @@ You know your sensitivity by heart. Could you recite every zoom multiplier, stic
 
 The **COD26 Settings Editor** reads and rebuilds the text files and binary profiles behind Call of Duty's PC menus. Turn on **Hidden settings** to explore hundreds of extra values alongside the controls you already know. Fine-tune the details that give you your competitive edge, then share your setup with friends in minutes.
 
-**[Download the Settings Editor](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip)** · [Quick start](#get-started) · [Editor guide](reencode/README.md) · [Browse the decoded profile](decoded/g.cod26.1.0.b.txt) · [Help decode the rest](CONTRIBUTING.md)
+**[Download the Settings Editor](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/releases/latest/download/COD26-Editor.zip)** · [Source code ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip) · [Quick start](#get-started) · [Editor guide](reencode/README.md) · [Browse the decoded profile](decoded/g.cod26.1.0.b.txt) · [Help decode the rest](CONTRIBUTING.md)
 
 ![COD26 editor open to Graphics > View with hidden free camera controls, experimental sliders and the field details panel](docs/assets/editor-graphics-view.webp)
 
@@ -14,11 +14,11 @@ The **COD26 Settings Editor** reads and rebuilds the text files and binary profi
 
 ## Get started
 
-The download includes the editor and its source. Install **Python 3.12** and extract the entire ZIP outside the game folder. No extra Python packages are required. The editor runs locally in your browser. Keep the terminal open and the session address private.
+**Windows:** download **COD26-Editor.zip**, choose **Extract All**, then double-click **COD26-Editor.exe**. Python is bundled in the `app` folder. **Developers:** use the [source code ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip), install **Python 3.12**, and run from `reencode/`. The editor opens locally in your browser. Keep the console window open and the session address private.
 
 ### Open your current settings on Windows
 
-1. **Launch the editor.** Double-click [COD26-Editor.bat](reencode/COD26-Editor.bat) in the extracted `reencode` folder. If Call of Duty is running, the editor prompts you to exit the game and click **Retry** before it loads your settings.
+1. **Launch the editor.** Double-click **COD26-Editor.exe** at the top of the extracted download (or [COD26-Editor.bat](reencode/COD26-Editor.bat) from a source checkout). If Call of Duty is running, the editor prompts you to exit the game and click **Retry** before it loads your settings.
 2. **Check your account.** The editor opens your most recently active account. You can switch players before editing.
 3. **Dial in your setup.** Browse the menus or search for a setting. Open **Review changes** to compare old and new values and undo individual edits.
 4. **Verify the draft.** Choose **Generate config** in Review changes. The editor checks all 12 stores in memory and opens **Config ready**. Choose **Share config** there to export the verified settings without installing them.
