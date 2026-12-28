@@ -41,9 +41,9 @@ python -B reencode/open_menu.py
 
 **One ZIP. Your teammate picks what to keep.**
 
-1. In live mode, choose **Share settings → Download ZIP**. You can include supported edits before you even install them.
-2. Check the count and exclusions, then send the settings ZIP. Both players need the updated editor. Re-export older setups to include the additional values.
-3. Your teammate opens **Import → Import settings**, chooses the ZIP and reviews differences. Select the experimental and copied-choice checkboxes to include those changes. Resolve any draft conflicts individually.
+1. In live mode, choose **Share settings**. The count includes supported pending edits.
+2. Optionally name the file, choose **Download ZIP** and send the settings ZIP. Both players need the updated editor. Re-export older setups to include the additional values.
+3. Your teammate opens **Import → Importing shared settings?**, selects a ZIP from Downloads or uses **Choose ZIP…**, then reviews the differences. Checked changes enter the draft immediately. Select the experimental and copied-choice checkboxes to include those changes. Resolve any draft conflicts individually.
 
 Keep **Download config** private. **Share settings** sends [up to 868 supported settings](reencode/README.md#import-and-sharing) on the reference layout, including hidden controls. Risky, unidentified and local records, raw profiles and unsupported values stay out.
 
@@ -53,11 +53,11 @@ Look for **Before swap** in your backup list. Each automatic archive holds the s
 
 | What you want back | What to do |
 |---|---|
-| Your whole setup | Open **Import → Restore backup** and select an eligible local archive. Review the restored build and confirm **Swap**. |
-| Just a few settings | Open **Import → Import settings**. Pick compatible values from an older backup or copied folder and keep the rest of your current setup. |
+| Your whole setup | Open **Import → Restoring a personal config?** and select a local archive containing the current account. Review the restored build and confirm **Swap**. |
+| Just a few settings | Open **Import → Importing shared settings?** and choose a settings ZIP or a zipped players folder. Uncheck any changes you want to leave out. |
 | The differences between two snapshots | [Compare and recover individual values](reencode/README.md#other-workflows) from the command line. |
 
-Windows stores backups under `%LOCALAPPDATA%\COD26-Editor\archive` by default. In a swap archive, open `CHANGES.txt` to see what changed. Keep the archive name, [backup metadata and matching receipt](reencode/README.md#backups-and-rollback) intact for full restore.
+Windows stores backups under `%LOCALAPPDATA%\COD26-Editor\archive` by default. In a swap archive, open `CHANGES.txt` to see what changed. Keep the [archive folder](reencode/README.md#backups-and-rollback) private. Restore trusts its contents without checking the original machine, user or receipt.
 
 ## Go beyond the in-game menus
 

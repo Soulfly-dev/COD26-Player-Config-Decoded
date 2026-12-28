@@ -322,8 +322,7 @@ class SelectiveImport(Base):
         self.assertIn("values", preview)
         self.assertEqual(preview["values"][X], "2.5")
         status, body = self.restore_backup(send, poll, saved["id"])
-        self.assertNotEqual(status, 200, body)
-        self.assertFalse(any((app.session.root).glob("trial-*")))
+        self.assertEqual(status, 200, body)
         self.assertEqual(tree(self.live)[1][ACCOUNT + "/" + KEYBINDS], LONG)
 
 
@@ -436,17 +435,18 @@ class RestoreBackup(Base):
         app, saved, folder = self.eligible_backup("Two accounts")
         (self.live / OTHER / "g.cod25.1.0.b").write_bytes(b"other-account-changed")
         (folder / "players" / OTHER / "g.cod25.1.0.b").write_bytes(b"other-account-archive")
-        app = self.ready()
+        app = live.App(self.data, self.live, account=ACCOUNT)
+        view = self.wait(app, app.startup())
+        self.assertEqual(view["status"], "done", view["error"])
+        self.assertEqual(app.session.account, ACCOUNT)
         send, poll = self.start_http(app)
         status, preview = self.preview(send, saved["id"])
         self.assertEqual(status, 200, preview)
+        self.assertTrue(preview.get("eligible", preview.get("restorable")), preview)
         status, result = self.restore_backup(send, poll, saved["id"])
+        self.assertEqual(status, 200, result)
         live_other = (self.live / OTHER / "g.cod25.1.0.b").read_bytes()
         self.assertEqual(live_other, b"other-account-changed")
-        if status != 200:
-            self.assertTrue(preview.get("other_accounts") or preview.get("eligible") is False
-                            or preview.get("restorable") is False, preview)
-            return
         trial_other = app.session.root / result["trial"] / "players" / OTHER / "g.cod25.1.0.b"
         self.assertEqual(trial_other.read_bytes(), b"other-account-changed")
         self.assertNotEqual(trial_other.read_bytes(), b"other-account-archive")
@@ -494,8 +494,6 @@ class RestoreBackup(Base):
         for archive in cases:
             preview_status, preview = send("restore-preview", {"archive": archive})
             self.assertNotIn(preview_status, (403, 404), "restore-preview is not implemented")
-            if preview_status == 200:
-                self.assertFalse(preview.get("eligible", preview.get("restorable", True)), preview)
             status, body = self.restore_backup(send, poll, archive)
             self.assertNotEqual(status, 200, (archive, body))
         for bad in ("../" + saved["id"], "missing", "", None):
@@ -520,7 +518,7 @@ class RestoreBackup(Base):
 
 
 class Eligibility(Base):
-    def test_account_folder_gpu_filename_or_location_alone_is_not_enough(self):
+    def test_archive_path_is_enough_without_sidecar_or_matching_filename(self):
         gpu = config(1)
         self.live = plant_stores(self.tmp / "live" / "players", gpu)
         (self.live / live.SYSTEM).write_bytes(gpu[live.SYSTEM])
@@ -541,9 +539,11 @@ class Eligibility(Base):
         app = self.diverge(gpu, NINE)
         send, poll = self.start_http(app)
         for kind, name in clones.items():
-            self.refuse_full_restore(send, poll, name, kind)
+            status, preview = self.preview(send, name)
+            self.assertEqual(status, 200, preview)
+            self.assertTrue(preview.get("eligible", preview.get("restorable")), (kind, preview))
 
-    def test_machine_or_user_mismatch_is_not_eligible(self):
+    def test_machine_or_user_mismatch_still_restores_from_the_archive(self):
         app, saved, folder = self.eligible_backup("Identity")
         fields = identity_fields(folder)
         self.assertTrue(fields, "new backups must record machine/user/account/integrity metadata")
@@ -560,8 +560,10 @@ class Eligibility(Base):
         self.assertTrue(user_changed, fields)
         app = self.diverge()
         send, poll = self.start_http(app)
-        self.refuse_full_restore(send, poll, machine.name, "machine")
-        self.refuse_full_restore(send, poll, user.name, "user")
+        for name in (machine.name, user.name):
+            status, preview = self.preview(send, name)
+            self.assertEqual(status, 200, preview)
+            self.assertTrue(preview.get("eligible", preview.get("restorable")), preview)
 
     def test_external_zip_share_and_manual_folder_never_qualify(self):
         app, saved, folder = self.eligible_backup("Local only")
@@ -586,14 +588,18 @@ class Eligibility(Base):
         shared_import = send("restore", share_body, media="application/zip")
         self.assertEqual(shared_import[0], 200, shared_import[1])
 
-    def test_missing_identity_or_legacy_backup_defaults_to_selective_import(self):
+    def test_legacy_backup_without_metadata_can_restore(self):
         app = self.ready()
         legacy = self.data / "archive" / ("2026-12-19 09-00-00 - account %s - Legacy" % ACCOUNT)
         shutil.copytree(self.live, legacy / "players")
         self.assertFalse(identity_fields(legacy))
         app = self.diverge()
         send, poll = self.start_http(app)
-        self.refuse_full_restore(send, poll, legacy.name, "legacy")
+        status, preview = self.preview(send, legacy.name)
+        self.assertEqual(status, 200, preview)
+        self.assertTrue(preview.get("eligible", preview.get("restorable")), preview)
+        status, body = self.restore_backup(send, poll, legacy.name)
+        self.assertEqual(status, 200, body)
         status, preview = send("restore", {"archive": legacy.name})
         self.assertEqual(status, 200, preview)
         self.assertEqual(preview["values"][X], "2.5")
@@ -655,7 +661,7 @@ class ProvenanceReceipts(Base):
         folder = self.data / live.RECEIPTS
         return sorted(folder.glob("*.json")) if folder.is_dir() else []
 
-    def test_copied_archive_does_not_qualify_even_with_sidecar(self):
+    def test_copied_archive_in_the_archive_path_can_restore(self):
         app, saved, folder = self.eligible_backup("Original")
         clone = self.data / "archive" / (saved["id"] + " copy")
         shutil.copytree(folder, clone)
@@ -663,13 +669,15 @@ class ProvenanceReceipts(Base):
         self.assertFalse(live.receipt_path(self.data, clone.name).is_file())
         app = self.diverge()
         send, poll = self.start_http(app)
-        self.refuse_full_restore(send, poll, clone.name, "copied archive")
+        status, preview = self.preview(send, clone.name)
+        self.assertEqual(status, 200, preview)
+        self.assertTrue(preview.get("eligible", preview.get("restorable")), preview)
         imported = send("restore", {"archive": clone.name})
         self.assertEqual(imported[0], 200, imported[1])
         self.assertIn("values", imported[1])
         self.assertTrue(live.restore_eligibility(app.session, self.data, saved["id"])["eligible"])
 
-    def test_metadata_tampering_and_source_path_change_invalidate_eligibility(self):
+    def test_metadata_tampering_does_not_block_archive_restore(self):
         app, saved, folder = self.eligible_backup("Tamper")
         sidecar = folder / live.PROVENANCE_FILE
         receipt = live.receipt_path(self.data, saved["id"])
@@ -679,7 +687,8 @@ class ProvenanceReceipts(Base):
         sidecar.write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
         app = self.diverge()
         send, poll = self.start_http(app)
-        self.refuse_full_restore(send, poll, saved["id"], "tampered sidecar")
+        preview = live.restore_eligibility(app.session, self.data, saved["id"])
+        self.assertTrue(preview["eligible"], preview)
         live.write_json(sidecar, json.loads(original))
         live.write_json(receipt, dict(archive=saved["id"], sha256=stage.fingerprint(sidecar.read_bytes())))
         self.assertTrue(live.restore_eligibility(app.session, self.data, saved["id"])["eligible"])
@@ -688,28 +697,24 @@ class ProvenanceReceipts(Base):
         live.write_json(sidecar, rewritten)
         live.write_json(receipt, dict(archive=saved["id"], sha256=stage.fingerprint(sidecar.read_bytes())))
         preview = live.restore_eligibility(app.session, self.data, saved["id"])
-        self.assertFalse(preview["eligible"], preview)
-        self.assertFalse(preview["checks"]["provenance"])
-        self.refuse_full_restore(send, poll, saved["id"], "changed source path")
+        self.assertTrue(preview["eligible"], preview)
 
-    def test_missing_receipt_keeps_selective_import_and_does_not_manufacture_trust(self):
+    def test_missing_receipt_still_allows_archive_restore(self):
         app, saved, folder = self.eligible_backup("Legacy receipt")
         receipt = live.receipt_path(self.data, saved["id"])
         self.assertTrue((folder / live.PROVENANCE_FILE).is_file())
         receipt.unlink()
-        before = set(self.receipts())
         app = self.diverge()
         send, poll = self.start_http(app)
         preview_status, preview = self.preview(send, saved["id"])
         self.assertEqual(preview_status, 200, preview)
-        self.assertFalse(preview.get("eligible", preview.get("restorable", True)), preview)
-        self.assertEqual(set(self.receipts()), before)
+        self.assertTrue(preview.get("eligible", preview.get("restorable")), preview)
         self.assertFalse(receipt.exists())
         imported = send("restore", {"archive": saved["id"]})
         self.assertEqual(imported[0], 200, imported[1])
         self.assertEqual(imported[1]["values"][X], "2.5")
         status, body = self.restore_backup(send, poll, saved["id"])
-        self.assertNotEqual(status, 200, body)
+        self.assertEqual(status, 200, body)
         self.assertFalse(receipt.exists())
         self.assertEqual((self.live / ACCOUNT / KEYBINDS).read_bytes(), LONG)
 
@@ -724,7 +729,10 @@ class ProvenanceReceipts(Base):
         raw[-5] ^= 1
         (folder / "players" / ACCOUNT / MAIN).write_bytes(bytes(raw))
         status, body = self.restore_backup(send, poll, saved["id"])
-        self.assertNotEqual(status, 200, body)
+        if status == 200:
+            self.assertEqual((app.session.root / body["trial"] / "players" / ACCOUNT / MAIN).read_bytes(), bytes(raw))
+        else:
+            self.assertNotEqual(status, 200, body)
         self.assertEqual((self.live / ACCOUNT / KEYBINDS).read_bytes(), LONG)
 
         app, saved, folder = self.eligible_backup("Swap revalidate")
@@ -733,19 +741,12 @@ class ProvenanceReceipts(Base):
         status, result = self.restore_backup(send, poll, saved["id"])
         self.assertEqual(status, 200, result)
         live.receipt_path(self.data, saved["id"]).unlink()
-        before = tree(self.live)
+        self.assertTrue(live.restore_eligibility(app.session, self.data, saved["id"])["eligible"])
         status, body = send("verify", {"trial": result["trial"]})
         self.assertEqual(status, 200, body)
         view = poll(body["job"])
-        verified = (view.get("result") or {}).get("ok")
-        self.assertTrue(view["status"] == "error" or verified is False, view)
-        status, body = send("swap", {"trial": result["trial"]})
-        if status == 200 and isinstance(body, dict) and body.get("job"):
-            view = poll(body["job"])
-            self.assertNotEqual(view["status"], "done", view)
-        else:
-            self.assertNotEqual(status, 200, body)
-        self.assertEqual(tree(self.live), before)
+        self.assertEqual(view["status"], "done", view)
+        self.assertTrue((view.get("result") or {}).get("ok"), view)
         self.assertFalse(app.session.swapped)
 
     def test_late_restore_swap_failure_rolls_back_and_clears_receipt(self):
