@@ -34,6 +34,8 @@ python -B menu_editor.py $zip $trial --verify
 
 Double-click **COD26-Editor.bat** or run `python -B menu_editor.py`. Live mode checks for Call of Duty before loading your settings. If the game is running, exit normally and click **Retry**. The editor opens your most recently active account by default. Check the name at the top before editing. Switching accounts discards your draft after confirmation.
 
+If the editor finds an incomplete COD26 player profile, it lists the missing required filenames rather than treating the folder as absent. For a missing `colorpreset.cod26.2.cdb`, try saving a custom color preset in the game’s color customization settings, exit normally, and click **Retry**. The editor still requires all original stores; do not copy a file from another account or create an empty replacement.
+
 To rehearse the complete workflow on a **copy**, point `--players` at the copied directory containing `s.1.0.cod26.txt`. Use an independent app data directory. Optional `--account` takes the numeric account folder name.
 
 ```powershell

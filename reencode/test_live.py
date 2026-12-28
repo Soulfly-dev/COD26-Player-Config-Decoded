@@ -109,6 +109,48 @@ class Discovery(Base):
         self.assertEqual(view["status"], "done", view["error"])
         self.assertEqual(view["result"]["account"], ACCOUNT)
 
+    def test_missing_color_preset_reports_incomplete_profile_and_retry(self):
+        root = plant(self.local / "Activision" / "Call of Duty" / "players")
+        preset = root / ACCOUNT / "colorpreset.cod26.2.cdb"
+        saved = preset.read_bytes()
+        preset.unlink()
+        before = tree(root)
+        self.assertEqual(live.discover(), [])
+        for players in (None, root):
+            with self.subTest(players=players):
+                app = live.App(self.data, players)
+                view = self.wait(app, app.startup())
+                self.assertEqual(view["status"], "error")
+                self.assertIn(preset.name, view["error"])
+                self.assertIn("custom preset", view["error"])
+                self.assertNotIn(ACCOUNT, view["error"])
+                self.assertNotIn(str(root), view["error"])
+                self.assertEqual(tree(root), before)
+                self.assertIsNone(app.session)
+        # Simulate the game saving the missing store, then retry without changing anything else.
+        preset.write_bytes(saved)
+        complete = tree(root)
+        view = self.wait(app, app.start())
+        self.assertEqual(view["status"], "done", view["error"])
+        self.assertEqual(tree(root), complete)
+
+    def test_complete_profile_still_loads_when_another_is_incomplete(self):
+        root = plant(self.local / "Activision" / "Call of Duty" / "players")
+        plant(root, OTHER)
+        (root / OTHER / "colorpreset.cod26.2.cdb").unlink()
+        self.assertEqual(live.discover(), [(root, ACCOUNT)])
+        self.assertEqual(live.discover(root), [(root, ACCOUNT)])
+
+    def test_older_title_only_does_not_report_incomplete_cod26(self):
+        root = plant(self.local / "Activision" / "Call of Duty" / "players")
+        for name in live.ACCOUNT_FILES:
+            (root / ACCOUNT / name).unlink()
+        self.assertEqual(live.incomplete_profile_error([root]), "")
+        app = live.App(self.data)
+        view = self.wait(app, app.startup())
+        self.assertEqual(view["status"], "error")
+        self.assertIn("--players", view["error"])
+
     def test_documents_and_onedrive(self):
         docs = plant(self.docs / "Call of Duty" / "players")
         self.assertEqual(live.discover(), [(docs, ACCOUNT)])

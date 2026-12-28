@@ -345,12 +345,42 @@ def accounts(root):
         return []
 
 
+def incomplete_profile_error(roots):
+    """Explain discovery failure without exposing account IDs or accepting partial stores."""
+    closest = None
+    for root in roots:
+        try:
+            if not root.is_dir() or is_link(root) or not (root / SYSTEM).is_file():
+                continue
+            for folder in root.iterdir():
+                if not ACCOUNT.fullmatch(folder.name) or not folder.is_dir() or is_link(folder):
+                    continue
+                missing = tuple(n for n in ACCOUNT_FILES if not (folder / n).is_file())
+                # Ignore complete profiles and folders containing no COD26 account stores.
+                if 0 < len(missing) < len(ACCOUNT_FILES):
+                    if closest is None or (len(missing), missing) < (len(closest), closest):
+                        closest = missing
+        except OSError:
+            continue
+    if closest is None:
+        return ""
+    message = ("Found an incomplete COD26 player profile. Missing required files: " +
+               ", ".join(closest) + ". Open Call of Duty and save the corresponding settings, "
+               "then exit normally and press Retry.")
+    if "colorpreset.cod26.2.cdb" in closest:
+        message += " For the color preset, try saving a custom preset in the game's color customization settings."
+    return message
+
+
 def discover(override=None):
     if override is not None:
-        found = accounts(Path(override))
-        check(found, "No COD26 account settings found in " + str(override) +
-              ". Pass the players folder that holds " + SYSTEM + ".")
-        return [(Path(override), a) for a in found]
+        root = Path(override)
+        found = accounts(root)
+        if not found:
+            check(False, incomplete_profile_error([root]) or
+                  ("No COD26 account settings found in " + str(override) +
+                   ". Pass the players folder that holds " + SYSTEM + "."))
+        return [(root, a) for a in found]
     return [(root, a) for root in candidates() for a in accounts(root)]
 
 
@@ -1431,8 +1461,10 @@ class App:
     def _startup(self, job, selection, choose):
         job.say("Finding your players folder")
         entries = ranked(self.players)
-        check(entries, "No Call of Duty players folder with COD26 settings was found. "
-                       "Start the game once, or run with --players PATH.")
+        if not entries:
+            check(False, incomplete_profile_error(candidates()) or
+                  ("No Call of Duty players folder with COD26 settings was found. "
+                   "Start the game once, or run with --players PATH."))
         with self.lock:
             self.choices = {e["id"]: e for e in entries}
         if choose:
