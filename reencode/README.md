@@ -32,7 +32,7 @@ python -B menu_editor.py $zip $trial --verify
 
 ## Windows live mode
 
-Double-click **COD26-Editor.bat** or run `python -B menu_editor.py`. Live mode checks for Call of Duty before loading your settings. If the game is running, exit normally and click **Retry**. The editor opens your most recently active account by default. Check the name at the top before editing. Switching accounts discards your draft after confirmation.
+Open **COD26-Editor.exe** in the extracted Windows download. From the source checkout, use **reencode/COD26-Editor.bat** or run `python -B menu_editor.py` from this directory. Live mode checks for Call of Duty before loading your settings. If the game is running, exit normally and click **Retry**. The editor opens your most recently active account by default. Check the name at the top before editing. Switching accounts discards your draft after confirmation.
 
 If the editor finds an incomplete COD26 player profile, it lists the missing required filenames rather than treating the folder as absent. For a missing `colorpreset.cod26.2.cdb`, try saving a custom color preset in the game’s color customization settings, exit normally, and click **Retry**. The editor still requires all original stores; do not copy a file from another account or create an empty replacement.
 
@@ -83,9 +83,36 @@ Both players should update. Earlier v1 ZIPs still import, but re-export from the
 
 - **Plain text** — Run `python -B player_text.py init INPUT.zip WORK`, edit the generated views within their permitted domains, then use `python -B player_text.py build WORK TRIAL` and `python -B player_text.py verify WORK TRIAL`. Use fresh paths outside the repo. This workflow has no Swap step.
 - **Selective recovery** — `recover.py` compares directly editable values across snapshots. `transfer.py` handles eligible copy-only values. Run either with `--help` to see the supported operations.
-- **Portable Windows build** — `python -B pack_portable.py --smoke` downloads and checks a pinned Windows x64 Python runtime, packages an allowlist of source files and tests the launcher with a synthetic folder. The default ZIP is under `%LOCALAPPDATA%\COD26-Research\dist`. Keep build outputs outside Git.
+- **Portable Windows build** — See [Build the Windows download](#build-the-windows-download).
 
 Verification establishes what the tools wrote. Check the game separately for acceptance, persistence and effects. Changing the file can still lead to a reset.
+
+### Build the Windows download
+
+Use Windows x64, Python 3.12 and the .NET Framework 4.x C# compiler. Close the game before running the startup test.
+
+1. Use the original desktop icon at `tools/windows/COD26-Editor.ico`. To import it from the maintainer’s COD26 shortcut once, run `..\tools\windows\Import-DesktopIcon.ps1` in PowerShell from this directory. Use `-Shortcut` for a specific shortcut or `-Icon` for the original ICO. Only the ICO belongs in source control.
+2. Run `python -B pack_portable.py --smoke`. The builder compiles [the launcher](../tools/windows/Launcher.cs) with the icon, verifies the pinned Python runtime and packages the editor. The test extracts the actual ZIP, starts the EXE with a synthetic players folder, checks the loaded account and shuts down. A failed check leaves the previous ZIP intact.
+3. Review `%LOCALAPPDATA%\COD26-Research\dist\COD26-Editor-preview.zip`. Its top level contains **COD26-Editor.exe** and **app**. This local preview is unsigned. Keep the ZIP, EXE, shortcut and local data out of Git.
+
+#### Signed Windows release
+
+Build the launcher with its final icon before signing. Use a fresh path outside the checkout for each build.
+
+```powershell
+$exe = Join-Path $env:TEMP ([guid]::NewGuid().ToString() + '.exe')
+python -B pack_portable.py --launcher-only $exe
+```
+
+Sign and timestamp that EXE using your approved public-trust code-signing provider, such as [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control). Keep credentials outside this project. With the Windows SDK's [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) on PATH, package the signed output.
+
+```powershell
+python -B pack_portable.py --signed-launcher $exe
+```
+
+This checks the launcher's Authenticode signature and timestamp, preserves the signed bytes and runs the extraction test. It does not sign the runtime or guarantee a Windows reputation verdict. Test the downloaded ZIP on a clean Windows system with Smart App Control enabled. If Windows identifies a blocked component, verify its origin and signature before release.
+
+Once approved, attach `%LOCALAPPDATA%\COD26-Research\dist\COD26-Editor.zip` to the latest GitHub Release. Keep the asset name unchanged. Verify the public download before switching the main download link to it.
 
 ### Current controller navigation and Quick Settings
 

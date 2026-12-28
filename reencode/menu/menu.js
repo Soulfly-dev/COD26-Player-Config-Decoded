@@ -979,7 +979,7 @@ async function api(path, body, fallback = "The editor did not respond.") {
   const answer = await response.json().catch(() => ({}));
   if (!response.ok) {
     const note = answer.error || (response.status === 403
-      ? "The editor rejected that request. Close the app, run COD26-Editor.bat again, then reload this page."
+      ? "The editor rejected that request. Restart the editor, then reload this page."
       : fallback);
     throw Object.assign(Error(note), {status:response.status});
   }

@@ -459,7 +459,7 @@ def server(data=None, donor=None, root=None, app=None):
             media = self.headers.get_content_type()
             binary = part == "restore" and media == "application/zip"
             if part not in POSTS or self.headers.get("Origin") != origin or not (binary or media == "application/json"):
-                return self.answer(403, {"error": "The editor rejected that request. Close the app, run COD26-Editor.bat again, "
+                return self.answer(403, {"error": "The editor rejected that request. Restart the editor, "
                                         "then reload this page."})
             try:
                 size = int(self.headers.get("Content-Length", "0"))
