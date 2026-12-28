@@ -23,7 +23,10 @@ ALIASES = {
 
 
 def shown(model):
-    """The one favorites list the game shows: the PC list for the saved aiming input device."""
+    """The one favorites list the game shows: the PC list for the saved aiming input device.
+
+    Handheld-only records are not shown in the PC quick list even when a token remains in the file.
+    """
     lists = model["favorites"]
     if not lists:
         return []
@@ -33,7 +36,8 @@ def shown(model):
     linked = {sid for p in model["pages"] + model["extras"] for sid in p["ids"]}
     for part in lists:
         if part["label"] == label:
-            return [dict(part, ids=[sid for sid in part["ids"] if sid in linked])]
+            return [dict(part, ids=[sid for sid in part["ids"]
+                                    if sid in linked and not controls[sid]["name"].endswith("_Handheld")])]
     return []
 
 
