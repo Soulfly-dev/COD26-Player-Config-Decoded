@@ -14,7 +14,7 @@ The **COD26 Settings Editor** reads and rebuilds the text files and binary profi
 
 ## Get started
 
-**Windows:** download **COD26-Editor.zip**, choose **Extract All**, then double-click **COD26-Editor.exe**. Python is bundled in the `app` folder and the editor opens in your browser with no command window. **Developers:** use the [source code ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip), install **Python 3.12**, and run [COD26-Editor.bat](reencode/COD26-Editor.bat) from `reencode/` if you want a visible console for logs. The local session address is private; use **Close app** in the page to stop the editor.
+**Windows:** download **COD26-Editor.zip**, choose **Extract All**, then double-click **COD26-Editor.exe**. Python is bundled in the `app` folder and the editor opens in your browser with no command window. If the browser does not open or an old tab still loads, use the session URL in `%LOCALAPPDATA%\COD26-Editor\editor-url.txt`. **Developers:** use the [source code ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip), install **Python 3.12**, and run [COD26-Editor.bat](reencode/COD26-Editor.bat) from `reencode/` if you want a visible console for logs. The local session address is private; use **Close app** in the page to stop the editor. After changing settings in-game, use **Reload** or restart the editor so live mode reads your players folder again.
 
 ### Open your current settings on Windows
 
@@ -62,7 +62,7 @@ Windows stores backups under `%LOCALAPPDATA%\COD26-Editor\archive` by default. I
 ## Go beyond the in-game menus
 
 - **Explore hidden controls.** Turn on **Hidden settings** to reveal **554 additional stored values** across the reference menus with experimental edits off. Head to **Graphics → View** for Free Camera Field of View, Horizontal Speed and separate mouse and controller smoothing controls.
-- **Put your favorites on one page.** Quick Settings starts with your in-game PC favorites for the saved aiming device. Star settings from any tab to keep them together. Your editor picks stay local.
+- **Put your favorites on one page.** Quick Settings starts with your in-game PC favorites for the saved aiming device (including handheld favorites when the game saved them). Star settings from any tab to keep them together. Each live retrieve re-syncs with the favorites file; earlier editor-only star removals for settings still favorited in-game do not carry over. Your added stars stay local in `%LOCALAPPDATA%\COD26-Editor\stars.json`.
 - **Pin settings to Experimental.** Track settings you're experimenting with in this panel for quick access. Use the flask to add or remove a setting without changing your favorites.
 - **See what a setting actually saves.** Turn on **Developer details** to inspect the file, field ID, type, saved versions and range evidence. Search **All records** for values without a menu row.
 

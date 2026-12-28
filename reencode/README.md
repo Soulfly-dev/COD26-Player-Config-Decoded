@@ -32,7 +32,7 @@ python -B menu_editor.py $zip $trial --verify
 
 ## Windows live mode
 
-Open **COD26-Editor.exe** in the extracted Windows download. From the source checkout, use **reencode/COD26-Editor.bat** or run `python -B menu_editor.py` from this directory. Live mode checks for Call of Duty before loading your settings. If the game is running, exit normally and click **Retry**. The editor opens your most recently active account by default. Check the name at the top before editing. Switching accounts discards your draft after confirmation.
+Open **COD26-Editor.exe** in the extracted Windows download. It starts **pythonw** with no command window and opens the browser to a private local URL, also written to `editor-url.txt` in the app data folder. From the source checkout, use **reencode/COD26-Editor.bat** or run `python -B menu_editor.py` from this directory if you want a visible console. Live mode checks for Call of Duty before loading your settings. If the game is running, exit normally and click **Retry**. The editor opens your most recently active account by default. Check the name at the top before editing. **Reload** or restart after in-game changes so live mode reads your players folder again. Switching accounts discards your draft after confirmation.
 
 If the editor finds an incomplete COD26 player profile, it lists the missing required filenames rather than treating the folder as absent. For a missing `colorpreset.cod26.2.cdb`, try saving a custom color preset in the game’s color customization settings, exit normally, and click **Retry**. The editor still requires all original stores; do not copy a file from another account or create an empty replacement.
 
@@ -46,7 +46,7 @@ python -B menu_editor.py --players $copy --data $work
 
 1. Open **Review changes**, undo any unwanted changes, then choose **Generate config**. Verification runs in place. It checks the active folder and its snapshot, reads all 12 proposed stores in memory and checks that only the requested values and linked records changed. This step creates no trial, change log or archive.
 2. **Config ready** shows the verified changes. **Share config** opens over this panel. Optionally name the ZIP and choose **Download ZIP**. The Share window closes when the download starts. **Back to settings** keeps your edits. Generating a new preview or reloading the account replaces the previous preview.
-3. **Swap** builds a private trial, verifies its files, checks the game is closed and confirms your active files have not changed. It checks the replacement against the verified preview, archives the original players folder, installs the new one and checks every file. Keep the terminal open until the swap finishes.
+3. **Swap** builds a private trial, verifies its files, checks the game is closed and confirms your active files have not changed. It checks the replacement against the verified preview, archives the original players folder, installs the new one and checks every file. Keep the editor running until the swap finishes.
 4. After a successful swap, **Open folder** opens the active players folder. The previous setup and `CHANGES.txt` are in the archive. **Back to settings** loads the installed setup. **Close app** stops the server.
 
 ### Backups and rollback
@@ -63,7 +63,8 @@ The default Windows app data folder is `%LOCALAPPDATA%\COD26-Editor`. An explici
 | `backup-receipts/<digest>.json` | App-local note for that archive. Restore does not require it. |
 | `state.json` | State used to recognize previous snapshots and swaps |
 | `pins.json` | Settings saved on the Experimental panel, by account |
-| `stars.json` | Settings added to or removed from Quick Settings with the star, by account |
+| `editor-url.txt` | Current local browser URL for this editor session |
+| `stars.json` | Quick Settings stars and editor-only removals from the star, by account |
 
 To undo a successful swap, use **Import → Restoring a personal config?** for any backup in this editor's archive. Review the restored build before confirming **Swap**. For settings that came from somewhere else, use [Import](#import-and-sharing).
 
@@ -124,17 +125,18 @@ Unmapped game options and inferred values remain subject to the existing access 
 
 When a recognized, checksum-valid COD26 favorites container is present, Quick
 Settings displays the PC favorites list for the saved aiming input device,
-grouped by settings category. Favorites the PC menu does not show, such as
-handheld copies, are left out.
-The older shortcuts are a fallback when no favorite resolves. Unresolved
+grouped by settings category, including handheld favorites when the game saved
+them. The older shortcuts are a fallback when no favorite resolves. Unresolved
 tokens are counted rather than guessed. Reading favorites changes
 neither their stored IDs nor their order in the configuration. The editor does
 not write the favorites container.
 
 The star on a setting adds it to Quick Settings or removes it. Favorites saved
 in the game still fill the page, and starred settings follow them in each
-category. Stars and removals are saved in the app's data folder and survive a
-relaunch. They never change the in-game favorites.
+category. Added stars and in-session removals are saved in the app's data
+folder. Each live retrieve drops removals for settings the game still
+favorites, so Quick Settings matches the favorites file again. Stars and
+removals never change the in-game favorites container.
 
 The Mouse page groups look inversion by context, includes the existing native
 per-zoom multipliers and mouse-calibration controls, and keeps the remainder
