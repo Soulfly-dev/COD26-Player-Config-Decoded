@@ -43,8 +43,8 @@ The editor opens in your browser. Python is included. Nothing is installed.
 Settings are written only when you press Swap. Backups stay in
 %LOCALAPPDATA%\\COD26-Editor.
 
-Keep the console window open while you edit. Close the app from the page,
-or press Ctrl+C in the console.
+The editor opens in your browser with no command window. Choose Close app
+in the page when you are finished.
 """
 
 
@@ -85,7 +85,8 @@ def compile_launcher(output, icon):
                      if (path := dotnet / arch / "v4.0.30319" / "csc.exe").is_file()), None)
     if not compiler:
         raise SystemExit("Build on Windows with the .NET Framework 4.x C# compiler installed.")
-    subprocess.run([str(compiler), "/nologo", "/target:exe", "/platform:x64", "/optimize+",
+    subprocess.run([str(compiler), "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+                    "/reference:System.Windows.Forms.dll",
                     "/win32icon:" + str(icon.resolve()), "/out:" + str(output.resolve()),
                     str(WINDOWS / "Launcher.cs")], check=True)
 

@@ -495,6 +495,11 @@ def server(data=None, donor=None, root=None, app=None):
 def serve(app, no_browser=False, notes=()):
     """Serve from a daemon thread so Ctrl+C reaches the main thread on Windows."""
     httpd, url = server(app=app)
+    if app.data_root:
+        try:
+            save_bytes(app.data_root / "editor-url.txt", (url + "\n").encode("ascii"))
+        except OSError:
+            pass
     worker = Thread(target=httpd.serve_forever, args=(0.2,), daemon=True)
     worker.start()
     try:

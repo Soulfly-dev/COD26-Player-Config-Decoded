@@ -781,7 +781,9 @@ class Http(Base):
         self.assertEqual(send("build", REQUEST)[0], 409)
         gate.set()
         self.assertEqual(poll(job)["status"], "done")
-        self.assertEqual(send("startup")[1], {"job": job})
+        again = send("startup")[1]["job"]
+        self.assertNotEqual(again, job)
+        self.assertEqual(poll(again)["status"], "done")
         status, state = send("state")
         self.assertEqual(state["live"]["mode"], "live")
         self.assertEqual(state["live"]["account"], ACCOUNT)

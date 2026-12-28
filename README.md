@@ -14,7 +14,7 @@ The **COD26 Settings Editor** reads and rebuilds the text files and binary profi
 
 ## Get started
 
-**Windows:** download **COD26-Editor.zip**, choose **Extract All**, then double-click **COD26-Editor.exe**. Python is bundled in the `app` folder. **Developers:** use the [source code ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip), install **Python 3.12**, and run from `reencode/`. The editor opens locally in your browser. Keep the console window open and the session address private.
+**Windows:** download **COD26-Editor.zip**, choose **Extract All**, then double-click **COD26-Editor.exe**. Python is bundled in the `app` folder and the editor opens in your browser with no command window. **Developers:** use the [source code ZIP](https://github.com/beachboy13-2009/COD26-Player-Config-Decoded/archive/refs/heads/main.zip), install **Python 3.12**, and run [COD26-Editor.bat](reencode/COD26-Editor.bat) from `reencode/` if you want a visible console for logs. The local session address is private; use **Close app** in the page to stop the editor.
 
 ### Open your current settings on Windows
 

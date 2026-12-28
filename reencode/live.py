@@ -1492,8 +1492,10 @@ class App:
     def startup(self):
         with self.lock:
             current = self.current
-        if current is not None:
-            return current.id
+            if self.mode == "zip" and current is not None:
+                return current.id
+            if current is not None and current.status in ("running", "choose"):
+                return current.id
         try:
             return self.start()
         except Busy:
