@@ -226,7 +226,7 @@ function shareDialog(panel = null) {
       if (overlay && (!overlay.open || !note.isConnected)) return;
       downloadFile(zip, resolveShareDownloadName(fileName.value));
       if (overlay) overlay.close();
-      else say(note,"Downloaded. Your friend needs the updated editor to import this ZIP.","ok");
+      else say(note,"Have the intended recipient download this file. Import shared settings will automatically detect the file in their Downloads.","ok");
     } catch (error) {
       say(note,error.message,"bad");
     } finally {
