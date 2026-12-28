@@ -1163,15 +1163,25 @@ function backToSettings() {
   send({type:"back"});
   retrieve(() => api("reload", {}));
 }
+let exitPosted = false;
+function postShutdown() {
+  if (exitPosted) return;
+  exitPosted = true;
+  try {
+    fetch("shutdown", {method:"POST", headers:{"Content-Type":"application/json"},
+      body:"{}", cache:"no-store", keepalive:true});
+  } catch (_) {}
+}
 async function closeApp() {
   send({type:"close"});
   let note = null;
   try {
     await api("shutdown", {});
+    exitPosted = true;
   } catch (error) {
     // A dropped connection means the server already stopped.
     if (error.status) note = "The editor did not confirm it stopped: " + error.message +
-      " Close its console window to stop it.";
+      " Close the editor tab again or end the COD26-Editor process.";
   }
   changes.clear();
   send({type:"stopped", note});
@@ -1571,6 +1581,9 @@ function start() {
   window.addEventListener("resize", fitRowTags);
   window.addEventListener("beforeunload", e => {
     if (changes.size || flow.view === "swapping") {e.preventDefault(); e.returnValue = true;}
+  });
+  window.addEventListener("pagehide", e => {
+    if (!e.persisted) postShutdown();
   });
   paint({});
   retrieve(() => api("startup").catch(error => {
